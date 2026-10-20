@@ -83,6 +83,8 @@ a date and linked to the new one. Order: from most structural to most tactical.
   client material.
 - **Pending:** publication language (see `inbox.md`) and, with Saúl's explicit authorization, the GitHub repo name and
   license.
+- **Update 2026-10-20:** Saúl Pérez authorized the repo: `earhackerdem/harness`, private for now. Still pending: the
+  license and the switch to public.
 
 ## D9 — The harness is written in English, including identifiers
 - **Status:** Accepted · 2026-10-08 · decided by: Saúl Pérez ("lo prefiero en inglés aun si mi audiencia es en español" — "I prefer it in English even if my audience is Spanish-speaking")
