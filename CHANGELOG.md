@@ -6,6 +6,9 @@
   still passes the plan gate. A change merged before archiving keeps the old path (its own archive PR). Updated:
   epe-6-archive, epe-5-apply (step 6), epe-3-execute, AGENTS.md cycle table, docs/epe-cycle.md, README, skills README,
   changes-README and the OpenSpec archive rule.
+  **Browser without prompts, behind a fence** (asked by Saúl Pérez): `.claude/settings.json` allows
+  `mcp__claude-in-chrome__*` so the exploratory pass no longer asks per click, and the new `guard-browser.py` blocks
+  navigation outside localhost, `*.localhost`, `*.test` and `harness.json → browser_hosts`, in both profiles.
 
 - 2026-10-20 · 0.3.1 · **Exploratory pass and harness first** (asked for by Saúl Pérez in GlobalHealth):
   `/epe-3-execute` Final verification gets an explicit step, the agent explores the visible surface in a browser
