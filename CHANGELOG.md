@@ -1,0 +1,35 @@
+# Changelog
+
+- 2026-10-20 · 0.3.1 · **Exploratory pass and harness first** (asked for by Saúl Pérez in GlobalHealth):
+  `/epe-3-execute` Final verification gets an explicit step, the agent explores the visible surface in a browser
+  and tries to break it before the human validates, and `/epe-5-apply` runs it again over what changed. Defects are
+  fixed or escalated, and the human only gets a script the agent walked clean. AGENTS.md § Meta-improvement adds
+  **Harness first**: a harness improvement goes before the next product task. The prototype gate (product-discovery,
+  epe-2-plan) no longer publishes hosted copies unless asked: the local HTML in the repo is the prototype.
+
+- 2026-10-19 · 0.3.0 · **Domain skills per phase and globs in the gate** (requested by Saúl Pérez while generating
+  an Odoo flavor from this template): `harness.json → phase_skills.{explore,plan,execute,review}` lists
+  the project's domain skills and the four EPE skills load them in Phase 0, so a stack (Odoo, a FastAPI app…) teaches
+  the generic cycle without forking it. `code` and `exempt` accept globs (`vendor/*/docs/`), so a project that hosts
+  several repos under one folder can gate their modules and exempt their docs and memory. `harness.json` of the
+  template now carries the real version (it said 0.1.0 since 0.2.0).
+
+- 2026-10-18 · 0.2.0 · **Discovery primero** (acordado con Saúl Pérez, análisis "Discovery primero"): skill nuevo
+  `/product-discovery` (entrevista anti-simplificación: catálogos, estados, procesos, matriz roles×operaciones;
+  plantillas dominio.md y roles-permisos.md; cierre con prototipo navegable etiquetado con criterios). Gate de
+  prototipo en epe-2-plan para cambios con pantallas (aprobar = navegar el mock, no leer specs). PRD derivado de
+  la matriz; tech-brief pregunta plataforma, interacción, concurrencia y entorno local con defaults explícitos.
+  Tooling: `make harness-harvest` (lecciones proyecto→template, solo lectura), `make install-hooks` (gate pre-push
+  con prek), `make new` siembra project.mk. epe-3-execute declara la asimetría conftest/tdd-check.
+
+The version is in `VERSION`; projects record the one they run in `harness.json → harness_version`
+(`make harness-update`, docs/updating.md).
+
+## 0.1.0 — 2026-10-08
+First version. Memory in the repo, EPE cycle with a human gate, profiles, deterministic hooks, multi-IDE, flavors
+development/content, `make new` / `make adopt`. Changes of the harness on itself:
+- C-01 optional product layer (brief, PRD, technical brief with NFR budget) and brownfield entry (`codebase-context`).
+- C-02 tester and implementer agents with an information barrier (`guard-tests`, `make tdd-check`).
+- C-03 `/triage`: the calibration ladder as a skill, suggested only without an active change.
+- C-04 the layer as a vendored dependency: manifest, `make harness-status` / `harness-update`, `VERSION`, this file.
+- C-05 `make board`: a kanban rendered from `changes/`, terminal and self-contained HTML, no state of its own.
