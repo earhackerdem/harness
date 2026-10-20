@@ -82,7 +82,7 @@ make epe-new SLUG=C-01-my-change   # opens the change folder and activates it
 /epe-1-explore    # what already exists? what do the sources say? what doesn't fit?
 /epe-2-plan       # plan with one test per criterion; approved by writing "plan approved"
 /epe-3-execute    # code or piece + verification + evidence + validation + PR (development: tester → implementer per task)
-/epe-4-review     # (another person or session) adversarial review; then /epe-5-apply; /epe-6-archive on merge
+/epe-4-review     # (another person or session) adversarial review; then /epe-5-apply, which ends with /epe-6-archive in the same PR
 make board        # kanban rendered from changes/: terminal table + one self-contained HTML, no state of its own
 ```
 In development, each task that touches code runs as the plan decided: a `tester` agent writes the failing tests from

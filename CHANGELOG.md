@@ -1,5 +1,12 @@
 # Changelog
 
+- 2026-10-20 · 0.3.2 · **Archive inside the change's PR** (proposed by Saúl Pérez): `/epe-6-archive` runs as the last
+  commit of the same PR, at the end of `/epe-5-apply`, so one merge carries code, specs, CHANGELOG and docs, and a
+  rejected PR lands nothing. `.epe/active` points at the archived folder, so a fix that comes out of the validation
+  still passes the plan gate. A change merged before archiving keeps the old path (its own archive PR). Updated:
+  epe-6-archive, epe-5-apply (step 6), epe-3-execute, AGENTS.md cycle table, docs/epe-cycle.md, README, skills README,
+  changes-README and the OpenSpec archive rule.
+
 - 2026-10-20 · 0.3.1 · **Exploratory pass and harness first** (asked for by Saúl Pérez in GlobalHealth):
   `/epe-3-execute` Final verification gets an explicit step, the agent explores the visible surface in a browser
   and tries to break it before the human validates, and `/epe-5-apply` runs it again over what changed. Defects are
