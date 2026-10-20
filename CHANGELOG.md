@@ -5,6 +5,8 @@
   `gate-plan`, `lint` and `guard-tests` let it through in silence. Now a path is measured against the worktree that
   holds it, and `gate-plan` reads `.epe/active` there first. Reproducible check in
   `changes/C-10-worktree-gate/check.sh`: 5 wrong before, 11/11 after.
+  `guard-browser.py` also lets `file://` through: a local prototype (`product/prototipos/`) has no host and was
+  blocked, though it is exactly what the agent should open.
 
 - 2026-10-20 · 0.3.2 · **Archive inside the change's PR** (proposed by Saúl Pérez): `/epe-6-archive` runs as the last
   commit of the same PR, at the end of `/epe-5-apply`, so one merge carries code, specs, CHANGELOG and docs, and a
