@@ -1,5 +1,11 @@
 # Changelog
 
+- 2026-10-20 · 0.3.3 · **The gates also cover secondary worktrees** (C-10, from GlobalHealth): `_config.relative()`
+  measured every path against the main worktree, so a file in a `git worktree` came out "outside the project", and
+  `gate-plan`, `lint` and `guard-tests` let it through in silence. Now a path is measured against the worktree that
+  holds it, and `gate-plan` reads `.epe/active` there first. Reproducible check in
+  `changes/C-10-worktree-gate/check.sh`: 5 wrong before, 11/11 after.
+
 - 2026-10-20 · 0.3.2 · **Archive inside the change's PR** (proposed by Saúl Pérez): `/epe-6-archive` runs as the last
   commit of the same PR, at the end of `/epe-5-apply`, so one merge carries code, specs, CHANGELOG and docs, and a
   rejected PR lands nothing. `.epe/active` points at the archived folder, so a fix that comes out of the validation
