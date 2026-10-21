@@ -160,6 +160,8 @@ def inbox_status(text, section, bullet):
         return "discarded"
     if "💤" in text:
         m = DATE.search(text.split("💤", 1)[1])
+        if m and section == "closed" and m.group(0) <= datetime.date.today().isoformat():
+            return "snoozed"  # under Closed a past date is when it was parked, not when it comes back
         return f"snoozed {m.group(0)}" if m else "snoozed"
     if section == "closed" and not bullet:
         return "done"

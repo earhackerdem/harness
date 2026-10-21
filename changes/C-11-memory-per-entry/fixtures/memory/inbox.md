@@ -18,7 +18,7 @@ a different Closed table, statuses in Spanish, and bullets appended at the end o
 | Date | What | Closure |
 |---|---|---|
 | 2025-12-01 | Done earlier | ✅ Resuelto en PR #1 |
-| 2025-12-02 | Parked with no date | 💤 Decisión: se queda así |
+| 2025-12-02 | Parked under Closed, the date is when | 💤 Decisión (2025-12-03): se queda así |
 - [2026-01-06] A bullet appended under Closed, still open,
   with a continuation line.
 - [2026-01-07] A bullet closed inline.
