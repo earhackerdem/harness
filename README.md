@@ -8,7 +8,7 @@ and Antigravity with a single source of rules (`AGENTS.md`).
 
 It was born from two harnesses in production, one for a course's content and one for an Odoo development
 environment. What's here is the generic intersection of both, measured and domain-free. The evaluation of the two is
-in [`memory/research.md`](memory/research.md) and the why of each choice in [`memory/decisions.md`](memory/decisions.md).
+in [`memory/research/`](memory/research/) and the why of each choice in [`memory/decisions/`](memory/decisions/).
 The repo is in English by decision (D9); the memory of generated projects can be in any language.
 
 ## Start here: two prompts to paste into your agent
