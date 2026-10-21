@@ -1,0 +1,14 @@
+---
+id: D4
+date: 2026-10-08
+status: accepted
+---
+
+## D4 — `supervised` / `autonomous` profiles
+- **Status:** Accepted · 2026-10-08 · decided by: Saúl Pérez
+- **Decision:** `PROFILE=supervised` blocks, `PROFILE=autonomous` warns, no profile means supervised. The names
+  describe the session's mode, not the person or their level.
+- **Why:** the Odoo harness uses `arquitecto/desarrollador` (a type of person; Saúl rejected `junior/senior` on
+  2026-10-02 because «hasta dónde llega cada dev es tema humano» — "how far each dev goes is a human matter"). For a
+  generic harness, the type of person changes per project; the mode does not. A project may rename them in its
+  `AGENTS.md`, but the hooks only distinguish two values.
