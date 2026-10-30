@@ -9,7 +9,7 @@
 | Most complete memory layer: `investigacion.md`, `cerrado.md`, `meta-mejoras.md`, `radar.md`, fragmented journal with a measured why | `memoria/README.md`, `memoria/bitacora/README.md` (table of reproduced conflicts) |
 | Every rule carries its measurement: «3 de 13 memorias mentían» (3 of 13 memories were lying), «15 de 40 sesiones sin skill» (15 of 40 sessions without a skill), «14 de 21 findings sobre el DoD» (14 of 21 findings about the DoD), «5% de solape entre lentes» (5% overlap between lenses) | `CLAUDE.md`, `barrer-memorias`, `revisar-adversarial` |
 | Concurrency hooks (session-guard with zombies, guard-git-add with snapshot) born from a real collision | `session-guard.py`, `guard-git-add.py` |
-| Adversarial review / apply pair with finders per lens, validators by reproduction, loop-until-dry, idempotent traceability in the PR | `revisar-adversarial/SKILL.md`, `aplicar-feedback/SKILL.md` |
+| Adversarial review / apply pair with finders per lens, validators by reproduction, rounds calibrated by the diff, idempotent traceability in the PR | `revisar-adversarial/SKILL.md`, `aplicar-feedback/SKILL.md` |
 | Measured retro (`retro-transcripcion.py`) with a declared blind spot instead of «ninguno» (none) | `evaluar-sesion`, `scripts/retro-transcripcion.py` |
 | `lector-frio` and `verificador-dod` agents evaluated with cases (13 of 15 defects; 1 of 3 stumbles real) | journal 2026-10-06 |
 

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """PostToolUse hook (Edit|Write|MultiEdit): cheap deterministic check after each edit of code or of the
-agentic layer. .py → py_compile · .json → json.load · .xml → ElementTree · .sh → bash -n · .yaml/.yml →
-PyYAML if available. Failure → exit 2 with the error (the agent fixes it right away).
+agentic layer. .py → py_compile · .json → json.load · .xml → ElementTree · .sh → bash -n · .js/.mjs/.cjs →
+node --check (silent without node; C-13) · .yaml/.yml → PyYAML if available. Failure → exit 2 with the error (the
+agent fixes it right away).
 Python compiles with the project's interpreter (C-12): `harness.json → python`, else the nearest `.venv` between
 the file and the project root, else the interpreter running this hook (often an older system python3).
 Disable with "lint": false in harness.json.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -70,6 +72,14 @@ def main():
             r = subprocess.run(["bash", "-n", fp], capture_output=True, text=True, timeout=20)
             if r.returncode:
                 sys.stderr.write("bash -n FAILED on the edited file:\n" + r.stderr)
+                return 2
+        elif ext in (".js", ".mjs", ".cjs"):
+            node = shutil.which("node")
+            if not node:
+                return 0  # no node on this machine: silent, like PyYAML
+            r = subprocess.run([node, "--check", fp], capture_output=True, text=True, timeout=20)
+            if r.returncode:
+                sys.stderr.write("node --check FAILED on the edited file:\n" + (r.stderr or r.stdout))
                 return 2
         elif ext in (".yaml", ".yml"):
             try:
