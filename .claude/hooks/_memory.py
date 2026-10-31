@@ -453,7 +453,9 @@ def installed_version(root):
 def meta_arrived(root, version=None, template=None):
     """[(path, why)]: meta-improvements still `proposed`/`accepted` whose «Where it lives» line (or «Dónde vive») cites a harness
     version ≤ `version` (default: the one this repo runs), or a C-NN that `template/changes/` holds. Only that line counts: a
-    version mentioned in passing in the «Why» is not where the improvement lives (C-15)."""
+    version mentioned in passing in the «Why» is not where the improvement lives (C-15). Known limits: a pre-release
+    (`0.4.3-dev`) counts as its release, a bare `0.4` is not a version, and any other x.y.z tool version written in that field
+    would count."""
     version = installed_version(root) if version is None else version
     have = tuple(int(x) for x in VERSION.findall(version or "")[0]) if VERSION.search(version or "") else None
     c_ids = set()
