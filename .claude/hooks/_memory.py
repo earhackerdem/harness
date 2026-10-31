@@ -75,7 +75,8 @@ class Entry:
 # ---------- files ----------
 
 def parse(text):
-    """(meta, body) of an entry file."""
+    """(meta, body) of an entry file. A UTF-8 BOM before the frontmatter is ignored (some editors write one)."""
+    text = text.lstrip("﻿")
     m = FRONT.match(text)
     if not m:
         return {}, text
@@ -517,16 +518,29 @@ def entry_problems(e):
     key = STATUS_KEY.get(e.kind, "status")
     out = []
     if not e.meta:
-        block = "`---` / " + ("" if e.kind == "decisions" else "`date: YYYY-MM-DD` / ") + f"`{key}: {allowed[0]}` / `---`"
+        if e.kind == "decisions":
+            block = f"`---` / `id: D<n>` (make decision-next) / `date: YYYY-MM-DD` / `{key}: {allowed[0]}` / `---`"
+        elif e.kind == "closed":
+            block = f"`---` / `date: YYYY-MM-DD` / `{key}: <{' | '.join(allowed)}>` / `---`"
+        else:
+            block = f"`---` / `date: YYYY-MM-DD` / `{key}: {allowed[0]}` / `---`"
         return [f"no frontmatter: start the file with {block} (allowed {key}: {' | '.join(allowed)})"]
+    cased = {k.lower(): k for k in e.meta if k != k.lower()}
     if e.status not in allowed:
         msg = f"unknown {key} `{e.status or '(none)'}` (allowed: {' | '.join(allowed)})"
         other = "status" if key == "state" else "state"
         if not e.status and e.meta.get(other):
             msg += f": it says `{other}:`, and {e.kind}/ uses `{key}:`"
+        elif not e.status and key in cased:
+            msg += f": it says `{cased[key]}:`, and keys are lowercase"
         out.append(msg)
     if e.kind != "decisions" and not DATE.fullmatch(e.date):
-        out.append("frontmatter without `date: YYYY-MM-DD`")
+        if e.date:
+            out.append(f"`date:` is `{e.date}`, not YYYY-MM-DD")
+        elif "date" in cased:
+            out.append(f"frontmatter without `date: YYYY-MM-DD`: it says `{cased['date']}:`, and keys are lowercase")
+        else:
+            out.append("frontmatter without `date: YYYY-MM-DD`")
     return out
 
 

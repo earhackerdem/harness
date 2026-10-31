@@ -3,7 +3,8 @@
 memory/journal/, blocks the close ONCE with a reminder; afterwards it lets it through.
 Source: the transcript (Edit/Write and mentions of memory/journal in Bash). No transcript → no journal check.
 Known limitation: what is written through the shell (cat, sed, heredoc) is not seen as work.
-It also blocks ONCE if a memory entry the branch or the working tree touched has a broken frontmatter (C-16): the
+It also blocks if a memory entry the branch or the working tree touched has a broken frontmatter (C-16), once per set
+of problems (a new broken entry later in the session blocks again; the same set does not): the
 source is git (against the base branch, plus uncommitted and untracked files), so it sees what the shell wrote too,
 and an entry already broken on the base does not count. Same rules as doctor (`_memory.entry_problems`).
 """
@@ -50,6 +51,12 @@ def _git(cwd, *args):
     return r.stdout.splitlines() if r.returncode == 0 else None
 
 
+def _git_paths(cwd, *args):
+    """Paths from a `-z` git listing, unquoted (git quotes non-ASCII names otherwise: «señal.md»)."""
+    r = subprocess.run(["git", *args, "-z"], cwd=cwd, capture_output=True, text=True, timeout=10)
+    return [p for p in r.stdout.split("\0") if p] if r.returncode == 0 else []
+
+
 def touched_entries(cwd):
     """(worktree top, [rel]) of the memory entries this branch changed against its base, plus uncommitted and untracked."""
     top = (_git(cwd, "rev-parse", "--show-toplevel") or [""])[0]
@@ -60,18 +67,19 @@ def touched_entries(cwd):
     rels = set()
     for base in (origin, "origin/main", "origin/master", "main", "master"):
         if base and base != head and _git(top, "rev-parse", "--verify", "--quiet", base + "^{commit}"):
-            rels.update(_git(top, "diff", "--name-only", "--diff-filter=AMR", base + "...HEAD") or [])
+            rels.update(_git_paths(top, "diff", "--name-only", "--diff-filter=AMR", base + "...HEAD"))
             break
-    rels.update(_git(top, "diff", "--name-only", "--diff-filter=AMR", "HEAD") or [])
-    rels.update(_git(top, "ls-files", "--others", "--exclude-standard") or [])
+    rels.update(_git_paths(top, "diff", "--name-only", "--diff-filter=AMR", "HEAD"))
+    rels.update(_git_paths(top, "ls-files", "--others", "--exclude-standard"))
     return top, sorted(r for r in rels if entry_kind(r))
 
 
-def memory_reason(cwd):
+def memory_problems(cwd):
     top, rels = touched_entries(cwd)
-    bad = [(r, m) for r in rels for m in file_problems(os.path.join(top, r), r)]
-    if not bad:
-        return ""
+    return [(r, m) for r in rels for m in file_problems(os.path.join(top, r), r)]
+
+
+def memory_reason(bad):
     return ("A memory entry this branch touched does not parse as one (make inbox, make closed and doctor read it); "
             "fix its frontmatter before closing: " + "; ".join(f"{r}: {m}" for r, m in bad[:8])
             + (" …" if len(bad) > 8 else "") + ".")
@@ -102,13 +110,25 @@ def main():
         return 0
     sid = data.get("session_id") or "nosession"
     cwd = data.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    tmp = tempfile.gettempdir()
     reasons = []
-    for name, why in (("memory", lambda: memory_reason(cwd)), ("journal", lambda: journal_reason(data, cwd))):
-        marker = os.path.join(tempfile.gettempdir(), f"harness-{name}-warned-{sid}")
-        if os.path.exists(marker):
-            continue
+    # memory: the marker keeps the problems it already reported, so the same set does not block twice but a new one
+    # (another entry broken later in the session) does
+    marker = os.path.join(tmp, f"harness-memory-warned-{sid}")
+    try:
+        bad = memory_problems(cwd)
+        seen = open(marker, encoding="utf-8").read() if os.path.exists(marker) else ""
+        now = "\n".join(f"{r}\t{m}" for r, m in bad)
+        if bad and now != seen:
+            with open(marker, "w", encoding="utf-8") as f:
+                f.write(now)
+            reasons.append(memory_reason(bad))
+    except Exception:
+        pass
+    marker = os.path.join(tmp, f"harness-journal-warned-{sid}")
+    if not os.path.exists(marker):
         try:
-            reason = why()
+            reason = journal_reason(data, cwd)
         except Exception:
             reason = ""
         if reason:

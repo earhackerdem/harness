@@ -3,4 +3,4 @@
   `status: pendiente`, `state:` in an inbox note). `lint.py` refuses the edit with the fix (the block to paste, the allowed values,
   the key that folder uses), and `check-journal.py` blocks the close once for an entry the branch or the tree touched, read from git,
   so what the shell wrote is caught too; one already broken on the base does not count. Same rules as doctor and memory-check
-  (`_memory.entry_problems`). Check: `changes/C-16-memory-format-hook/check.sh` (12 wrong on 0.4.4, 23/23 after).
+  (`_memory.entry_problems`). Check: `changes/C-16-memory-format-hook/check.sh` (12 wrong on 0.4.4, 38/38 after, review included).

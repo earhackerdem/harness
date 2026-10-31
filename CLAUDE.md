@@ -25,7 +25,7 @@ substantive, name the assumption, verify it and offer an alternative. It's the r
 | PreToolUse Agent | `guard-review-brief.py` | an adversarial-review subagent must carry the closed index (`make closed`) in its prompt |
 | PreToolUse Chrome | `guard-browser.py` | the browser tools are allowed without a prompt (exploratory pass), and navigation is fenced to local files (`file://`), localhost, `*.localhost`, `*.test` and `harness.json → browser_hosts`; blocks in both profiles |
 | PostToolUse Edit/Write | `lint.py` | py_compile (with the project's Python: `harness.json → python`, else the nearest `.venv`) · json · xml · bash -n · node --check (.js/.mjs, silent without node) over `code` and the agentic layer; a memory entry's frontmatter after each edit (C-16) |
-| Stop | `check-journal.py` | if you wrote work but no journal entry, blocks the close once; same at the close for a memory entry the branch touched with a broken frontmatter, written by any tool (C-16) |
+| Stop | `check-journal.py` | if you wrote work but no journal entry, blocks the close once; at the close, also for a memory entry the branch touched with a broken frontmatter, written by any tool, once per set of problems (C-16) |
 | PreCompact | `memory-compaction.py mark` | leaves the breadcrumb to sweep later |
 
 The same hooks run in VS Code (`.github/hooks/`) and, those with an event, in Cursor (`.cursor/hooks.json`);
