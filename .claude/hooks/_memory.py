@@ -75,7 +75,8 @@ class Entry:
 # ---------- files ----------
 
 def parse(text):
-    """(meta, body) of an entry file."""
+    """(meta, body) of an entry file. A UTF-8 BOM before the frontmatter is ignored (some editors write one)."""
+    text = text.lstrip("﻿")
     m = FRONT.match(text)
     if not m:
         return {}, text
@@ -498,6 +499,64 @@ def meta_arrived(root, version=None, template=None):
     return out
 
 
+def entry_kind(rel):
+    """The kind of `memory/<kind>/<name>.md` when the format rules cover it (an entry with a status); None otherwise.
+    READMEs, `_`/`.` files, journal entries and research notes carry no status, so they are not judged (C-16)."""
+    parts = (rel or "").replace("\\", "/").split("/")
+    if len(parts) != 3 or parts[0] != "memory" or parts[1] not in STATUSES:
+        return None
+    name = parts[2]
+    if not name.endswith(".md") or name == "README.md" or name.startswith(("_", ".")):
+        return None
+    return parts[1]
+
+
+def entry_problems(e):
+    """What is wrong with one entry's frontmatter, each message saying how to fix it. The single source for
+    doctor/memory-check (`problems`) and the hooks that check an entry after each edit and at the close (C-16)."""
+    allowed = STATUSES[e.kind]
+    key = STATUS_KEY.get(e.kind, "status")
+    out = []
+    if not e.meta:
+        if e.kind == "decisions":
+            block = f"`---` / `id: D<n>` (make decision-next) / `date: YYYY-MM-DD` / `{key}: {allowed[0]}` / `---`"
+        elif e.kind == "closed":
+            block = f"`---` / `date: YYYY-MM-DD` / `{key}: <{' | '.join(allowed)}>` / `---`"
+        else:
+            block = f"`---` / `date: YYYY-MM-DD` / `{key}: {allowed[0]}` / `---`"
+        return [f"no frontmatter: start the file with {block} (allowed {key}: {' | '.join(allowed)})"]
+    cased = {k.lower(): k for k in e.meta if k != k.lower()}
+    if e.status not in allowed:
+        msg = f"unknown {key} `{e.status or '(none)'}` (allowed: {' | '.join(allowed)})"
+        other = "status" if key == "state" else "state"
+        if not e.status and e.meta.get(other):
+            msg += f": it says `{other}:`, and {e.kind}/ uses `{key}:`"
+        elif not e.status and key in cased:
+            msg += f": it says `{cased[key]}:`, and keys are lowercase"
+        out.append(msg)
+    if e.kind != "decisions" and not DATE.fullmatch(e.date):
+        if e.date:
+            out.append(f"`date:` is `{e.date}`, not YYYY-MM-DD")
+        elif "date" in cased:
+            out.append(f"frontmatter without `date: YYYY-MM-DD`: it says `{cased['date']}:`, and keys are lowercase")
+        else:
+            out.append("frontmatter without `date: YYYY-MM-DD`")
+    return out
+
+
+def file_problems(path, rel):
+    """entry_problems for the file at `path`, whose repo-relative path `rel` gives its kind; [] when it is not an
+    entry or cannot be read."""
+    kind = entry_kind(rel)
+    if not kind:
+        return []
+    try:
+        meta, body = parse(read(path))
+    except (OSError, UnicodeDecodeError):
+        return []
+    return entry_problems(Entry(kind, meta, body))
+
+
 def problems(root):
     """[(path, message)]: duplicate decision ids, unknown statuses, missing dates, monoliths left over."""
     out = []
@@ -508,14 +567,10 @@ def problems(root):
                                f"(`make decision-next` gives the next free one)"))
         else:
             seen[n] = where
-    for kind, allowed in STATUSES.items():
+    for kind in STATUSES:
         for e in load_dir(root, kind):
             rel = os.path.relpath(e.path, root)
-            if e.status not in allowed:
-                out.append((rel, f"unknown {STATUS_KEY.get(kind, 'status')} `{e.status or '(none)'}` "
-                                 f"(allowed: {' | '.join(allowed)})"))
-            if kind != "decisions" and not DATE.fullmatch(e.date):
-                out.append((rel, "frontmatter without `date: YYYY-MM-DD`"))
+            out += [(rel, msg) for msg in entry_problems(e)]
     v = installed_version(root)
     for rel, why in meta_arrived(root, v):
         out.append((rel, f"status still proposed/accepted but it {why} and this repo runs {v}: it arrived — mark it `applied` "
