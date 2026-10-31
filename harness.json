@@ -1,6 +1,6 @@
 {
   "name": "harness",
-  "harness_version": "0.4.2",
+  "harness_version": "0.4.3",
   "description": "earhackerdem's harness: a downloadable base for software and content projects (make new generates one), and the mother template of Saúl's own projects.",
   "flavor": "mixed",
   "author": "Saúl Pérez",
@@ -35,6 +35,10 @@
       "skill": "triage",
       "pattern": "\\b(build|add|implement|create|fix|refactor|migrate|write|design|set ?up|integrate|quiero|necesito|agrega\\w*|implementa\\w*|crea\\w*|arregla\\w*|escrib\\w*|dise[ñn]a\\w*)\\b",
       "only_without_active": true
+    },
+    {
+      "skill": "epe-autopilot",
+      "pattern": "no te frenes|hasta (dejar|tener|abrir) (el |un )?pr\\b|ciclo (epe )?completo|como (con )?(los|las) ((últim|anterior)\\w* (prs?|tareas)|(prs?|tareas) (anteriores|pasad\\w*))|full (epe )?cycle|reviewed pr|autopilot"
     },
     {
       "skill": "epe-1-explore",
