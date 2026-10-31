@@ -16,11 +16,16 @@ describes and a merge never leaves memory saying "accepted" about something that
 **AC1 — A lead for an arrived entry.** Given a project on 0.4.3 and a meta-improvement `accepted` whose «Where it lives» /
 «Dónde vive» line cites 0.4.3 (or an older version), When `_memory.problems` runs (doctor, memory-check), Then it reports that file
 with «mark it `applied` in the PR that brought it».
-**AC2 — Only the «where it lives» line counts.** Given an entry `proposed` that mentions 0.4.0 in its «Why» but cites 0.5.0 (or
-nothing) where it lives, Then no lead; an entry already `applied` or `rejected` never gets one.
+**AC2 — Only the «where it lives» field counts.** Given an entry `proposed` that mentions 0.4.0 in its «Why» or in a later field
+but cites 0.5.0 (or nothing) where it lives, or an entry already `applied` or `rejected`, When the leads are computed, Then none of
+them gets one. The field is read as people and `memory-migrate` write it («**Where it lives (PR, file):**», «**Dónde vive**:», a
+bullet, several lines).
 **AC3 — A C-NN of the template counts.** Given an entry citing `C-99` where it lives and a template whose `changes/` holds
-`C-99-…`, When the arrivals are computed against that template, Then the entry is listed.
-**AC4 — The update says it.** Given `harness-sync.py status` (what `make harness-status` / `harness-update` run) on a project with
-such an entry, Then the output lists it under «mark `applied` in this same PR».
-**AC5 — The rule is written where people read it.** AGENTS.md § Meta-improvement, `memory/meta-improvements/README.md` (and its
-seed in the template), and `docs/updating.md` say the verdict `applied` goes in the same PR as the change.
+`C-99-…`, When the arrivals are computed against that template, Then the entry is listed — unless the project's own `changes/`
+also has a `C-99-…` (then it is the project's change, not the template's).
+**AC4 — The update says it.** Given a project with such an entry, When `harness-sync.py status` or `update` runs (what `make
+harness-status` / `harness-update` run), Then the output lists it under «mark `applied` in this same PR» and `update` ends saying
+so; an unreadable entry is skipped, never a reason to stop the update.
+**AC5 — The rule is written where people read it.** Given AGENTS.md § Meta-improvement, `memory/meta-improvements/README.md` (and
+its seed in the template) and `docs/updating.md`, When someone reads how a meta-improvement is recorded, Then each says the verdict
+`applied` goes in the same PR as the change.

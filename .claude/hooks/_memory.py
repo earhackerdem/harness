@@ -432,8 +432,12 @@ def decision_ids(root):
     return out
 
 
-WHERE_LIVES = re.compile(r"^\*\*(?:Where it lives|D[oó]nde vive)\s*:\*\*(.*)$", re.M | re.I)
-VERSION = re.compile(r"(?<![\d.])(\d+)\.(\d+)\.(\d+)(?![\d.])")
+# the field as people and memory-migrate write it: «**Where it lives:**», «**Where it lives (PR, file):**», «**Dónde vive**:», as a
+# bullet; its value runs until a blank line or the next «**Field**» (C-15 review: one line missed 10 of 12 real entries)
+WHERE_LIVES = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\*\*(?:Where it lives|D[oó]nde vive)[^*\n]*\*\*:?", re.M | re.I)
+FIELD_END = re.compile(r"\n[ \t]*\n|\n[ \t]*(?:[-*][ \t]+)?\*\*[^*\n]+\*\*")
+# x.y.z not inside a longer dotted number (19.0.1.0.0 is a module version); a sentence's final dot is fine
+VERSION = re.compile(r"(?<![\d.])(\d+)\.(\d+)\.(\d+)(?!\.?\d)")
 C_ID = re.compile(r"\bC-(\d+)\b")
 
 
@@ -453,16 +457,37 @@ def meta_arrived(root, version=None, template=None):
     version = installed_version(root) if version is None else version
     have = tuple(int(x) for x in VERSION.findall(version or "")[0]) if VERSION.search(version or "") else None
     c_ids = set()
-    if template and os.path.isdir(os.path.join(template, "changes")):
-        c_ids = {m.group(1).lstrip("0") for n in os.listdir(os.path.join(template, "changes")) for m in [re.match(r"C-(\d+)-", n)] if m}
+    def c_of(d):
+        out_ = set()
+        for sub in (d, os.path.join(d, "_archive")):
+            if os.path.isdir(sub):
+                out_ |= {m.group(1).lstrip("0") for n in os.listdir(sub) for m in [re.match(r"C-(\d+)-", n)] if m}
+        return out_
+    if template:
+        # a C-NN the project also has in its own changes/ is the project's, not the template's (C-15 review)
+        c_ids = c_of(os.path.join(template, "changes")) - c_of(os.path.join(root, "changes"))
     out = []
-    for e in load_dir(root, "meta-improvements"):
+    todas = []
+    d = os.path.join(memory_dir(root), "meta-improvements")
+    for name in (sorted(os.listdir(d)) if os.path.isdir(d) else []):
+        if not name.endswith(".md") or name == "README.md" or name.startswith(("_", ".")):
+            continue
+        try:   # one unreadable entry is skipped, never a reason to stop an update nor to hide the others (C-15 review)
+            meta, body = parse(read(os.path.join(d, name)))
+        except (OSError, UnicodeDecodeError):
+            continue
+        todas.append(Entry("meta-improvements", meta, body, path=os.path.join(d, name), stem=name[:-3]))
+    for e in todas:
         if e.status not in ("proposed", "accepted"):
             continue
-        lines = [m.group(1) for m in WHERE_LIVES.finditer(e.body)]
-        if not lines:
+        parts = []
+        for m in WHERE_LIVES.finditer(e.body):
+            rest = e.body[m.end():]
+            fin = FIELD_END.search(rest)
+            parts.append(rest[:fin.start()] if fin else rest)
+        if not parts:
             continue
-        where = " ".join(lines)
+        where = " ".join(parts)
         llegadas = sorted({tuple(int(x) for x in v) for v in VERSION.findall(where) if have and tuple(int(x) for x in v) <= have})
         why = [f"cites {'.'.join(map(str, llegadas[-1]))}"] if llegadas else []
         why += [f"cites C-{c}" for c in C_ID.findall(where) if c.lstrip("0") in c_ids]
