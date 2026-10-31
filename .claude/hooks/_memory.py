@@ -432,6 +432,45 @@ def decision_ids(root):
     return out
 
 
+WHERE_LIVES = re.compile(r"^\*\*(?:Where it lives|D[oó]nde vive)\s*:\*\*(.*)$", re.M | re.I)
+VERSION = re.compile(r"(?<![\d.])(\d+)\.(\d+)\.(\d+)(?![\d.])")
+C_ID = re.compile(r"\bC-(\d+)\b")
+
+
+def installed_version(root):
+    try:
+        import json
+        with open(os.path.join(root, "harness.json"), encoding="utf-8") as f:
+            return json.load(f).get("harness_version") or ""
+    except Exception:
+        return ""
+
+
+def meta_arrived(root, version=None, template=None):
+    """[(path, why)]: meta-improvements still `proposed`/`accepted` whose «Where it lives» line (or «Dónde vive») cites a harness
+    version ≤ `version` (default: the one this repo runs), or a C-NN that `template/changes/` holds. Only that line counts: a
+    version mentioned in passing in the «Why» is not where the improvement lives (C-15)."""
+    version = installed_version(root) if version is None else version
+    have = tuple(int(x) for x in VERSION.findall(version or "")[0]) if VERSION.search(version or "") else None
+    c_ids = set()
+    if template and os.path.isdir(os.path.join(template, "changes")):
+        c_ids = {m.group(1).lstrip("0") for n in os.listdir(os.path.join(template, "changes")) for m in [re.match(r"C-(\d+)-", n)] if m}
+    out = []
+    for e in load_dir(root, "meta-improvements"):
+        if e.status not in ("proposed", "accepted"):
+            continue
+        lines = [m.group(1) for m in WHERE_LIVES.finditer(e.body)]
+        if not lines:
+            continue
+        where = " ".join(lines)
+        llegadas = sorted({tuple(int(x) for x in v) for v in VERSION.findall(where) if have and tuple(int(x) for x in v) <= have})
+        why = [f"cites {'.'.join(map(str, llegadas[-1]))}"] if llegadas else []
+        why += [f"cites C-{c}" for c in C_ID.findall(where) if c.lstrip("0") in c_ids]
+        if why:
+            out.append((os.path.relpath(e.path, root), ", ".join(why)))
+    return out
+
+
 def problems(root):
     """[(path, message)]: duplicate decision ids, unknown statuses, missing dates, monoliths left over."""
     out = []
@@ -450,6 +489,10 @@ def problems(root):
                                  f"(allowed: {' | '.join(allowed)})"))
             if kind != "decisions" and not DATE.fullmatch(e.date):
                 out.append((rel, "frontmatter without `date: YYYY-MM-DD`"))
+    v = installed_version(root)
+    for rel, why in meta_arrived(root, v):
+        out.append((rel, f"status still proposed/accepted but it {why} and this repo runs {v}: it arrived — mark it `applied` "
+                         f"in the PR that brought it (C-15, docs/updating.md)"))
     for kind in KINDS:
         if os.path.isfile(monolith(root, kind)):
             out.append((f"memory/{kind}.md", "old single file: run `make memory-migrate` (one file per entry)"))

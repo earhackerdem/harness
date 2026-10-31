@@ -123,7 +123,8 @@ back with the next update. A fork is a deliberate, listed state, not an accident
 ## Meta-improvement of the harness itself
 If you discover a rule, template or gate that would improve the next sessions, **don't apply it silently**: branch
 `improve/<slug>`, change in the skill, hook or this file, PR, and verdict recorded in `memory/meta-improvements/`
-(rejections too). When closing a substantial session, `/session-retro`; "nothing to standardize" is a legitimate
+(rejections too). The verdict `applied` goes in the **same PR** that applies the change (in a project, the
+`make harness-update` PR that brings it; the update lists those entries and `make doctor` flags one left behind). When closing a substantial session, `/session-retro`; "nothing to standardize" is a legitimate
 result. A rule that gets skipped isn't fixed by writing it again: it's fixed with a gate.
 
 **Harness first.** A better harness improves every change that comes after it, so a harness improvement goes
