@@ -5,6 +5,8 @@ With PROFILE=supervised it blocks the irreversible or what a human decides; with
 Base rules: push --force, push to protected branches (harness.json), gh pr merge, git branch -D,
 git reset --hard, rm -rf outside temp dirs. `blocked_commands` in harness.json adds the project's own
 (e.g. deploy, drop database). Ignores what sits inside heredocs and echo/printf.
+In both profiles, a Claude Code Bash call that leaves work running past the command (`&` at the end with no
+wait/kill, nohup, disown, setsid) without run_in_background is refused: nothing would wake the session (C-17).
 Inside a tester/implementer role (agent_type or HARNESS_ROLE) it also stops shell writes into `code` or
 `tests` paths (`>`, `>>`, `tee`, `sed -i`, `cp`, `mv`): the barrier (guard-tests) only sees Edit/Write, so a
 heredoc into src/ would cross it unseen (measured in the lab, 2026-10-08). Write with Edit/Write instead.
@@ -84,6 +86,27 @@ def role_write(cmd, cfg, cwd, who):
     return ""
 
 
+LEFT_RUNNING = re.compile(r"(?<![&>|])&\s*$")
+DETACHED = re.compile(r"(?:^|\s)(nohup|disown|setsid)\b")
+REAPED = re.compile(r"(?:^|\s)(wait|kill)\b")
+
+
+def unwatched_wait(cmd, ev):
+    """Reason if a Claude Code Bash call leaves work running past the command and nothing will wake the session when
+    it ends: `… &` with no `wait`/`kill` in the same command, `nohup`, `disown`, `setsid`. Born in odoo-harness
+    (2026-11-01): suites launched with `&` in a foreground command, ~3 hours waiting for a wake-up that never came.
+    The tool's `run_in_background: true` notifies when the command exits. '' otherwise."""
+    if ev.get("harness") != "claude" or ev.get("tool") != "Bash" or ev["input"].get("run_in_background") is True:
+        return ""
+    segs = segments(cmd)
+    if any(DETACHED.search(s) for s in segs) or (
+            any(LEFT_RUNNING.search(s) for s in segs) and not any(REAPED.search(s) for s in segs)):
+        return ("this leaves work running after the command returns, and nothing will wake you when it ends. "
+                "Run it with the Bash tool's run_in_background: true (it notifies on exit), with a timeout above the "
+                "work's length; a long wait gets a heartbeat (scripts/orchestrate.sh wait, at most 15 min).")
+    return ""
+
+
 def evaluate(cmd, profile, cfg, cwd=None, who=""):
     reason = role_write(cmd, cfg, cwd or os.getcwd(), who)
     if reason:
@@ -110,6 +133,9 @@ def main():
     cmd = command(ev)
     if not cmd:
         return 0
+    wait = unwatched_wait(cmd, ev)
+    if wait:  # both profiles: not an irreversible act, a wait that never wakes; the fix is one parameter
+        return respond(ev, "block", f"BLOCKED: {wait}")
     cfg = load(ev["cwd"])
     level, text = evaluate(cmd, read_profile(ev["cwd"]).get("PROFILE"), cfg, ev["cwd"], role(ev))
     if not level:

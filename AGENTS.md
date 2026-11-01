@@ -137,7 +137,7 @@ and do the improvement upstream and bring it in before the next phase or story. 
 harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter)
 AGENTS.md             these rules (single source) · CLAUDE.md, .cursor/, .github/, .agents/rules/: per-IDE bridges (docs/ides.md)
 Makefile              recipes: doctor · profile · epe-new · epe-status · tdd-check · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board
-.agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-memory · session-retro · produce-content · product-* · codebase-context
+.agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-orchestrator · epe-memory · session-retro · produce-content · product-* · codebase-context
 .claude/skills/       only symlinks to .agents/skills/* (make skills-link)
 .claude/hooks/        profile · session-guard · inbox · gate-plan · guard-tests · guard-commands · guard-git-add · guard-review-brief · lint · check-journal · memory-compaction · skill-nudge
 .claude/agents/       cold-reader (where a reader without context stumbles) · dod-checker (checklist against artifact) · tester · implementer (development tasks, see epe-3-execute)
@@ -157,6 +157,7 @@ scripts/              what the Makefile runs
 | any new story or brief | `epe-0-new` → `epe-1-explore` → `epe-2-plan` → `epe-3-execute` |
 | writing content for an audience (content flavor) | `produce-content` (inside explore and execute) |
 | one request taken all the way to a reviewed PR, the person delegating the gates ("don't stop") | `epe-autopilot` (merge stays human) |
+| several large requests, or a context already full: each one to a headless child that runs `epe-autopilot` | `epe-orchestrator` (`scripts/orchestrate.sh`; every wait has a 15-min heartbeat) |
 | reviewing a PR or a finished piece | `epe-4-review` → `epe-5-apply` |
 | closing a session, compacting, change of belief | `epe-memory` |
 | retro on how the work went | `session-retro` |

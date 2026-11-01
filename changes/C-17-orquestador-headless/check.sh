@@ -91,7 +91,7 @@ O="$T/orq"
 run() { (cd "$T" && PATH="$T/bin:$PATH" ORCH_DIR="$O" ORCH_POLL_S=1 FAKE_OUT="$T/fake" FAKE_STREAM="$T/stream.jsonl" "$@"); }
 
 # AC3 — launch, deterministic
-out=$(run env FAKE_SWITCH=feat/otra "$B" "$S" launch "$P" "$T/brief.md" A 2>"$T/launch.err"); rc=$?
+outA=$(run env FAKE_SWITCH=feat/otra "$B" "$S" launch "$P" "$T/brief.md" A 2>"$T/launch.err"); rc=$?
 [ "$rc" = 0 ] && ok "AC3 launch exits 0 once the child is done" || no "AC3 launch exits 0 (rc $rc: $(cat "$T/launch.err"))"
 t "AC3 the child runs in <cwd>"                "[ \"\$(cat '$T/fake/pwd')\" = '$P' ]"
 args=$(cat "$T/fake/args" 2>/dev/null)
@@ -151,11 +151,12 @@ head -n 4 "$T/stream.jsonl" > "$O/G.jsonl"; printf 'cwd=%s\npid=%s\nbranch_start
 out=$(run "$B" "$S" progress G 2>&1)
 has "AC4 a running child says so"              "$out" "running"
 has "AC4 … with its last text"                 "$out" "Empiezo por la historia."
+rm -f "$O/G.meta" "$O/G.jsonl"  # G is alive only by borrowing this shell's pid: a later `wait` would count it
 out=$(run "$B" "$S" progress NADA 2>&1); rc=$?
 [ "$rc" = 1 ] && has "AC4 a missing child is a clear error, exit 1" "$out" "NADA" || no "AC4 missing child exit 1 (rc $rc)"
 
 # AC8 — no wait without a heartbeat (the child runs detached; launch and wait exit within the cap with one line)
-line "AC8 launch of a child that ends → FINISHED A" "$out" "FINISHED A"
+line "AC8 launch of a child that ends → FINISHED A" "$outA" "FINISHED A"
 t0=$(date +%s)
 out=$(run env FAKE_MODE=hang ORCH_STALL_S=2 "$B" "$S" launch "$P" "$T/brief.md" H 2>&1); rc=$?
 has "AC8 a hung child → STALLED H" "$out" "STALLED H"
@@ -193,10 +194,12 @@ for prof in autonomous supervised; do
     case "$o" in *'"deny"'*run_in_background*) ok "AC8 $prof refuses $c";; *) no "AC8 $prof refuses $c ($o)";; esac
   done
 done
-for c in '"make test > log 2>&1 &", "run_in_background": true' '"python3 -m http.server 8000 &\nsleep 1; curl -s localhost:8000; kill $!"' \
-         '"make a && make b"' '"echo \"run it with &\""' '"make test > log 2>&1 & wait"'; do
-  o=$(gc autonomous "$(bash_call "${c%%, \"run_in_background\"*}" "$(case "$c" in *run_in_background*) printf ', "run_in_background": true';; esac)")")
-  case "$o" in *'"deny"'*) no "AC8 passes: $c";; *) ok "AC8 passes: $c";; esac
+o=$(gc autonomous "$(bash_call '"make test > log 2>&1 &"' ', "run_in_background": true')")
+if [ -z "$o" ]; then ok "AC8 passes with run_in_background: true"; else no "AC8 passes with run_in_background: true ($o)"; fi
+for c in '"python3 -m http.server 8000 &\nsleep 1; curl -s localhost:8000; kill $!"' '"make a && make b"' \
+         '"echo \"run it with &\""' '"make test > log 2>&1 & wait"'; do
+  o=$(gc autonomous "$(bash_call "$c")")
+  if printf '%s' "$o" | grep -q '"deny"'; then no "AC8 passes: $c"; else ok "AC8 passes: $c"; fi
 done
 o=$(gc supervised "$(printf '{"command":"make test &","cwd":"%s"}' "$P")")
 case "$o" in *'"deny"'*) no "AC8 a Cursor payload is not judged";; *) ok "AC8 a Cursor payload is not judged";; esac
@@ -221,7 +224,7 @@ out=$(cd "$P" && "$B" "$S" worktree c1 improve/y 2>&1); rc=$?
 # AC6 — portable
 t "AC6 bash -n"                                "bash -n '$S'"
 t "AC6 no GNU-only or bash 4 constructs"       "! grep -nE 'mapfile|readarray|readlink -f|sed -i|date -I|declare -A|\\$\\{[a-zA-Z_]+,,\\}' '$S'"
-t "AC6 the summarizer compiles"                "python3 -m py_compile '$R/scripts/orchestrate-progress.py'"
+t "AC6 the summarizer compiles"                "PYTHONPYCACHEPREFIX='$T/pyc' python3 -m py_compile '$R/scripts/orchestrate-progress.py'"
 
 # AC7 — written where people look
 t "AC7 AGENTS.md table"                        "grep -q '| .*\`epe-orchestrator\`' '$R/AGENTS.md'"

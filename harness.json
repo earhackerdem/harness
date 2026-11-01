@@ -1,6 +1,6 @@
 {
   "name": "harness",
-  "harness_version": "0.4.5",
+  "harness_version": "0.4.6",
   "description": "earhackerdem's harness: a downloadable base for software and content projects (make new generates one), and the mother template of Saúl's own projects.",
   "flavor": "mixed",
   "author": "Saúl Pérez",
@@ -39,6 +39,10 @@
     {
       "skill": "epe-autopilot",
       "pattern": "no te frenes|hasta (dejar|tener|abrir) (el |un )?pr\\b|ciclo (epe )?completo|como (con )?(los|las) ((últim|anterior)\\w* (prs?|tareas)|(prs?|tareas) (anteriores|pasad\\w*))|full (epe )?cycle|reviewed pr|autopilot"
+    },
+    {
+      "skill": "epe-orchestrator",
+      "pattern": "orquestador|headless|p[ií]dele a otra sesi[oó]n|sesi[oó]n(es)? hijas?|child sessions?|orchestrat\\w* (of |de )?(orchestrators|orquestadores|sessions)|delegate .*\\bsession"
     },
     {
       "skill": "epe-1-explore",

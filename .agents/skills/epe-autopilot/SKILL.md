@@ -54,6 +54,11 @@ needed. Anything else: decide, write the assumption in `story.md § Notes`, keep
 A message from the person mid-run is folded in: answer a question in the report, add a request as a new step at the
 end (or a new criterion if it belongs to the story), never drop the current step half done.
 
+**Long waits** (suites, builds, a child session): the Bash tool's `run_in_background: true`, which notifies when the
+command exits, with a timeout above the work's length. Never `&`, `nohup` or `disown` inside a foreground command:
+nothing wakes you (`guard-commands` refuses it). Several large requests at once, or a context already full:
+`/epe-orchestrator` hands each one to a headless child that runs this skill.
+
 ## Antipatterns
 Asking "should I proceed?" between phases (the invocation already answered it) · approving the plan without writing
 whose delegation it was · skipping the review because "it's small" (calibrate it, don't skip it) · reporting green
