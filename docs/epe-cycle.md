@@ -25,7 +25,9 @@ inherits). Stories carry an `Origin:` line. Existing codebases enter with `/code
    dated primary sources), detects constraints and classifies the change. **You accept the matrix** or correct it.
 3. **Plan** (`/epe-2-plan`): plan with tickets, one test per criterion, citers, affected decisions and the gate
    that closes it. **You write "plan approved"** and the gate opens.
-4. **Execute** (`/epe-3-execute`): vertical increments, truly green, evidence, validation script, journal, PR.
+4. **Execute** (`/epe-3-execute`): the validation cases written from the story before the code, vertical
+   increments, truly green, evidence, then the agent runs `validation.md` itself (setup first, every case, each
+   criterion attacked to break it; `make validation-check`, docs/validation.md) before you get it, journal, PR.
    It doesn't merge or deploy. In development, each task runs as the plan decided: `single`, `test→impl` or
    `parallel` (below).
 5. **Review** (another person or session, `/epe-4-review`): finders per lens, validators that reproduce, human

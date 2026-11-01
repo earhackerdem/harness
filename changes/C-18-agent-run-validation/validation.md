@@ -1,0 +1,104 @@
+# Validation — C-18-agent-run-validation
+
+For: Saúl Pérez (author). About 10 minutes, in a terminal at the root of this branch. **The agent ran every case below before
+you got this file** (`make validation-check CHANGE=changes/C-18-agent-run-validation` → ready); your boxes are yours.
+
+## What changes, in one sentence
+The agent can no longer hand you a `validation.md` it has not run: each criterion needs cases that try to break it, each case
+needs the agent's result with its screenshot or output, and `make validation-check` refuses otherwise.
+
+## Setup
+Commands: none — the gate is a python3 script; there is no system to start.
+- Ready when: `python3 -V` prints 3.8 or later
+- Run: `bash changes/C-18-agent-run-validation/check.sh .` (each case below is one of its lines; its output is in
+  `validation/check.txt`)
+
+## Check steps (one per acceptance criterion)
+
+### AC1 — A validation the agent can run
+1. Open `.agents/skills/epe-0-new/templates/development/validation.md`.
+- [ ] You see a `## Setup` block (commands, `Ready when:`, `Run:`), your `[ ]` box per criterion, and below it the agent's
+  table with its own result column.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC1.1 | happy | grep the template for `## Setup`, `Ready when:`, `Run:`, the six-column header, the human box, the six categories | all present | pending | |
+Not applicable: all — a template people read; AC2 and AC3 run the gate over filled copies of it.
+
+### AC2 — The gate refuses an unrun case
+1. Run `make validation-check CHANGE=changes/C-18-agent-run-validation`.
+- [ ] You see «ready for the human» on the last line.
+2. In this file, change any `PASS` below to `pending` and run it again (then undo it).
+- [ ] You see «✗ AC…: no agent result (pending)» and «NOT ready».
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC2.1 | happy | every case PASS / FIXED / ESCALATED with its evidence on disk | exit 0, «ready» | pending | |
+| AC2.2 | invalid | one `pending`, one `FAIL`, one PASS whose `validation/AC1.1.png` is missing | exit 1 naming each case and why | pending | |
+| AC2.3 | boundary | `FIXED` and `ESCALATED` with no reference; a result `OK`; PASS with an empty evidence | exit 1 naming each | pending | |
+| AC2.4 | zero-many | a folder without `validation.md`; a folder that does not exist | exit 2, saying which | pending | |
+Not applicable: interruption — a one-shot read-only script, re-running it gives the same answer; permission — it reads files
+as whoever runs it, there are no roles; dependency — python3's standard library only (git is AC4's).
+
+### AC3 — The gate refuses a criterion nobody tried to break
+1. In this file, delete the line that starts `Not applicable: interruption` under AC2 and run the gate (then undo it).
+- [ ] You see «✗ AC2: interruption — no case and no «Not applicable: …»» for each category that line excused.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC3.1 | happy | each of the six categories a case or a reason | exit 0 | pending | |
+| AC3.2 | zero-many | a story criterion with no section; a criterion with only its happy case | exit 1 naming AC3; naming the six for AC2 | pending | |
+| AC3.3 | boundary | AC1 with `boundary` and `invalid` only | names the other four, not those two | pending | |
+| AC3.4 | invalid | `Not applicable: dependency` with no reason; an unknown category `colour`; no happy case; an id twice; `AC1.9` under AC3; no Setup, no `Ready when:`/`Run:`; a `<placeholder>` | exit 1 naming each | pending | |
+| AC3.5 | state | `STAGE=cases` with every result pending; the same with a category unaccounted | exit 0; exit 1 naming it | pending | |
+| AC3.6 | dependency | no `story.md` (the OpenSpec engine) | criteria taken from validation.md, and said | pending | |
+| AC3.7 | hostile-string | a reason that contains «;» (found by this very run: AC1's and AC5's reasons) | read as one reason, not as an unknown category | pending | |
+Not applicable: interruption — read-only, one shot; permission — no roles.
+
+### AC4 — Expected comes from the criterion, not from what was observed
+1. In this file, change the `Expected` of AC2.1 to «exit 0» and run the gate (then undo it).
+- [ ] You see «✗ AC2.1: Expected changed after it was committed».
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC4.1 | happy | commit the cases pending, then change one `Expected` | exit 1 naming the case | pending | |
+| AC4.2 | boundary | `(revised: <reason>)`; `(revised: )` with no reason | the first passes, the second does not | pending | |
+| AC4.3 | zero-many | the file not yet tracked by git | the check is skipped and the output says so | pending | |
+| AC4.4 | state | the folder renamed into `_archive/` after the drift | the drift is still seen | pending | |
+| AC4.5 | round-trip | a row first committed with its result already | passes with a warning naming it | pending | |
+Not applicable: invalid — the input is git history the gate reads itself (malformed tables are AC3's); interruption — read-only;
+permission — no roles; dependency — git missing behaves as «not in a git repository» (AC4.3's message family).
+
+### AC5 — Hooked where the validation is handed over
+1. Open `.agents/skills/epe-3-execute/SKILL.md` and find «Before the first task» and Final verification step 2.
+- [ ] You see the cases written from the story before the code, then setup → every case → screenshots → FIXED/ESCALATED →
+  `make validation-check`.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC5.1 | happy | grep epe-3-execute, epe-5-apply, epe-autopilot, epe-4-review, AGENTS.md, docs/epe-cycle.md | each names `make validation-check`; epe-3-execute `STAGE=cases`, Setup, FIXED, ESCALATED, screenshot, Playwright | pending | |
+Not applicable: all — skill text read by agents; what it prescribes is executed by AC2-AC4's gate.
+
+### AC6 — Portable and written where people read it
+1. Open `docs/validation.md`.
+- [ ] You can tell how a project fills `## Setup`, what each of the six categories asks, and when property-based or mutation
+  testing is worth it.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC6.1 | happy | the gate's imports; `ast.parse(feature_version=(3, 8))` | standard library only; valid 3.8 grammar | pending | |
+| AC6.2 | boundary | run the gate on the system python (3.9.6 here, the oldest installed) and `check.sh` with `/bin/bash` 3.2 | both run | pending | |
+| AC6.3 | dependency | no Node, no pip: nothing beyond python3 and git | runs | pending | |
+| AC6.4 | round-trip | docs/validation.md and memory/research/edge-cases.md name the categories, Playwright platforms with dates, property/mutation | all there | pending | |
+Not applicable: invalid — covered by AC2/AC3 for the gate's input; zero-many — one script, one file; interruption — read-only;
+permission — no roles.
+
+## What it does NOT do yet (boundary)
+- It does not run Playwright: each project brings its own; the harness only reads what the agent left.
+- It cannot prove the agent ran a case; it proves a result and an artifact exist, and that the expectation did not drift.
+- The content flavor keeps its old validation (its adversary is the cold reader).
+- The markers stay in English (`## Setup`, `Ready when:`, `Not applicable:`, `PASS`), like `Status: APPROVED` (D9), even in a
+  Spanish `validation.md`.
+
+## How to report a problem
+Comment on the PR with the case (e.g. AC3.4) and the gate's output.

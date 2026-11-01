@@ -19,6 +19,16 @@ re-read nothing but the ticket's lines. `product/` and `memory/` were digested b
 unless a task cites them. (Measured: the harness arm spent ~2× the turns of bare Claude Code on the same change;
 re-reading was part of it.)
 
+## Before the first task: the validation cases, from the story
+Development flavor (content keeps its validation; its adversary is the cold reader). Write `validation.md` (template)
+now, from `story.md` alone: there is no code yet, so no `Expected` can be read off a result.
+`## Setup` holds the project's commands to start the system, `Ready when:` and `Run:`; each criterion gets its human steps
+plus the cases table: one `happy` case with the criterion's data, and each of the six categories (`boundary`, `invalid`,
+`zero-many`, `interruption`, `permission`, `dependency`) either a case or one line `Not applicable: <category> — <reason>`
+(techniques and sources: `docs/validation.md`). `make validation-check STAGE=cases` passes, and the file goes into the first
+`test:` commit with every result `pending`. Measured: tests generated after faulty code detected 14 % of the faults against
+25 % generated independently (arXiv 2607.05139, 2026-07-06; `memory/research/edge-cases.md`).
+
 ## Per-task cycle (tasks.md rules)
 1. Implement the vertical increment (model → interface → criterion test; or section → sources → cold reader).
 2. Run the criterion's test; fix until green. **Truly green** = zero failures, zero errors in the log, zero skipped
@@ -71,22 +81,31 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
 
 ## Final verification (not delegable)
 1. Full suite of the touched area, from clean.
-2. **Exploratory pass, the agent first** (any visible surface). With a browser tool (Claude in Chrome or the IDE's
-   equivalent), against a local or dev URL only, use the app as a real user and try to break it: odd data (emoji,
-   maximum lengths), double submit, back/forward, switching tabs mid-form, phone width, console errors. Use test
-   accounts and mock data only. Record in `evidence.md` one row per attempt (what was tried → what happened), plus
-   the console. **Gate order: the agent walks it before the human validates.** No defects: hand `validation.md` to
-   the human. A defect inside the plan: fix it and explore again. A defect that needs human judgment (scope,
-   product, a decision): stop and ask. The human never gets a validation script the agent has not walked first.
-   No browser tool at hand: say so in `evidence.md` and in the wrap-up, never skip it silently. (Measured in
-   GlobalHealth, 2026-10-20: skipped after an apply because it lived in the inbox, not in this list.)
+2. **The agent runs `validation.md`, then explores** (any runnable surface). **Gate order: the agent runs it before
+   the human validates**; the human never gets a validation the agent has not run.
+   a. Run `## Setup` and wait for `Ready when:`; a setup that does not come up is the first defect.
+   b. Run every case: a Playwright script (the project's `@playwright/test` or `pytest-playwright`, headless) saved
+      under `<change>/validation/`, or the browser tool (Claude in Chrome or the IDE's equivalent) with the steps it
+      took saved there. Local or dev URL only, test accounts and mock data only. A screenshot per case, and **look at
+      every screenshot**: a DOM assertion is not what the eye sees.
+   c. Write each row's result and evidence: `PASS`; a defect inside the plan gets a red test, the fix and a re-run →
+      `FIXED <commit>`; one that needs human judgment (scope, product, a decision) → `ESCALATED <where>`, then stop
+      and ask. Never edit `Expected` to match what happened; if the criterion itself was wrong, `(revised: <reason>)`
+      in the cell and in the PR.
+   d. Then try to break it beyond the table: odd data, back/forward, phone width, console errors, what the table
+      excused. Each attempt becomes a row.
+   e. `make validation-check` → ready, and only then `validation.md` goes to the human. No browser tool and no
+      Playwright at hand: those cases are `ESCALATED` with that reason, said in `evidence.md` and in the wrap-up, never
+      skipped silently. (Measured in GlobalHealth, 2026-10-20: the pass was skipped after an apply because it lived in
+      the inbox, not in this list.)
 3. Cross regression over what the plan flagged as risks.
 4. Re-run the project gates (`make` whatever applies).
 
 ## Deliverables (all mandatory)
 - `evidence.md` (template) with a criterion → test → anchor → status table.
-- `validation.md` **for whoever approves**: non-technical, one block per criterion with steps and a "seen / happens"
-  checkbox, plus a "What it does NOT do yet" section.
+- `validation.md` **for whoever approves**: non-technical, `## Setup`, one block per criterion with steps and a
+  "seen / happens" checkbox plus the agent's cases table with every result filled, and a "What it does NOT do yet"
+  section. `make validation-check` → ready.
 - `memory/journal/YYYY-MM-DD-<slug>.md`: who → intent → what was done → verification (numbers) → debt. Attribute
   by name and role from the profile.
 - PR with `gh pr create` using `.github/pull_request_template.md`. Push your branch **only if asked**. If the PR
@@ -100,5 +119,5 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
 - 3 failed attempts with the same approach → stop, summarize what you tried and ask.
 
 ## Chat wrap-up
-Done / evidence (numbers) / exploratory pass / debt / next step (`/epe-4-review` by another person or session; if
+Done / evidence (numbers) / validation run (cases, results, defects fixed or escalated, `make validation-check`) / debt / next step (`/epe-4-review` by another person or session; if
 the person says there will be no review, `/epe-6-archive` in this PR before handing it over).
