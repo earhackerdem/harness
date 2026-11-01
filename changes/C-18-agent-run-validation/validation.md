@@ -22,7 +22,7 @@ Commands: none — the gate is a python3 script; there is no system to start.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC1.1 | happy | grep the template for `## Setup`, `Ready when:`, `Run:`, the six-column header, the human box, the six categories | all present | pending | |
+| AC1.1 | happy | grep the template for `## Setup`, `Ready when:`, `Run:`, the six-column header, the human box, the six categories | all present | PASS | validation/check.txt |
 Not applicable: all — a template people read; AC2 and AC3 run the gate over filled copies of it.
 
 ### AC2 — The gate refuses an unrun case
@@ -33,10 +33,10 @@ Not applicable: all — a template people read; AC2 and AC3 run the gate over fi
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC2.1 | happy | every case PASS / FIXED / ESCALATED with its evidence on disk | exit 0, «ready» | pending | |
-| AC2.2 | invalid | one `pending`, one `FAIL`, one PASS whose `validation/AC1.1.png` is missing | exit 1 naming each case and why | pending | |
-| AC2.3 | boundary | `FIXED` and `ESCALATED` with no reference; a result `OK`; PASS with an empty evidence | exit 1 naming each | pending | |
-| AC2.4 | zero-many | a folder without `validation.md`; a folder that does not exist | exit 2, saying which | pending | |
+| AC2.1 | happy | every case PASS / FIXED / ESCALATED with its evidence on disk | exit 0, «ready» | PASS | validation/check.txt |
+| AC2.2 | invalid | one `pending`, one `FAIL`, one PASS whose `validation/AC1.1.png` is missing | exit 1 naming each case and why | PASS | validation/check.txt |
+| AC2.3 | boundary | `FIXED` and `ESCALATED` with no reference; a result `OK`; PASS with an empty evidence | exit 1 naming each | PASS | validation/check.txt |
+| AC2.4 | zero-many | a folder without `validation.md`; a folder that does not exist | exit 2, saying which | PASS | validation/check.txt |
 Not applicable: interruption — a one-shot read-only script, re-running it gives the same answer; permission — it reads files
 as whoever runs it, there are no roles; dependency — python3's standard library only (git is AC4's).
 
@@ -46,13 +46,13 @@ as whoever runs it, there are no roles; dependency — python3's standard librar
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC3.1 | happy | each of the six categories a case or a reason | exit 0 | pending | |
-| AC3.2 | zero-many | a story criterion with no section; a criterion with only its happy case | exit 1 naming AC3; naming the six for AC2 | pending | |
-| AC3.3 | boundary | AC1 with `boundary` and `invalid` only | names the other four, not those two | pending | |
-| AC3.4 | invalid | `Not applicable: dependency` with no reason; an unknown category `colour`; no happy case; an id twice; `AC1.9` under AC3; no Setup, no `Ready when:`/`Run:`; a `<placeholder>` | exit 1 naming each | pending | |
-| AC3.5 | state | `STAGE=cases` with every result pending; the same with a category unaccounted | exit 0; exit 1 naming it | pending | |
-| AC3.6 | dependency | no `story.md` (the OpenSpec engine) | criteria taken from validation.md, and said | pending | |
-| AC3.7 | hostile-string | a reason that contains «;» (found by this very run: AC1's and AC5's reasons) | read as one reason, not as an unknown category | pending | |
+| AC3.1 | happy | each of the six categories a case or a reason | exit 0 | PASS | validation/check.txt |
+| AC3.2 | zero-many | a story criterion with no section; a criterion with only its happy case | exit 1 naming AC3; naming the six for AC2 | PASS | validation/check.txt |
+| AC3.3 | boundary | AC1 with `boundary` and `invalid` only | names the other four, not those two | PASS | validation/check.txt |
+| AC3.4 | invalid | `Not applicable: dependency` with no reason; an unknown category `colour`; no happy case; an id twice; `AC1.9` under AC3; no Setup, no `Ready when:`/`Run:`; a `<placeholder>` | exit 1 naming each | PASS | validation/check.txt |
+| AC3.5 | state | `STAGE=cases` with every result pending; the same with a category unaccounted | exit 0; exit 1 naming it | PASS | validation/check.txt |
+| AC3.6 | dependency | no `story.md` (the OpenSpec engine) | criteria taken from validation.md, and said | PASS | validation/check.txt |
+| AC3.7 | hostile-string | a reason that contains «;» (found by this very run: AC1's and AC5's reasons) | read as one reason, not as an unknown category | FIXED a22c6c6 (red c82f95c) | validation/check.txt |
 Not applicable: interruption — read-only, one shot; permission — no roles.
 
 ### AC4 — Expected comes from the criterion, not from what was observed
@@ -61,11 +61,11 @@ Not applicable: interruption — read-only, one shot; permission — no roles.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC4.1 | happy | commit the cases pending, then change one `Expected` | exit 1 naming the case | pending | |
-| AC4.2 | boundary | `(revised: <reason>)`; `(revised: )` with no reason | the first passes, the second does not | pending | |
-| AC4.3 | zero-many | the file not yet tracked by git | the check is skipped and the output says so | pending | |
-| AC4.4 | state | the folder renamed into `_archive/` after the drift | the drift is still seen | pending | |
-| AC4.5 | round-trip | a row first committed with its result already | passes with a warning naming it | pending | |
+| AC4.1 | happy | commit the cases pending, then change one `Expected` | exit 1 naming the case | PASS | validation/check.txt |
+| AC4.2 | boundary | `(revised: <reason>)`; `(revised: )` with no reason | the first passes, the second does not | PASS | validation/check.txt |
+| AC4.3 | zero-many | the file not yet tracked by git | the check is skipped and the output says so | PASS | validation/check.txt |
+| AC4.4 | state | the folder renamed into `_archive/` after the drift | the drift is still seen | PASS | validation/check.txt |
+| AC4.5 | round-trip | a row first committed with its result already | passes with a warning naming it | PASS | validation/check.txt |
 Not applicable: invalid — the input is git history the gate reads itself (malformed tables are AC3's); interruption — read-only;
 permission — no roles; dependency — git missing behaves as «not in a git repository» (AC4.3's message family).
 
@@ -76,7 +76,7 @@ permission — no roles; dependency — git missing behaves as «not in a git re
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC5.1 | happy | grep epe-3-execute, epe-5-apply, epe-autopilot, epe-4-review, AGENTS.md, docs/epe-cycle.md | each names `make validation-check`; epe-3-execute `STAGE=cases`, Setup, FIXED, ESCALATED, screenshot, Playwright | pending | |
+| AC5.1 | happy | grep epe-3-execute, epe-5-apply, epe-autopilot, epe-4-review, AGENTS.md, docs/epe-cycle.md | each names `make validation-check`; epe-3-execute `STAGE=cases`, Setup, FIXED, ESCALATED, screenshot, Playwright | PASS | validation/check.txt |
 Not applicable: all — skill text read by agents; what it prescribes is executed by AC2-AC4's gate.
 
 ### AC6 — Portable and written where people read it
@@ -86,10 +86,10 @@ Not applicable: all — skill text read by agents; what it prescribes is execute
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC6.1 | happy | the gate's imports; `ast.parse(feature_version=(3, 8))` | standard library only; valid 3.8 grammar | pending | |
-| AC6.2 | boundary | run the gate on the system python (3.9.6 here, the oldest installed) and `check.sh` with `/bin/bash` 3.2 | both run | pending | |
-| AC6.3 | dependency | no Node, no pip: nothing beyond python3 and git | runs | pending | |
-| AC6.4 | round-trip | docs/validation.md and memory/research/edge-cases.md name the categories, Playwright platforms with dates, property/mutation | all there | pending | |
+| AC6.1 | happy | the gate's imports; `ast.parse(feature_version=(3, 8))` | standard library only; valid 3.8 grammar | PASS | validation/check.txt |
+| AC6.2 | boundary | run the gate on the system python (3.9.6 here, the oldest installed) and `check.sh` with `/bin/bash` 3.2 | both run | PASS | validation/check.txt |
+| AC6.3 | dependency | no Node, no pip: nothing beyond python3 and git | runs | PASS | validation/check.txt |
+| AC6.4 | round-trip | docs/validation.md and memory/research/edge-cases.md name the categories, Playwright platforms with dates, property/mutation | all there | PASS | validation/check.txt |
 Not applicable: invalid — covered by AC2/AC3 for the gate's input; zero-many — one script, one file; interruption — read-only;
 permission — no roles.
 

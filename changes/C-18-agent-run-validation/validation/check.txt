@@ -1,0 +1,70 @@
+$ /bin/bash changes/C-18-agent-run-validation/check.sh .     # 2026-11-01, branch improve/C-18-validacion-ejecutada-y-casos-limite at a22c6c6
+ok     AC1 template has a ## Setup block
+ok     AC1 template has Ready when: and Run:
+ok     AC1 template has the six-column cases header
+ok     AC1 template keeps the human's [ ] box
+ok     AC1 template names the six categories
+ok     AC2 every case resolved with its evidence → exit 0, ready
+ok     AC2 the make recipe passes CHANGE
+ok     AC2 pending, FAIL and a missing screenshot → exit 1 naming each
+ok     AC2 FIXED/ESCALATED without a reference, an unknown result → exit 1
+ok     AC2 PASS with no evidence → exit 1
+ok     AC3 a story criterion without its section → exit 1 naming AC3
+ok     AC3 a criterion with only its happy case → names each of the six
+ok     AC3 AC1 with boundary and invalid only → names the other four, not those two
+ok     AC3 not applicable without a reason → exit 1
+ok     AC3 an unknown category in Not applicable → exit 1
+ok     AC3 a reason with «;» inside is one reason, not an unknown category
+ok     AC3 a criterion without its happy case → exit 1
+ok     AC3 a duplicated case id → exit 1
+ok     AC3 a case id outside its criterion → exit 1
+ok     AC3 no ## Setup → exit 1
+ok     AC3 Setup without Ready when: and Run: → exit 1 naming both
+ok     AC3 Commands: none — <reason> is a valid setup
+ok     AC3 STAGE=cases: all pending but every category accounted → exit 0
+ok     AC3 STAGE=ready on the same file → exit 1
+ok     AC3 STAGE=cases still refuses a category with neither case nor reason
+ok     AC3 a <placeholder> Expected → exit 1
+ok     AC3 no story.md (OpenSpec): criteria from validation.md, said
+ok     AC2 exit 2 without validation.md
+ok     AC2 exit 2 for a folder that does not exist
+ok     AC4 untracked: the drift check is skipped and the output says so
+ok     AC4 an Expected changed after it was committed → exit 1 naming the case
+ok     AC4 (revised: <reason>) lets it through
+ok     AC4 (revised: ) with no reason does not
+ok     AC4 after the archive (a rename) the drift is still seen
+ok     AC4 a row first committed with its result passes with a warning naming it
+ok     AC5 epe-3-execute names make validation-check
+ok     AC5 epe-5-apply names make validation-check
+ok     AC5 epe-autopilot names make validation-check
+ok     AC5 epe-4-review names make validation-check
+ok     AC5 epe-3-execute: cases from the story before the first task, STAGE=cases
+ok     AC5 epe-3-execute says: ## Setup
+ok     AC5 epe-3-execute says: FIXED
+ok     AC5 epe-3-execute says: ESCALATED
+ok     AC5 epe-3-execute says: screenshot
+ok     AC5 epe-3-execute says: Playwright
+ok     AC5 epe-5-apply re-runs Setup and the cases
+ok     AC5 AGENTS.md Execute row and repo map
+ok     AC5 docs/epe-cycle.md
+ok     AC6 the gate imports only the standard library
+ok     AC6 the gate parses with the python 3.8 grammar
+ok     AC6 runs on the system python (Python 3.9.6)
+ok     AC6 check.sh is valid bash 3.2 syntax
+ok     AC6 docs/validation.md exists
+ok     AC6 docs/validation.md says: ## Setup
+ok     AC6 docs/validation.md says: boundary
+ok     AC6 docs/validation.md says: invalid
+ok     AC6 docs/validation.md says: zero-many
+ok     AC6 docs/validation.md says: interruption
+ok     AC6 docs/validation.md says: permission
+ok     AC6 docs/validation.md says: dependency
+ok     AC6 docs/validation.md says: Playwright
+ok     AC6 docs/validation.md says: WSL
+ok     AC6 docs/validation.md says: macOS 14
+ok     AC6 docs/validation.md says: property-based
+ok     AC6 docs/validation.md says: mutation
+ok     AC6 docs/validation.md says: project.mk
+ok     AC6 research note, verified 2026-11-01, with primary sources
+ok     AC6 version 0.4.7 in VERSION and harness.json
+exit 0
