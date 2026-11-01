@@ -1,4 +1,4 @@
-$ /bin/bash changes/C-18-agent-run-validation/check.sh .     # 2026-11-01, branch improve/C-18-validacion-ejecutada-y-casos-limite at a22c6c6
+$ /bin/bash changes/C-18-agent-run-validation/check.sh .     # 2026-11-01, branch improve/C-18-validacion-ejecutada-y-casos-limite at b958f28 (after the review)
 ok     AC1 template has a ## Setup block
 ok     AC1 template has Ready when: and Run:
 ok     AC1 template has the six-column cases header
@@ -34,6 +34,31 @@ ok     AC4 (revised: <reason>) lets it through
 ok     AC4 (revised: ) with no reason does not
 ok     AC4 after the archive (a rename) the drift is still seen
 ok     AC4 a row first committed with its result passes with a warning naming it
+ok     R1 a committed case deleted later → exit 1 naming it
+ok     R1 Removed: <id> — <reason> lets the deletion through
+ok     R1 a renumbered case (AC3.3 → AC3.03) is a deleted one
+ok     R1 the summary counts escalations and names them, without «every one run»
+ok     R1 the summary does not claim every case was run
+ok     R1 FIXED <commit> and ESCALATED TODO are placeholders
+ok     R1 FIXED <sha> that is not a commit here → a warning naming it
+ok     R1 PASS with evidence «—» (no artifact file) → exit 1
+ok     R1 PASS with evidence «TBD» (no artifact file) → exit 1
+ok     R1 PASS with evidence «pytest: 3/3 passed» (no artifact file) → exit 1
+ok     R1 PASS with evidence «validation/» (no artifact file) → exit 1
+ok     R1 an artifact plus inline output (3/3, /web/…) and file:line → passes
+ok     R1 evidence under a gitignored folder never reaches the PR → exit 1
+ok     R1 git missing from PATH is said as such
+ok     R1 the fixture really hides the rename from git --follow
+ok     R1 archive and rewrite in one commit: the drift is still seen
+ok     R1 an unreadable validation.md → exit 2 with a message, no traceback
+ok     R1 a validation.md that is not UTF-8 → exit 2 with a message
+ok     R1 a story criterion written as a list item is required too
+ok     R1 a Run: placeholder with a nested <slug> → exit 1
+ok     R1 what is inside an HTML comment does not count
+ok     R1 «n/a» is not a reason
+ok     R1 a capital category, bold header cells, ### Setup, ~~~ fences, an #### AC3.1 subheading → still ready
+ok     R1 make passes STAGE
+ok     R1 make fails on a NOT ready file
 ok     AC5 epe-3-execute names make validation-check
 ok     AC5 epe-5-apply names make validation-check
 ok     AC5 epe-autopilot names make validation-check
@@ -45,6 +70,27 @@ ok     AC5 epe-3-execute says: ESCALATED
 ok     AC5 epe-3-execute says: screenshot
 ok     AC5 epe-3-execute says: Playwright
 ok     AC5 epe-5-apply re-runs Setup and the cases
+ok     R1 epe-5-apply says: Setup
+ok     R1 epe-5-apply says: screenshot
+ok     R1 epe-5-apply says: FIXED
+ok     R1 epe-5-apply says: ESCALATED
+ok     R1 epe-autopilot says: Setup
+ok     R1 epe-autopilot says: screenshot
+ok     R1 epe-autopilot says: FIXED
+ok     R1 epe-autopilot says: ESCALATED
+ok     R1 epe-4-review says: Setup
+ok     R1 epe-4-review says: screenshot
+ok     R1 epe-4-review says: FIXED
+ok     R1 epe-4-review says: ESCALATED
+ok     R1 epe-3-execute: the cases get their own test: commit before the first red
+ok     R1 epe-3-execute: a defect's red follows the task's Execution (tester under test→impl)
+ok     R1 epe-3-execute deliverables and epe-autopilot scope it to the development flavor
+ok     R1 epe-6-archive: clean means validation-check ready, and Run:/Setup paths follow the archive
+ok     R1 OpenSpec rules and tasks name the gate
+ok     R1 the PR template checklist names the gate and (revised:)
+ok     R1 docs: pytest-playwright needs python ≥ 3.10 on PyPI
+ok     R1 docs: the gate proves the expectation predates the result, not the code
+ok     R1 docs cite the primary sources inline (a project has no memory/research)
 ok     AC5 AGENTS.md Execute row and repo map
 ok     AC5 docs/epe-cycle.md
 ok     AC6 the gate imports only the standard library

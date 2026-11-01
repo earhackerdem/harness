@@ -11,3 +11,11 @@ no `Expected` changed after it was committed (git, renames followed). Hooked in 
 `memory/research/edge-cases.md` (four corrections to the first pass). Check 65 wrong → 68/68; C-18's own validation run found a
 defect (a reason with «;»), fixed red → green. On odoo-harness's archived validations the gate reports 6, 29 and 36 problems.
 Version 0.4.7. Debt: the friction of filling it is unmeasured until odoo-harness PR #37's run.
+
+Review (one round, three finders, the agent as gate by Saúl's delegation): ~22 findings after dedupe, red first (32 wrong), all
+reproducible ones applied → 114/114. The two high ones: a committed case could vanish (now `Removed: <id> — <reason>`), and the
+summary claimed «every one run by the agent», which the gate cannot know. Also: evidence must be a file that reaches the PR,
+history by slug survives an archive that rewrites the file, pytest-playwright needs Python ≥ 3.10 on PyPI. C-18's own
+`permission — no roles` excuse hid a traceback on an unreadable file: the method's own rule (try it, don't excuse it) caught the
+author. Two deferred to `memory/closed/` (Playwright report cross-check, adopt-mode doc paths). C-18 did not follow the «cases
+before the first red» rule it introduces (it did not exist yet): declared in evidence.md.
