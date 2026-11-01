@@ -98,7 +98,8 @@ t "AC1 template names the six categories"                "( for k in boundary in
 # AC2 — the gate refuses an unrun case and accepts a resolved one
 use good.md
 expect "AC2 every case resolved with its evidence → exit 0, ready" 0 "$C" -- 'ready'
-out=$(cd "$R" && make -s validation-check CHANGE="$C" 2>&1); case "$out" in *ready*) ok "AC2 the make recipe passes CHANGE";; *) no "AC2 the make recipe passes CHANGE ($out)";; esac
+mkrun() { local out rc; out=$(cd "$R" && make -s validation-check "$@" 2>&1); rc=$?; printf '%s|%s' "$rc" "$out"; }
+out=$(mkrun CHANGE="$C"); if [ "${out%%|*}" = 0 ] && has "$out" 'ready for the human'; then ok "AC2 the make recipe passes CHANGE"; else no "AC2 the make recipe passes CHANGE ($out)"; fi
 mk bad-results.md 's/| AC2.1 | happy | grep the README for the section | the section is there | PASS |/| AC2.1 | happy | grep the README for the section | the section is there | pending |/; s/| AC3.2 | boundary | contact id 0, id 2147483648 | not found, no error page | PASS |/| AC3.2 | boundary | contact id 0, id 2147483648 | not found, no error page | FAIL |/'
 use bad-results.md; rm "$C/validation/AC1.1.png"
 expect "AC2 pending, FAIL and a missing screenshot → exit 1 naming each" 1 "$C" -- 'AC2\.1.*pending' 'AC3\.2.*FAIL' 'AC1\.1.*validation/AC1\.1\.png' 'NOT ready'
@@ -202,6 +203,79 @@ git -C "$P" commit -qam "a row found while exploring, committed with its result"
 out=$(gate_p changes/_archive/x)
 if [ "${out%%|*}" = 0 ] && has "$out" 'AC3\.4'; then ok "AC4 a row first committed with its result passes with a warning naming it"; else no "AC4 a row first committed with its result passes with a warning naming it ($out)"; fi
 
+# review (R1, one round, three finders): each confirmed finding, red first
+pstep() {  # pstep <case> <rc> <regex>…: runs the gate on changes/_archive/x in $P
+  local name=$1 want=$2 out; shift 2; out=$(gate_p changes/_archive/x)
+  [ "${out%%|*}" = "$want" ] || { no "$name (rc ${out%%|*}, expected $want)"; printf '%s\n' "${out#*|}" | sed 's/^/         /'; return; }
+  for re in "$@"; do has "$out" "$re" || { no "$name: output lacks /$re/"; printf '%s\n' "${out#*|}" | sed 's/^/         /'; return; }; done
+  ok "$name"
+}
+X="$P/changes/_archive/x/validation.md"
+grep -v '^| AC3\.3 ' "$X" > "$T/x" && cp "$T/x" "$X"
+pstep "R1 a committed case deleted later → exit 1 naming it" 1 'AC3\.3.*gone'
+printf '\nRemoved: AC3.3 — the approver merged it into AC3.1 (PR comment)\n' >> "$X"
+pstep "R1 Removed: <id> — <reason> lets the deletion through" 0
+git -C "$P" checkout -q -- changes/_archive/x/validation.md
+sed 's/| AC3.3 | hostile-string |/| AC3.03 | hostile-string |/' "$X" > "$T/x" && cp "$T/x" "$X"
+pstep "R1 a renumbered case (AC3.3 → AC3.03) is a deleted one" 1 'AC3\.3.*gone'
+git -C "$P" checkout -q -- changes/_archive/x/validation.md
+pstep "R1 the summary counts escalations and names them, without «every one run»" 0 'ESCALATED.*AC1\.5'
+out=$(gate_p changes/_archive/x); if has "$out" 'every one run'; then no "R1 the summary does not claim every case was run"; else ok "R1 the summary does not claim every case was run"; fi
+sed 's/| FIXED abc1234 |/| FIXED <commit> |/; s/| ESCALATED PR comment on AC1 |/| ESCALATED TODO |/' "$X" > "$T/x" && cp "$T/x" "$X"
+pstep "R1 FIXED <commit> and ESCALATED TODO are placeholders" 1 'AC1\.3.*placeholder' 'AC1\.5.*placeholder'
+git -C "$P" checkout -q -- changes/_archive/x/validation.md
+pstep "R1 FIXED <sha> that is not a commit here → a warning naming it" 0 'abc1234'
+for ev in '—' 'TBD' 'pytest: 3/3 passed' 'validation/'; do
+  sed "s#| PASS | validation/AC3.1.png |#| PASS | $ev |#" "$X" > "$T/x" && cp "$T/x" "$X"
+  pstep "R1 PASS with evidence «${ev}» (no artifact file) → exit 1" 1 'AC3\.1'
+  git -C "$P" checkout -q -- changes/_archive/x/validation.md
+done
+sed 's#| PASS | validation/AC3.1.png |#| PASS | validation/AC2.txt:3 — pytest: 3/3 passed, HTTP 400 on /web/dataset/call_kw |#' "$X" > "$T/x" && cp "$T/x" "$X"
+pstep "R1 an artifact plus inline output (3/3, /web/…) and file:line → passes" 0
+git -C "$P" checkout -q -- changes/_archive/x/validation.md
+mkdir -p "$P/changes/_archive/x/test-results" && : > "$P/changes/_archive/x/test-results/AC3.1.png" && printf 'test-results/\n' > "$P/.gitignore"
+sed 's#| PASS | validation/AC3.1.png |#| PASS | test-results/AC3.1.png |#' "$X" > "$T/x" && cp "$T/x" "$X"
+pstep "R1 evidence under a gitignored folder never reaches the PR → exit 1" 1 'AC3\.1.*ignored'
+git -C "$P" checkout -q -- changes/_archive/x/validation.md; rm -f "$P/.gitignore"
+out=$(cd "$P" && env PATH=/nonexistent "$(command -v python3)" "$G" changes/_archive/x 2>&1)
+if has "$out" 'git is not available'; then ok "R1 git missing from PATH is said as such"; else no "R1 git missing from PATH is said as such ($out)"; fi
+# rename and rewrite in one commit: git stops seeing a rename, the slug still ties the versions
+mkdir -p "$P/changes/y" && cp -R "$C/validation" "$C/story.md" "$P/changes/y/" && cp "$C/pending-all.md" "$P/changes/y/validation.md"
+git -C "$P" add -A && git -C "$P" commit -qm "y: cases"
+git -C "$P" mv changes/y changes/_archive/y
+sed 's/| 254 and 255 saved; 256 refused with «max 255» | PASS |/| 255 saved; 256 accepted | PASS |/' "$C/good.md" > "$P/changes/_archive/y/validation.md"
+git -C "$P" commit -qam "y: archive and results in one commit"
+out=$(gate_p changes/_archive/y)
+if [ "${out%%|*}" = 1 ] && has "$out" 'AC1\.2.*Expected'; then ok "R1 archive and rewrite in one commit: the drift is still seen"; else no "R1 archive and rewrite in one commit: the drift is still seen ($out)"; fi
+# the gate on files it cannot read
+use good.md; chmod 000 "$C/validation.md"
+expect "R1 an unreadable validation.md → exit 2 with a message, no traceback" 2 "$C" -- 'cannot read'
+chmod 644 "$C/validation.md"; printf '\377\n' >> "$C/validation.md"
+expect "R1 a validation.md that is not UTF-8 → exit 2 with a message" 2 "$C" -- 'UTF-8'
+use good.md
+# the grammar a real project writes
+printf -- '- **AC4 — a list item**\n' >> "$C/story.md"
+expect "R1 a story criterion written as a list item is required too" 1 "$C" -- 'AC4.*no section'
+printf '**AC1 — a**\n**AC2 — b**\n**AC3 — c**\n' > "$C/story.md"
+mk run-ph.md 's#^- Run: .*#- Run: <command that runs the cases, e.g. npx playwright test changes/<slug>/validation/>#'
+use run-ph.md
+expect "R1 a Run: placeholder with a nested <slug> → exit 1" 1 "$C" -- 'Run:'
+mk comment.md 's/^Not applicable: dependency — no external service in this flow\.$/<!-- Not applicable: dependency — no external service in this flow. -->/'
+use comment.md
+expect "R1 what is inside an HTML comment does not count" 1 "$C" -- 'AC1.*dependency'
+mk na-trivial.md 's/^Not applicable: dependency — no external service in this flow\.$/Not applicable: dependency — n\/a/'
+use na-trivial.md
+expect "R1 «n/a» is not a reason" 1 "$C" -- 'AC1.*dependency.*reason'
+mk md-variants.md 's/^Not applicable: dependency — no external service in this flow\.$/Not applicable: Dependency — no external service in this flow./; s/^| Case | Technique |/| **Case** | **Technique** |/; s/^## Setup$/### Setup/; s/^```bash$/~~~bash/; s/^```$/~~~/; s/^### AC3 — Read the record$/### AC3 — Read the record\
+#### AC3.1 notes\
+Seen on a phone too./'
+use md-variants.md
+expect "R1 a capital category, bold header cells, ### Setup, ~~~ fences, an #### AC3.1 subheading → still ready" 0 "$C" -- 'ready'
+use good.md
+out=$(mkrun CHANGE="$C" STAGE=cases); if [ "${out%%|*}" = 0 ] && has "$out" 'cases written'; then ok "R1 make passes STAGE"; else no "R1 make passes STAGE ($out)"; fi
+use bad-results.md; out=$(mkrun CHANGE="$C"); if [ "${out%%|*}" != 0 ] && has "$out" 'NOT ready'; then ok "R1 make fails on a NOT ready file"; else no "R1 make fails on a NOT ready file ($out)"; fi
+use good.md
+
 # AC5 — hooked where the validation is handed over
 S="$R/.agents/skills"
 for f in epe-3-execute epe-5-apply epe-autopilot epe-4-review; do
@@ -212,6 +286,20 @@ for w in '## Setup' 'FIXED' 'ESCALATED' 'screenshot' 'Playwright'; do
   t "AC5 epe-3-execute says: $w"                         "grep -q -- '$w' '$S/epe-3-execute/SKILL.md'"
 done
 t "AC5 epe-5-apply re-runs Setup and the cases"          "grep -q 'Setup' '$S/epe-5-apply/SKILL.md'"
+for f in epe-5-apply epe-autopilot epe-4-review; do       # review R1: the whole hand-over, not only the command
+  for w in 'Setup' 'screenshot' 'FIXED' 'ESCALATED'; do
+    t "R1 $f says: $w"                                   "grep -q -- '$w' '$S/$f/SKILL.md'"
+  done
+done
+t "R1 epe-3-execute: the cases get their own test: commit before the first red" "grep -q 'test(<slug>): validation cases' '$S/epe-3-execute/SKILL.md'"
+t "R1 epe-3-execute: a defect's red follows the task's Execution (tester under test→impl)" "grep -q 'tester writes it from the case' '$S/epe-3-execute/SKILL.md'"
+t "R1 epe-3-execute deliverables and epe-autopilot scope it to the development flavor" "grep -q 'development flavor' '$S/epe-autopilot/SKILL.md' && grep -A3 '^- \`validation.md\` \*\*for whoever approves' '$S/epe-3-execute/SKILL.md' | grep -qi 'development flavor'"
+t "R1 epe-6-archive: clean means validation-check ready, and Run:/Setup paths follow the archive" "grep -q 'validation-check' '$S/epe-6-archive/SKILL.md' && grep -q 'Run:' '$S/epe-6-archive/SKILL.md'"
+t "R1 OpenSpec rules and tasks name the gate"            "grep -q 'validation-check' '$S/epe-0-new/templates/openspec/config-rules.yaml' && grep -q 'validation-check' '$S/epe-0-new/templates/openspec/tasks.md'"
+t "R1 the PR template checklist names the gate and (revised:)" "grep -q 'validation-check' '$S/epe-0-new/templates/common/pull_request_template.md' && grep -q 'revised:' '$S/epe-0-new/templates/common/pull_request_template.md'"
+t "R1 docs: pytest-playwright needs python ≥ 3.10 on PyPI" "grep -q '3.10' '$R/docs/validation.md' && grep -q 'requires_python' '$R/memory/research/edge-cases.md'"
+t "R1 docs: the gate proves the expectation predates the result, not the code" "grep -q 'not that it predates the code' '$R/docs/validation.md'"
+t "R1 docs cite the primary sources inline (a project has no memory/research)" "grep -q 'arxiv.org/abs/2607.05139' '$R/docs/validation.md' && grep -q 'arxiv.org/abs/2607.05139' '$S/epe-3-execute/SKILL.md'"
 t "AC5 AGENTS.md Execute row and repo map"               "grep -q 'validation-check' '$R/AGENTS.md'"
 t "AC5 docs/epe-cycle.md"                                "grep -q 'validation-check' '$R/docs/epe-cycle.md'"
 
