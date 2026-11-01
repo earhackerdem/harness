@@ -39,11 +39,18 @@ inherits). Stories carry an `Origin:` line. Existing codebases enter with `/code
 which closes them, writes "by delegation of <name>" where the person would have written it, runs one review round as
 gate and fixer, archives, and reports the assumptions to veto. Step 7 and the merge stay with the person.
 
+**Several at once** (`/epe-orchestrator`): the main session writes one brief per request and hands each to a headless
+`claude -p` child that runs `/epe-autopilot` (`scripts/orchestrate.sh launch`), in the main checkout or its own
+worktree, with a forbidden list taken from `harness.json`. It waits with a heartbeat (every wait returns within 15 min:
+FINISHED, STALLED or HEARTBEAT), reads progress as a few lines, and verifies each PR before reporting.
+
 ## Guardrails (they don't depend on anyone remembering)
 - `supervised` profile (`make profile`): without an approved plan, `code` isn't edited; push to protected branches,
   force and merge are blocked. `autonomous` profile: the same ones warn.
 - Deterministic lint after every edit. Closing requires a journal entry if there was work. `git add -A` blocked if
   there were someone else's changes at startup.
+- In both profiles, a Bash call that leaves work running past the command (`&` without `wait`/`kill`, `nohup`,
+  `disown`, `setsid`) is refused unless it runs with `run_in_background: true`, which wakes the session when it ends.
 
 ## Tester and implementer (development flavor)
 Two agents are only worth it for the **information barrier**: tests written from the criteria and the plan's
