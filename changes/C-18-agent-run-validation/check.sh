@@ -244,7 +244,9 @@ mkdir -p "$P/changes/y" && cp -R "$C/validation" "$C/story.md" "$P/changes/y/" &
 git -C "$P" add -A && git -C "$P" commit -qm "y: cases"
 git -C "$P" mv changes/y changes/_archive/y
 sed 's/| 254 and 255 saved; 256 refused with «max 255» | PASS |/| 255 saved; 256 accepted | PASS |/' "$C/good.md" > "$P/changes/_archive/y/validation.md"
+i=0; while [ $i -lt 120 ]; do printf 'Note %d: what the agent saw on the run, line by line, long enough to change most of the file.\n' $i; i=$((i+1)); done >> "$P/changes/_archive/y/validation.md"
 git -C "$P" commit -qam "y: archive and results in one commit"
+if git -C "$P" log --follow --format=%H -- changes/_archive/y/validation.md | sed -n 2p | grep -q .; then no "R1 the fixture really hides the rename from git --follow"; else ok "R1 the fixture really hides the rename from git --follow"; fi
 out=$(gate_p changes/_archive/y)
 if [ "${out%%|*}" = 1 ] && has "$out" 'AC1\.2.*Expected'; then ok "R1 archive and rewrite in one commit: the drift is still seen"; else no "R1 archive and rewrite in one commit: the drift is still seen ($out)"; fi
 # the gate on files it cannot read
