@@ -104,5 +104,9 @@ worktrees: ## Worktree inventory: live vs zombie (deletes nothing)
 worktrees-clean: ## Remove clean zombie worktrees
 	@python3 scripts/worktrees.py --clean
 
+.PHONY: orchestrate
+orchestrate: ## Headless children (/epe-orchestrator): make orchestrate CMD="deny | worktree … | launch … | wait | progress <name> | stop <name>"
+	@bash scripts/orchestrate.sh $(CMD)
+
 # Project-owned recipes (test, run, deploy…): put them in project.mk, which harness-update never touches.
 -include project.mk

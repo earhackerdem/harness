@@ -41,6 +41,10 @@
       "pattern": "no te frenes|hasta (dejar|tener|abrir) (el |un )?pr\\b|ciclo (epe )?completo|como (con )?(los|las) ((últim|anterior)\\w* (prs?|tareas)|(prs?|tareas) (anteriores|pasad\\w*))|full (epe )?cycle|reviewed pr|autopilot"
     },
     {
+      "skill": "epe-orchestrator",
+      "pattern": "orquestador|headless|p[ií]dele a otra sesi[oó]n|sesi[oó]n(es)? hijas?|child sessions?|orchestrat\\w* (of |de )?(orchestrators|orquestadores|sessions)|delegate .*\\bsession"
+    },
+    {
       "skill": "epe-1-explore",
       "pattern": "user story|acceptance criteria|\\bAC\\d\\b|as an? .* i want .* so that|historia de usuario|criterios? de aceptaci"
     },
