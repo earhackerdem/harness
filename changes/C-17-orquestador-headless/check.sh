@@ -30,10 +30,10 @@ P="$T/proj"; mkdir -p "$P/.claude" "$P/datos"
 cat > "$P/harness.json" <<'JSON'
 {"protected_branches": ["main", "release"],
  "blocked_commands": [{"pattern": "\\bjust\\s+deploy-", "reason": "deploys"},
-                      {"pattern": "(foo|bar) baz", "reason": "not a glob"},
+                      {"pattern": "\\bjust\\s+db-drop\\s+(?!test_)\\S+", "reason": "not a glob"},
                       {"pattern": "\\bmake\\s+drop", "reason": "drops", "deny": ["make drop*", "Bash(make -C * drop*)"]}]}
 JSON
-printf '.env\n.claude/profile.env\ndatos/\n.harness/\n' > "$P/.gitignore"
+printf '.env\n.claude/profile.env\ndatos/\n' > "$P/.gitignore"  # like adopt.sh: no .harness/
 printf 'SECRET=1\n' > "$P/.env"; printf 'NAME=Prueba\nROLE=tester\nPROFILE=autonomous\n' > "$P/.claude/profile.env"
 printf 'x\n' > "$P/datos/a.txt"
 git -C "$P" init -q -b main && git -C "$P" config user.email t@t && git -C "$P" config user.name t
@@ -46,11 +46,11 @@ for p in "Bash(gh pr merge *)" "Bash(git merge *)" "Bash(git push --force*)" "Ba
          "Bash(git push * -f)" "Bash(git push * -f *)" "Bash(git push * +*)" "Bash(git reset --hard *)" "Bash(git branch -D *)" \
          "Bash(gh repo create *)" "Bash(gh repo delete *)" "Bash(git push * main)" "Bash(git push * *:main)" \
          "Bash(git push * release)" "Bash(git push * *:release *)" "Bash(git -C * reset --hard *)" "Bash(git -C * push * main)" \
-         "Bash(just deploy-*)" "Bash(make drop*)" "Bash(make -C * drop*)"; do
+         "Bash(*just deploy-*)" "Bash(make drop*)" "Bash(make -C * drop*)"; do
   line "AC2 prints $p" "$out" "$p"
 done
 if printf '%s\n' "$out" | grep -qxF 'Bash(git merge*)'; then no "AC2 git merge-base stays allowed"; else ok "AC2 git merge-base stays allowed"; fi
-has "AC2 names on stderr the regex it cannot convert" "$err" "(foo|bar) baz"
+has "AC2 names on stderr the regex it cannot convert" "$err" "(?!test_)"
 mkdir -p "$T/bare"; out=$("$B" "$S" deny "$T/bare" 2>/dev/null); rc=$?
 [ "$rc" = 0 ] && line "AC2 no harness.json: base list, main protected" "$out" "Bash(git push * main)" || no "AC2 no harness.json (rc $rc)"
 mkdir -p "$T/empty"; printf '{"protected_branches": [], "blocked_commands": []}\n' > "$T/empty/harness.json"
@@ -61,12 +61,15 @@ out=$("$B" "$S" deny "$T/empty" 2>&1); rc=$?
 mkdir -p "$T/bin" "$T/fake"
 cat > "$T/bin/claude" <<'SH'
 #!/bin/sh
+echo $$ > "$FAKE_OUT/claude.pid"
 pwd -P > "$FAKE_OUT/pwd"
 printf '%s\n' "${HARNESS_PROFILE:-}" > "$FAKE_OUT/profile"
 for a in "$@"; do printf '%s\n' "$a"; done > "$FAKE_OUT/args"
 echo "Ignoring 31 permissions.allow entries from .claude/settings.json: this workspace has not been trusted." >&2
 if [ -n "${FAKE_SWITCH:-}" ]; then git switch -qc "$FAKE_SWITCH"; fi
+if [ -n "${FAKE_DIRTY:-}" ]; then : > left-behind.txt; fi
 case "${FAKE_MODE:-}" in
+  fail) echo "Error: session not found" >&2; exit 1;;
   hang) exec sleep 60;;                       # a hung child: writes nothing, never ends
   busy) i=0; while [ $i -lt 7 ]; do i=$((i + 1))
           printf '{"type":"assistant","session_id":"s2","message":{"id":"b%s","usage":{"output_tokens":1},"content":[{"type":"text","text":"paso %s"}]}}\n' $i $i
@@ -97,7 +100,7 @@ t "AC3 the child runs in <cwd>"                "[ \"\$(cat '$T/fake/pwd')\" = '$
 args=$(cat "$T/fake/args" 2>/dev/null)
 t "AC3 -p carries the brief text"              "grep -A1 -xF -- '-p' '$T/fake/args' | grep -qxF 'Haz la petición X y entrega el contrato.'"
 for a in "--permission-mode" "bypassPermissions" "--output-format" "stream-json" "--verbose" "--disallowedTools" \
-         "Bash(gh pr merge *)" "Bash(git push * release)" "Bash(just deploy-*)"; do
+         "Bash(gh pr merge *)" "Bash(git push * release)" "Bash(*just deploy-*)"; do
   line "AC3 passes $a" "$args" "$a"
 done
 t "AC3 the child's hooks run supervised"       "grep -qx supervised '$T/fake/profile'"
@@ -252,4 +255,83 @@ t "AC7 VERSION 0.4.6"                          "grep -qx 0.4.6 '$R/VERSION'"
 t "AC7 harness.json 0.4.6"                     "grep -q '\"harness_version\": \"0.4.6\"' '$R/harness.json'"
 t "AC7 changelog fragment"                     "ls '$R'/changelog.d/2026-11-01-*orchestrat*.md"
 t "AC7 meta-improvement applied"               "grep -lx 'status: applied' '$R'/memory/meta-improvements/2026-11-01-*orchestrat*.md"
+# review (one round, three finders): each case reproduced a finding before its fix
+gcs() { gc supervised "$(bash_call "$1")"; }
+for c in '"grep -nE \"foo|nohup\" x"' '"git commit -m \"docs: explain why nohup is refused\""' \
+         '"gh pr create --body \"never run make test & in front\""' '"rg -n setsid scripts"' '"sed -n 1,5p f # run in bg with &"'; do
+  o=$(gc autonomous "$(bash_call "$c")")
+  if printf '%s' "$o" | grep -q '"deny"'; then no "R1 a quoted or commented word is not a wait: $c"; else ok "R1 a quoted or commented word is not a wait: $c"; fi
+done
+for c in '"( make test > log 2>&1 & )"' '"make serve & sleep 2 && curl -s localhost:8000"' '"make serve & sleep 2; kill -0 $! && echo up"' \
+         '"/usr/bin/nohup make test > log"' '"sleep 300 & ls | grep -c wait"'; do
+  o=$(gc autonomous "$(bash_call "$c")")
+  case "$o" in *'"deny"'*) ok "R1 refused: $c";; *) no "R1 refused: $c";; esac
+done
+out=$("$B" "$S" deny "$P" 2>/dev/null)
+for p in "Bash(git push * refs/heads/main)" "Bash(git push * *:refs/heads/main)" "Bash(git push *--mirror*)" \
+         "Bash(gh * pr merge *)" "Bash(gh api *pulls/*/merge*)" "Bash(gh api */merges*)"; do
+  line "R2/R3 deny prints $p" "$out" "$p"
+done
+for c in "git push origin HEAD:refs/heads/main" "git push --mirror origin" "git -c core.x=y push origin main" "git push -fu origin feat/x" \
+         "gh -R o/r pr merge 12" "gh api -X PUT repos/o/r/pulls/12/merge" "gh api repos/o/r/merges -f base=main -f head=x"; do
+  case "$(gcs "\"$c\"")" in *'"deny"'*) ok "R2/R3 the hook blocks (supervised): $c";; *) no "R2/R3 the hook blocks (supervised): $c";; esac
+done
+case "$(gcs '"gh pr view 12 --json mergeable"')" in *'"deny"'*) no "R3 reading mergeable stays allowed";; *) ok "R3 reading mergeable stays allowed";; esac
+mkdir -p "$T/rx"; cat > "$T/rx/harness.json" <<'JSON'
+{"blocked_commands": [{"pattern": "\\bjust\\s+(compile-apply|staging-\\w+)\\b"},
+  {"pattern": "\\bjust\\s+emergency-reset\\b|docker\\s+system\\s+prune"}, {"pattern": "--datos-reales\\b"},
+  {"pattern": "\\b(?:cloudflared\\s+(?:tunnel|access)|ngrok\\s+http)\\b"}, {"pattern": "^make\\s+drop$"}]}
+JSON
+out=$("$B" "$S" deny "$T/rx" 2>&1)
+for p in "Bash(*just compile-apply*)" "Bash(*just staging-*)" "Bash(*just emergency-reset*)" "Bash(*docker system prune*)" \
+         "Bash(*--datos-reales*)" "Bash(*cloudflared tunnel*)" "Bash(*cloudflared access*)" "Bash(*ngrok http*)" "Bash(make drop)"; do
+  line "R7 to_glob, unanchored and with alternatives: $p" "$out" "$p"
+done
+G2="$T/origin.git"; git init -q --bare -b main "$G2" && git -C "$P" push -q "$G2" main 2>/dev/null
+git clone -q "$G2" "$T/clon" 2>/dev/null
+(cd "$T/clon" && "$B" "$S" worktree c4 improve/z >/dev/null 2>&1)
+t "R4 the worktree branch does not track origin/main" "! git -C '$T/.wt-clon-c4' rev-parse --abbrev-ref '@{u}'"
+run env FAKE_MODE=fail "$B" "$S" resume A "$T/brief.md" > "$T/r5.out" 2>&1
+out=$(cat "$T/r5.out")
+hasnt "R5 a failed resume does not show the old result" "$out" "RESULT: success"
+has "R5 … it says it ended without a result" "$out" "ended without a result"
+out=$(run "$B" "$S" progress A --final 2>&1)
+hasnt "R5 … nor the old delivery contract" "$out" "pull/9"
+out=$(run env FAKE_MODE=busy ORCH_HEARTBEAT_S=2 ORCH_STALL_S=20 "$B" "$S" launch "$P" "$T/brief.md" V 2>&1)
+has "R6 (setup) heartbeat first" "$out" "HEARTBEAT"
+i=0; while ! grep -q '^rc=' "$O/V.meta" 2>/dev/null && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
+out=$(run env ORCH_HEARTBEAT_S=5 "$B" "$S" wait 2>&1)
+line "R6 a child that ended between waits → FINISHED, not IDLE" "$out" "FINISHED V"
+out=$(run env ORCH_HEARTBEAT_S=5 "$B" "$S" wait 2>&1)
+has "R6 … reported once: the next wait is IDLE" "$out" "IDLE"
+out=$(cd "$T" && ORCH_DIR=nowhere "$B" "$S" wait V 2>&1); rc=$?
+[ "$rc" = 2 ] && ok "R6 wait <name> with no ORCH_DIR is an error" || no "R6 wait <name> with no ORCH_DIR is an error (rc $rc: $out)"
+mkdir -p "$P/my dir" && printf 'x\n' > "$P/my dir/a" && printf 'my dir/\n' >> "$P/.gitignore" && git -C "$P" commit -qam "ignore my dir"
+out=$(cd "$P" && "$B" "$S" worktree c5 improve/sp --link "my dir" --link datos/ 2>&1); rc=$?
+t "R8 --link with a space and a trailing slash" "[ '$rc' = 0 ] && [ -L '$T/.wt-proj-c5/my dir' ] && [ -L '$T/.wt-proj-c5/datos' ]"
+out=$(cd "$P" && "$B" "$S" worktree c6 improve/nope --link nope 2>&1); rc=$?
+t "R8 a bad --link fails before creating anything" "[ '$rc' = 2 ] && [ ! -e '$T/.wt-proj-c6' ] && ! git -C '$P' rev-parse -q --verify refs/heads/improve/nope"
+out=$(run "$B" "$S" stop F 2>&1)
+has "R9 stop on a finished child says so" "$out" "already finished"
+t "R9 … and keeps its rc" "[ \"\$(sed -n 's/^rc=//p' '$O/F.meta' | tail -n 1)\" = 0 ]"
+run env FAKE_MODE=hang ORCH_STALL_S=2 "$B" "$S" launch "$P" "$T/brief.md" H2 >/dev/null 2>&1
+cp=$(cat "$T/fake/claude.pid"); run "$B" "$S" stop H2 >/dev/null 2>&1
+t "R10 stop kills the child itself (its process group), not only the launcher" "! kill -0 $cp"
+out=$(run env ORCH_HEARTBEAT_S=5000 "$B" "$S" wait V 2>&1)
+has "R11 the cap is the value used" "$out" "heartbeat 900 s"
+run env FAKE_DIRTY=1 "$B" "$S" launch "$P" "$T/brief.md" W >/dev/null 2>&1; rm -f "$P/left-behind.txt"
+out=$(run "$B" "$S" progress W 2>&1)
+has "R12 a dirty tree at the end is warned" "$out" "dirty files"
+run env ORCH_DIR="$P/.harness/orchestrate" "$B" "$S" launch "$P" "$T/brief.md" X1 >/dev/null 2>&1
+t "R13 ORCH_DIR inside the checkout leaves git status clean" "[ -z \"\$(git -C '$P' status --porcelain)\" ]"
+out=$(run env ORCH_DIR="$P/.harness/orchestrate" "$B" "$S" launch "$P" "$T/brief.md" X2 2>&1)
+has "R13 … and the next launch there is not refused as dirty" "$out" "FINISHED X2"
+t "R14 the child's stderr is not masked by the deny notes" "head -n 1 '$O/A2.err' | grep -q 'not been trusted'"
+out=$("$B" "$S" 2>&1)
+hasnt "R15 the help shows no code" "$out" "set -euo"
+prof=$(printf '{"cwd":"%s","hook_event_name":"SessionStart"}' "$P" | HARNESS_PROFILE=supervised python3 "$R/.claude/hooks/profile.py")
+has "R16 a forced profile says where it came from" "$prof" "HARNESS_PROFILE"
+t "R17 the skill: a stalled child is stopped, then resumed" "grep -qF 'stop <n>\`, then \`resume' '$K/SKILL.md'"
+t "R18 CLAUDE.md names setsid"                 "grep -q 'setsid' '$R/CLAUDE.md'"
+t "R18 docs/epe-cycle.md guardrails name the wait rule" "sed -n '/^## Guardrails/,\$p' '$R/docs/epe-cycle.md' | grep -q run_in_background"
 exit $fail
