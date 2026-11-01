@@ -7,7 +7,8 @@ client, they cost time, money, stress and trust (Saúl Pérez, 2026-11-01). `mak
 ## The three parts of `validation.md`
 1. **`## Setup`**, written by the project, never by the harness: the commands that start the system (odoo-harness: `just up`,
    `just ramas-ui`), `Ready when:` (a URL that must answer, or the output that says it is up), `Run:` (the command that runs
-   the agent's cases), `Fixture:`, `Masking:` and `Data:` (below). No system to start: `Commands: none — <reason>`.
+   the agent's cases), `Fixture:`, `Masking:` and `Data:` (below), each label with its value on the same line. No system to
+   start: `Commands: none — <reason>`.
 2. **Per criterion**, the human's steps with their `- [ ] You see …` box (the human's, untouched by the agent), then the cases
    table: `Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence`, ids `AC<n>.<m>`.
 3. What it does NOT do yet, and how to report a problem.
