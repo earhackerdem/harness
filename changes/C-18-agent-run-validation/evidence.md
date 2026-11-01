@@ -7,8 +7,9 @@ already had and check.sh's own bash 3.2 syntax). A test bug of the red (the help
 `test:` commit (fd493da) before the green.
 
 ## Green
-`/bin/bash check.sh .` on this branch: **114/114 ok**, exit 0 (67 before the review, 1 added by the validation run, 46 by the
-review). Output: `validation/check.txt`.
+`/bin/bash check.sh .` on this branch: **144/144 ok**, exit 0 (67 before the review, 1 added by the validation run, 46 by the
+review, 17 by AC7, 13 by its validator). Output: `validation/check.txt`. `make validation-check` on C-18: ready, 33 cases over 7
+criteria (26 PASS, 7 FIXED).
 
 | AC | Cases | Result |
 |---|---|---|
@@ -33,6 +34,29 @@ criteria (21 PASS, 6 FIXED)».
 **Not followed by C-18 itself:** the rule «cases committed alone before the first red» did not exist yet when this change began.
 Its cases were first written as `check.sh` (the red, eb46899, from the story); `validation.md` was written after the gate and first
 committed with the green (a22c6c6), every result `pending`. The gate's drift check covers the result, not the code.
+
+## Its measured birth: the first real run (odoo-harness PR #37, 2026-11-01) and AC7
+Another session ran the method on a read-only board of a git panel (`origin/feat/panel-tablero-por-commit`, 19f224d), ~30 min:
+setup 2 min; 11/11 cases of its `validation.md` ✅, each with its screenshot looked at (17 distinct across both parts); 39 break cases from the story; final run
+**51 ok · 0 NO · 7 obs**; **4 real defects**, each red → green (one medium overflow and a leaking timeout message seen only in
+the screenshots; «hace 1 días»; a 256 KB + 1 boundary that contradicted itself); 7 observations with no expected, escalated.
+Its `validation.md` lacked four things to be run as written: a fixture for cases that cannot touch real data, the exact
+meaning of each named datum, how to mask screenshots, and expecteds as data. Its first NOs were the script's own. Recorded in
+`memory/research/edge-cases.md`. The deferred Playwright-report cross-check stays deferred: that run had false NOs from its
+script, not a `PASS` row its run contradicted.
+C-18 took it as **AC7**: red 10d543d (**15 WRONG / 116 ok**), green ffb7830 (**131/131**): `Fixture:` and `Masking:` required in
+`## Setup` (value or `none — <reason>`), a warning for an `Expected` with no verifiable datum, and `Data:`, exact expecteds and
+a smoke run of the script in the template, docs and `epe-3-execute`. Not gated, on purpose: the glossary (a reader judges it)
+and the smoke run (a habit; its failures look like the system's). Measured on C-18's own `validation.md`, written before the
+warning existed: it flags **12 of its 27** older `Expected` cells; left as they are (rewriting them would be drift).
+**One validator over the AC7 diff** (8 files, +131/−6: small, so one reviewer, not a round; `make closed` in its brief): 6
+defects reproduced + 1 opinion, red ad937b9 (**13 WRONG / 131 ok**), fix 8e0f93b (**144/144**): «n/a», «-», «none.» and «none —
+none» were accepted as `Fixture:`/`Masking:`; `**Fixture**:` and `+`/`1.` bullets were refused; a date inside `(revised: …)` or
+an «AC1.1» reference silenced the warning, while a /path or **bold** exact text was flagged; `epe-3-execute` lacked `Data:` and
+the exact expected; the template's agent notes sat where the approver reads (now an HTML comment) and one placeholder closed
+twice; the research labelled [VERIFIED] the four gaps that only the orchestrator's summary states (now NOT VERIFIED) and «17
+screenshots» for 11 cases (17 distinct across both parts). Not changed: a value on the next nested line (low; the label and its
+value go on one line, as for `Ready when:`); the source repo is private (said in the research note).
 
 ## On the real case
 odoo-harness `main` (3f2d29f, read only, 2026-11-01): three archived `validation.md` in the old format →

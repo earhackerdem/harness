@@ -107,12 +107,12 @@ permission — no roles.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC7.1 | happy | a Setup with `Fixture:` and `Masking: none — only fixture data is on screen` | exit 0, «ready» | pending | |
-| AC7.2 | invalid | Setup without `Fixture:` and `Masking:`; `Masking: none` with no reason | exit 1 naming «Fixture:» and «Masking:» | pending | |
-| AC7.3 | boundary | `Expected` «refused, nothing saved» (no datum) next to «254 and 255 saved» and «name is required» | a «⚠ … verifiable» line naming `AC1.6`, not `AC1.2` nor `AC1.3`; exit 0 | pending | |
-| AC7.4 | state | the same file at `STAGE=cases` | the «⚠ … verifiable» line shows there too | pending | |
-| AC7.6 | invalid | `Fixture:` «n/a», «-», «none.», «none — none»; `**Fixture**:` and a «+» bullet; a date inside `(revised: …)`; a /path or **bold** text as the expectation (found by the validator) | the first four exit 1 naming «Fixture:»; the bullets are read; the date does not silence the warning; the path and the bold do | pending | |
-| AC7.5 | round-trip | grep the template, `docs/validation.md`, `epe-3-execute` and `memory/research/edge-cases.md` | «Fixture:», «Masking:», «Data:», «smoke run», «exact», «PR #37», «51 ok» each found | pending | |
+| AC7.1 | happy | a Setup with `Fixture:` and `Masking: none — only fixture data is on screen` | exit 0, «ready» | PASS | validation/check.txt |
+| AC7.2 | invalid | Setup without `Fixture:` and `Masking:`; `Masking: none` with no reason | exit 1 naming «Fixture:» and «Masking:» | PASS | validation/check.txt |
+| AC7.3 | boundary | `Expected` «refused, nothing saved» (no datum) next to «254 and 255 saved» and «name is required» | a «⚠ … verifiable» line naming `AC1.6`, not `AC1.2` nor `AC1.3`; exit 0 | PASS | validation/check.txt |
+| AC7.4 | state | the same file at `STAGE=cases` | the «⚠ … verifiable» line shows there too | PASS | validation/check.txt |
+| AC7.6 | invalid | `Fixture:` «n/a», «-», «none.», «none — none»; `**Fixture**:` and a «+» bullet; a date inside `(revised: …)`; a /path or **bold** text as the expectation (found by the validator) | the first four exit 1 naming «Fixture:»; the bullets are read; the date does not silence the warning; the path and the bold do | FIXED 8e0f93b (red ad937b9) | validation/check.txt |
+| AC7.5 | round-trip | grep the template, `docs/validation.md`, `epe-3-execute` and `memory/research/edge-cases.md` | «Fixture:», «Masking:», «Data:», «smoke run», «exact», «PR #37», «51 ok» each found | PASS | validation/check.txt |
 Not applicable: zero-many — one Setup per file; interruption — read-only, one shot; permission — no access the gate grants or
 checks; dependency — no service: the lines are read from the file.
 

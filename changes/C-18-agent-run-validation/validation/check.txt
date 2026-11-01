@@ -1,4 +1,4 @@
-$ /bin/bash changes/C-18-agent-run-validation/check.sh .     # 2026-11-01, branch improve/C-18-validacion-ejecutada-y-casos-limite at b958f28 (after the review)
+$ /bin/bash changes/C-18-agent-run-validation/check.sh .     # 2026-11-01, branch improve/C-18-validacion-ejecutada-y-casos-limite at 8e0f93b (after AC7 and its validator)
 ok     AC1 template has a ## Setup block
 ok     AC1 template has Ready when: and Run:
 ok     AC1 template has the six-column cases header
@@ -59,6 +59,36 @@ ok     R1 «n/a» is not a reason
 ok     R1 a capital category, bold header cells, ### Setup, ~~~ fences, an #### AC3.1 subheading → still ready
 ok     R1 make passes STAGE
 ok     R1 make fails on a NOT ready file
+ok     AC7 Setup without Fixture: and Masking: → exit 1 naming both
+ok     AC7 Fixture: none — <reason> is valid
+ok     AC7 Masking: none without a reason → exit 1
+ok     AC7 an Expected with no verifiable datum («refused, nothing saved») → ready with a warning naming it
+ok     AC7 an Expected with a number or a quoted text is not warned
+ok     AC7 the warning shows at STAGE=cases, when the Expected is written
+ok     AC7 R2 Fixture: «n/a» is not a value
+ok     AC7 R2 Fixture: «-» is not a value
+ok     AC7 R2 Fixture: «not applicable» is not a value
+ok     AC7 R2 Fixture: «none.» is not a value
+ok     AC7 R2 Fixture: «none — n/a.» is not a value
+ok     AC7 R2 Fixture: «none — none» is not a value
+ok     AC7 R2 «**Fixture**:» and a «+» bullet are read
+ok     AC7 R2 a date in (revised: …) or an «AC1.1» reference is not a verifiable datum
+ok     AC7 R2 a path or a **bold** exact text counts as verifiable
+ok     AC7 R2 epe-3-execute asks for the Data: glossary and the exact Expected
+ok     AC7 R2 the template's agent notes are in an HTML comment (the approver does not read them)
+ok     AC7 R2 the template's Fixture: placeholder closes once
+ok     AC7 R2 research says which facts come only from the orchestrator's summary
+ok     AC7 template has Fixture:
+ok     AC7 template has Masking:
+ok     AC7 template has Data:
+ok     AC7 template asks for the exact datum in Expected
+ok     AC7 docs/validation.md says: Fixture:
+ok     AC7 docs/validation.md says: Masking:
+ok     AC7 docs/validation.md says: Data:
+ok     AC7 docs/validation.md says: smoke run
+ok     AC7 docs/validation.md says: exact
+ok     AC7 epe-3-execute: smoke run of the script before believing its failures
+ok     AC7 research records the first real run, measured
 ok     AC5 epe-3-execute names make validation-check
 ok     AC5 epe-5-apply names make validation-check
 ok     AC5 epe-autopilot names make validation-check

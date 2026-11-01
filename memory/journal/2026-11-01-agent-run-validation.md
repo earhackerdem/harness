@@ -19,3 +19,10 @@ history by slug survives an archive that rewrites the file, pytest-playwright ne
 `permission — no roles` excuse hid a traceback on an unreadable file: the method's own rule (try it, don't excuse it) caught the
 author. Two deferred to `memory/closed/` (Playwright report cross-check, adopt-mode doc paths). C-18 did not follow the «cases
 before the first red» rule it introduces (it did not exist yet): declared in evidence.md.
+
+Resumed the same day with the method's first real run (odoo-harness PR #37, another session): 11/11 cases, 39 break cases, 51
+ok · 0 NO · 7 obs, 4 real defects red → green, two of them seen only in screenshots; its `validation.md` lacked a fixture, a
+data glossary, masking and exact expecteds, and its first NOs were the script's. Folded in as AC7: `Fixture:` and `Masking:`
+gated in Setup, a warning for an `Expected` with no datum, `Data:` and a smoke run in template, docs and epe-3 (15 wrong →
+131/131); one validator over that small diff found 6 more (13 wrong → 144/144). The warning flags 12 of C-18's own 27 older
+expecteds: the heuristic is noisy by design (a warning, not a gate). Measurement in `memory/research/edge-cases.md`.

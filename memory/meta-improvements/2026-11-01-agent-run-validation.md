@@ -14,4 +14,5 @@ by a client cost time, money, stress and trust.
 **Where it lives:** 0.4.7, C-18 (`changes/C-18-agent-run-validation/`): the development `validation.md` template (`## Setup`,
 cases table per criterion), `scripts/validation-check.py` + `make validation-check`, epe-3-execute (cases before the code with
 `STAGE=cases`; Final verification runs them), epe-5-apply, epe-autopilot, epe-4-review's DoD, `docs/validation.md`,
-`memory/research/edge-cases.md`. Still open: the friction of filling it, to be measured by odoo-harness PR #37's first real run.
+`memory/research/edge-cases.md`. Measured by odoo-harness PR #37's first real run (11/11, 39 break cases, 4 real defects,
+~30 min) and folded into the same change as AC7: `Fixture:`, `Masking:`, `Data:`, exact expecteds, a smoke run of the script.
