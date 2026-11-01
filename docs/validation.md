@@ -14,9 +14,9 @@ client, they cost time, money, stress and trust (Saúl Pérez, 2026-11-01). `mak
 
 ## When each part is written
 - **Before the first task** (`/epe-3-execute`): the setup and the cases, from `story.md` alone, every result `pending`;
-  `make validation-check STAGE=cases`; committed with the first `test:` commit. There is no code yet, so the expectation cannot
-  be read off a result: tests generated after faulty code detected 14 % of the faults against 25 % generated independently
-  (arXiv 2607.05139, `memory/research/edge-cases.md`).
+  `make validation-check STAGE=cases`; committed alone as `test(<slug>): validation cases` before the first red. There is no
+  code yet, so the expectation cannot be read off a result: tests generated after faulty code detected 14 % of the faults
+  against 25 % generated independently (https://arxiv.org/abs/2607.05139, 2026-07-06).
 - **After green**: the agent runs `## Setup`, waits for `Ready when:`, runs each case, looks at each screenshot, and writes the
   result and its evidence in the row. Then free exploration beyond the table; each attempt becomes a row.
 - **Before the hand-over**: `make validation-check` → ready. `/epe-5-apply` re-runs the cases its fixes touched.
@@ -37,21 +37,36 @@ Calibrate, don't ritualize: one `happy` case with the criterion's own data, then
 
 Free techniques, suggested and not counted: `hostile-string` (accents, emoji, `<script>`, `' OR 1=1`, > 255 characters),
 `uniqueness` (the same value twice), `state` (an invalid transition), `round-trip` (create → read → update → delete leaves no
-residue). Sources and dates: `memory/research/edge-cases.md`.
+residue). «n/a», «tbd» or «-» are not reasons.
+
+Sources (consulted 2026-11-01): ISTQB CTFL v4.0.1 syllabus
+(https://www.istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf); «Test Heuristics Cheat Sheet», Simon Tomes,
+Ministry of Testing, with ideas from Elisabeth Hendrickson, James Lyndsay and Dale Emery
+(https://www.ministryoftesting.com/articles/test-heuristics-cheat-sheet); ZOMBIES, James Grenning
+(https://blog.wingman-sw.com/tdd-guided-by-zombies); Bach's Heuristic Test Strategy Model v6.3, product factors SFDIPOT
+(https://www.satisfice.com/download/heuristic-test-strategy-model); https://principlesofchaos.org/. In the harness repo the
+verified record is `memory/research/edge-cases.md`.
 
 **`Expected` comes from the criterion, never from what was observed.** The gate compares each case's `Expected` with the first
-version committed for it (git, renames followed): a change fails unless the cell says `(revised: <reason>)`, which then also
-goes in the PR. A row first committed already carrying its result (a finding of the free exploration) passes with a warning.
+version committed for it (every `validation.md` of a folder with this change's slug, so the archive keeps its past): a change
+fails unless the cell says `(revised: <reason>)`, which then also goes in the PR. A committed case cannot vanish: deleting or
+renumbering it fails unless a line says `Removed: AC1.3 — <reason>`. A row first committed already carrying its result (a
+finding of the free exploration) passes with a warning.
 
 ## Results
-`PASS` (with evidence) · `FIXED <commit>` (it failed; a red test, the fix, the re-run passes; with evidence) ·
-`ESCALATED <where>` (it needs a human decision: a PR comment, a story question) · `FAIL` and `pending` block. A path in the
-evidence (`validation/AC1.2.png`, `![…](validation/AC1.2.png)`, `validation/out.txt#AC1.3`) must exist next to the change.
+`PASS` · `FIXED <commit>` (it failed; a red test, the fix, the re-run passes) · `ESCALATED <where>` (it needs a human decision:
+a PR comment, a story question) · `FAIL`, `pending` and placeholders (`<commit>`, `TODO`) block. `PASS` and `FIXED` name at
+least one evidence **file** (`validation/AC1.2.png`, `![…](validation/AC1.2.png)`, `validation/out.txt:3`,
+`validation/AC1.spec.ts`; no spaces in the name) that exists next to the change and is not ignored by git, since it has to reach the PR; output can
+go next to it in the cell (`validation/AC1.txt — 3/3 passed`). A `FIXED` sha that is not a commit here is a warning (a squash
+merge rewrites them). The summary counts `PASS`/`FIXED`/`ESCALATED` and names the escalated cases, which are yours to decide.
 
 ## How the agent runs a case
-- **Playwright**, the project's: `@playwright/test` (Node 22/24/26) or `pytest-playwright` (Python 3.8+). It runs on Windows 11+
-  or WSL, macOS 14 or later, Debian 12/13 and Ubuntu 22.04/24.04/26.04, headless by default; `npx playwright install
-  --with-deps` brings the browsers and OS packages (playwright.dev/docs/intro, 2026-11-01). Scripts live under
+- **Playwright**, the project's: `@playwright/test` (Node 22/24/26) or `pytest-playwright` (Python ≥ 3.10 on PyPI for
+  playwright 1.64.1 and pytest-playwright 0.10.0, though playwright.dev's Python page still says 3.8). It runs on Windows 11+ or
+  WSL, macOS 14 or later, Debian 12/13 and Ubuntu 22.04/24.04/26.04, headless by default; `npx playwright install --with-deps`
+  brings the browsers and OS packages (https://playwright.dev/docs/intro, https://pypi.org/project/pytest-playwright/,
+  2026-11-01). Scripts live under
   `<change>/validation/`, so they travel with the change and its archive. The harness never installs or runs it.
 - **The browser tool** (Claude in Chrome or the IDE's), when the project has no Playwright: the steps taken are saved under
   `validation/` with the screenshots. Navigation is fenced to local and dev hosts (`guard-browser.py`).
@@ -59,8 +74,10 @@ evidence (`validation/AC1.2.png`, `![…](validation/AC1.2.png)`, `validation/ou
 
 ## What the gate proves, and what it cannot
 It proves that every criterion of the story has its cases, that each category was tried or excused with a reason, that every
-case has a result and an artifact on disk, and that no expectation drifted after it was committed. It cannot prove the agent
-really ran the case; the screenshots and scripts it leaves are what a reviewer opens. It reads files and git with python3's
+case has a result and an artifact on disk that travels with the PR, that no committed case vanished, and that no expectation
+drifted after it was committed: each expectation predates its result, not that it predates the code (that is the order of the
+commits, which the review reads in `git log`). It cannot prove the agent really ran the case; the screenshots and scripts it
+leaves are what a reviewer opens. It reads files and git with python3's
 standard library only (macOS, Linux, WSL). Content flavor: not used; the cold reader is that flavor's adversary. OpenSpec
 engine: there is no `story.md`, so the criteria are taken from `validation.md` itself, and the output says so.
 
@@ -70,7 +87,7 @@ Worth recommending in the plan when the case table cannot cover the input space 
   money and dates, serialization round trips, anything where «for every valid input, X holds» is the criterion.
 - **mutation** (mutmut for Python, inside WSL on Windows; StrykerJS with `--incremental`): criteria backed by unit tests where
   the question is whether the tests would catch a wrong implementation. Prompting with surviving mutants found up to 28 % more
-  faulty code (MuTAP, arXiv 2308.16557); at Meta, 49 % of the mutation-guided tests added no line coverage, so a coverage
-  filter would have thrown them away (ACH, arXiv 2501.12862).
+  faulty code (MuTAP, https://arxiv.org/abs/2308.16557); at Meta, 49 % of the mutation-guided tests added no line coverage,
+  so a coverage filter would have thrown them away (ACH, https://arxiv.org/abs/2501.12862).
 
 Neither is a harness rule: a project that adopts one writes its recipe in `project.mk` and cites it in the plan's test table.

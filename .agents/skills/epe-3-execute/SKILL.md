@@ -25,9 +25,11 @@ now, from `story.md` alone: there is no code yet, so no `Expected` can be read o
 `## Setup` holds the project's commands to start the system, `Ready when:` and `Run:`; each criterion gets its human steps
 plus the cases table: one `happy` case with the criterion's data, and each of the six categories (`boundary`, `invalid`,
 `zero-many`, `interruption`, `permission`, `dependency`) either a case or one line `Not applicable: <category> — <reason>`
-(techniques and sources: `docs/validation.md`). `make validation-check STAGE=cases` passes, and the file goes into the first
-`test:` commit with every result `pending`. Measured: tests generated after faulty code detected 14 % of the faults against
-25 % generated independently (arXiv 2607.05139, 2026-07-06; `memory/research/edge-cases.md`).
+(techniques and sources: `docs/validation.md`). `make validation-check STAGE=cases` passes, and the file is committed alone,
+every result `pending`, as `test(<slug>): validation cases` before the first task's red (under `test→impl` the tester's red
+stays its own commit). The gate can only prove each expectation predates its result; that it predates the code is this
+commit's order, which the review reads in `git log`. Measured: tests generated after faulty code detected 14 % of the faults
+against 25 % generated independently (https://arxiv.org/abs/2607.05139, 2026-07-06).
 
 ## Per-task cycle (tasks.md rules)
 1. Implement the vertical increment (model → interface → criterion test; or section → sources → cold reader).
@@ -88,7 +90,8 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
       under `<change>/validation/`, or the browser tool (Claude in Chrome or the IDE's equivalent) with the steps it
       took saved there. Local or dev URL only, test accounts and mock data only. A screenshot per case, and **look at
       every screenshot**: a DOM assertion is not what the eye sees.
-   c. Write each row's result and evidence: `PASS`; a defect inside the plan gets a red test, the fix and a re-run →
+   c. Write each row's result and evidence: `PASS`; a defect inside the plan gets a red test (as the task's Execution
+      says: under `test→impl` the tester writes it from the case row, never from the code), the fix and a re-run →
       `FIXED <commit>`; one that needs human judgment (scope, product, a decision) → `ESCALATED <where>`, then stop
       and ask. Never edit `Expected` to match what happened; if the criterion itself was wrong, `(revised: <reason>)`
       in the cell and in the PR.
@@ -103,9 +106,9 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
 
 ## Deliverables (all mandatory)
 - `evidence.md` (template) with a criterion → test → anchor → status table.
-- `validation.md` **for whoever approves**: non-technical, `## Setup`, one block per criterion with steps and a
-  "seen / happens" checkbox plus the agent's cases table with every result filled, and a "What it does NOT do yet"
-  section. `make validation-check` → ready.
+- `validation.md` **for whoever approves**: non-technical, one block per criterion with steps and a "seen / happens"
+  checkbox, and a "What it does NOT do yet" section. Development flavor: also `## Setup` and the agent's cases table
+  under each criterion with every result filled, and `make validation-check` → ready.
 - `memory/journal/YYYY-MM-DD-<slug>.md`: who → intent → what was done → verification (numbers) → debt. Attribute
   by name and role from the profile.
 - PR with `gh pr create` using `.github/pull_request_template.md`. Push your branch **only if asked**. If the PR

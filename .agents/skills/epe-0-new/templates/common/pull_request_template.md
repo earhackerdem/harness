@@ -17,6 +17,8 @@ Step-by-step script in `validation.md`.
 ## Checklist
 
 - [ ] Tests truly green (0 failures, 0 errors in log, 0 skipped) with numbers in `evidence.md`
+- [ ] Every case of `validation.md` run by the agent: `make validation-check` → ready (output pasted below); each
+      `Expected (revised: …)` listed here with its reason
 - [ ] Citer inventory re-checked at close
 - [ ] Affected decisions touched in this same PR (`memory/decisions/`)
 - [ ] No credentials, real data or anything confidential in the diff

@@ -11,8 +11,12 @@ Four claims of the first pass were corrected (marked ✎).
 - **Fact:** `npx playwright install --with-deps` installs browsers plus OS dependencies; `--only-shell` installs only the
   headless Chromium shell.
 - **Source:** https://playwright.dev/docs/browsers · consulted 2026-11-01 · **Confidence:** [VERIFIED]
-- **Fact:** Playwright for Python is a pip package (`pip install pytest-playwright`, then `playwright install`), Python 3.8+.
-- **Source:** https://playwright.dev/python/docs/intro · https://pypi.org/project/playwright · consulted 2026-11-01
+- **Fact:** Playwright for Python is a pip package (`pip install pytest-playwright`, then `playwright install`). The two
+  sources disagree on the Python version ✎: playwright.dev's Python intro says «Python 3.8 or higher», while PyPI's metadata for
+  the current releases (playwright 1.64.1, pytest-playwright 0.10.0, release of 2026-10-22) says `requires_python >=3.10`. pip
+  obeys PyPI, so a project on 3.8/3.9 gets an older release or none.
+- **Source:** https://playwright.dev/python/docs/intro · https://pypi.org/pypi/playwright/json ·
+  https://pypi.org/pypi/pytest-playwright/json · consulted 2026-11-01 (the PyPI part found by C-18's review)
 - **Confidence:** [VERIFIED]. Neither page says whether Node.js must be installed separately. Headed runs on WSL need WSLg or
   `xvfb-run`: community sources only, NOT VERIFIED.
 
@@ -45,7 +49,8 @@ Four claims of the first pass were corrected (marked ✎).
 - **Fact:** ZOMBIES (James Grenning, 2016-10-31): Zero, One, Many (or More complex), Boundary behaviors, Interface definition,
   Exercise Exceptional behavior, Simple scenarios.
 - **Source:** https://blog.wingman-sw.com/tdd-guided-by-zombies · consulted 2026-11-01 · **Confidence:** [VERIFIED]
-- **Fact:** Bach's Heuristic Test Strategy Model v6.3 (2024-11-05) has seven product factors, SFDIPOT ✎: Structure, Function,
+- **Fact:** Bach's Heuristic Test Strategy Model v6.3 (the PDF is dated 2024-11-05; the download page lists 2 December 2024)
+  has seven product factors, SFDIPOT ✎: Structure, Function,
   Data, Interfaces, Platform, Operations, Time (SFDPOT is the older six-element form).
 - **Source:** https://www.satisfice.com/download/heuristic-test-strategy-model · consulted 2026-11-01 · **Confidence:** [VERIFIED]
 - **Fact:** Principles of Chaos Engineering: build a hypothesis around steady state, vary real-world events, run in production,

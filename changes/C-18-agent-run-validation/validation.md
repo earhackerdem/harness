@@ -37,8 +37,10 @@ Not applicable: all — a template people read; AC2 and AC3 run the gate over fi
 | AC2.2 | invalid | one `pending`, one `FAIL`, one PASS whose `validation/AC1.1.png` is missing | exit 1 naming each case and why | PASS | validation/check.txt |
 | AC2.3 | boundary | `FIXED` and `ESCALATED` with no reference; a result `OK`; PASS with an empty evidence | exit 1 naming each | PASS | validation/check.txt |
 | AC2.4 | zero-many | a folder without `validation.md`; a folder that does not exist | exit 2, saying which | PASS | validation/check.txt |
-Not applicable: interruption — a one-shot read-only script, re-running it gives the same answer; permission — it reads files
-as whoever runs it, there are no roles; dependency — python3's standard library only (git is AC4's).
+| AC2.5 | permission | `validation.md` unreadable (`chmod 000`); not UTF-8 (found by the review: the earlier «no roles» excuse hid it) | exit 2 with a message, no traceback | pending | |
+| AC2.6 | invalid | evidence with no file (`—`, `TBD`, `3/3 passed`, a folder), a gitignored file, `FIXED <commit>` (found by the review) | exit 1 naming the case | pending | |
+Not applicable: interruption — a one-shot read-only script, re-running it gives the same answer; dependency — python3's
+standard library only (git is AC4's).
 
 ### AC3 — The gate refuses a criterion nobody tried to break
 1. In this file, delete the line that starts `Not applicable: interruption` under AC2 and run the gate (then undo it).
@@ -66,8 +68,11 @@ Not applicable: interruption — read-only, one shot; permission — no roles.
 | AC4.3 | zero-many | the file not yet tracked by git | the check is skipped and the output says so | PASS | validation/check.txt |
 | AC4.4 | state | the folder renamed into `_archive/` after the drift | the drift is still seen | PASS | validation/check.txt |
 | AC4.5 | round-trip | a row first committed with its result already | passes with a warning naming it | PASS | validation/check.txt |
-Not applicable: invalid — the input is git history the gate reads itself (malformed tables are AC3's); interruption — read-only;
-permission — no roles; dependency — git missing behaves as «not in a git repository» (AC4.3's message family).
+| AC4.6 | dependency | git missing from PATH (found by the review) | said as «git is not available», the git checks skipped | pending | |
+| AC4.7 | zero-many | a committed case deleted, or renumbered AC3.3 → AC3.03 (found by the review) | exit 1 naming it, unless «Removed: <id> — <reason>» | pending | |
+| AC4.8 | interruption | the folder archived and the file rewritten in the same commit (found by the review) | the drift is still seen | pending | |
+Not applicable: invalid — the input is git history the gate reads itself (malformed tables are AC3's); permission — git runs as
+whoever runs the gate, there is no access the gate grants or checks.
 
 ### AC5 — Hooked where the validation is handed over
 1. Open `.agents/skills/epe-3-execute/SKILL.md` and find «Before the first task» and Final verification step 2.

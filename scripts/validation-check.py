@@ -25,10 +25,13 @@ ALIASES = {"concurrency": "interruption"}
 COLUMNS = ("case", "technique", "attempt", "expected", "agent", "evidence")
 SEP = r"(?:—|–|--|-|:)"
 NA = re.compile(r"^\s*[-*]?\s*\**not applicable:?\**\s*(.*)$", re.I)
-NA_ITEM = re.compile(r"^\s*([a-z][a-z-]*)\s*(?:" + SEP + r"\s*(.*))?$")
+NA_ITEM = re.compile(r"^\s*([a-z][a-z-]*)\s*(?:" + SEP + r"\s*(.*))?$", re.I)
+REMOVED = re.compile(r"^\s*[-*]?\s*\**removed:?\**\s*(AC\d+\.\d+)\s*" + SEP + r"?\s*(.*)$", re.I)
 REVISED = re.compile(r"\(revised:\s*([^)]*)\)", re.I)
-STORY_AC = re.compile(r"^\s*(?:\*\*|#{1,6}\s+)AC(\d+)\b", re.M)
+STORY_AC = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|#{1,6}\s+)AC(\d+)\b", re.M)
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+NOT_A_REASON = ("n/a", "na", "n.a", "tbd", "todo", "-", "—", "?", "not applicable", "x")
+FENCE = re.compile(r"^\s*(```|~~~)")
 
 
 def clean(cell):
@@ -36,7 +39,8 @@ def clean(cell):
 
 
 def placeholder(cell):
-    return bool(re.match(r"^<[^>]*>$", cell.strip()))
+    c = cell.strip().strip("`").strip()
+    return c.startswith("<") and c.endswith(">") or c.upper() in ("TODO", "TBD", "<>")
 
 
 def key(text):
@@ -64,7 +68,7 @@ def unfenced(lines):
     """The same lines with the inside of ``` fences blanked, so a command never reads as a `Run:` line or a heading."""
     out, inside = [], False
     for l in lines:
-        if l.strip().startswith("```"):
+        if FENCE.match(l):
             inside = not inside
             out.append("")
         else:
@@ -74,13 +78,18 @@ def unfenced(lines):
 
 def parse(text):
     """{'setup': (lines) or None, 'acs': {n: {'cases': [...], 'na': {...}, 'bad_na': [...], 'tables': bool, 'header': bool}}}"""
+    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)  # what the human never sees
     raw = text.splitlines()
     lines = unfenced(raw)
-    doc = {"setup": None, "acs": {}, "order": []}
+    doc = {"setup": None, "acs": {}, "order": [], "removed": {}}
+    for l in lines:
+        m = REMOVED.match(l)
+        if m:
+            doc["removed"][m.group(1)] = m.group(2).strip()
     for level, title, start, end in sections(lines):
-        if level == 2 and re.match(r"setup\b", title, re.I):
+        if level in (2, 3) and re.match(r"setup\b", title, re.I):
             doc["setup"] = (raw[start:end], lines[start:end])
-        m = re.match(r"AC(\d+)\b", title)
+        m = re.match(r"AC(\d+)(?![.\d])", title)
         if not m or level < 2:
             continue
         n = int(m.group(1))
@@ -91,7 +100,7 @@ def parse(text):
         while i < len(body):
             line = body[i]
             if line.strip().startswith("|") and i + 1 < len(body) and re.match(r"^\s*\|[\s:|-]+\|?\s*$", body[i + 1]):
-                header = [c.lower() for c in split_row(line)]
+                header = [clean(c).lower() for c in split_row(line)]
                 cols = {}
                 for want in COLUMNS:
                     hit = [x for x, h in enumerate(header) if h.startswith(want)]
@@ -132,7 +141,7 @@ def parse(text):
                     reason = reason.strip().rstrip(".")
                     if cat != "all" and cat not in CATEGORIES:
                         ac["bad_na"].append("unknown category «%s» in «Not applicable» (use %s, or all)" % (cat, ", ".join(CATEGORIES)))
-                    elif not reason:
+                    elif not reason or reason.lower() in NOT_A_REASON:
                         ac["bad_na"].append("%s — «Not applicable» without a reason: say why it does not apply" % cat)
                     else:
                         ac["na"][cat] = reason
@@ -151,12 +160,19 @@ def result_of(cell):
 
 
 def evidence_paths(cell):
+    """The files an evidence cell names: link targets, and words whose last segment has an extension
+    (`validation/AC1.2.png`, `out.txt:3`, `test_x.py::test_y`); `3/3` or `/web/call_kw` are output, not files."""
     links = re.findall(r"\]\(([^)\s]+)\)", cell)
     rest = re.sub(r"!?\[[^\]]*\]\([^)]*\)", " ", cell)
-    tokens = [t.strip("`*()<>") for t in re.split(r"[\s,;·]+", rest)]
+    tokens = [t.strip("`*()<>«»\"'") for t in re.split(r"[\s,;·]+", rest)]
     paths = links + [t for t in tokens if t and not re.match(r"^[a-z]+://", t)
-                     and ("/" in t or re.search(r"\.[A-Za-z][A-Za-z0-9]{0,4}(#.*)?$", t))]
-    return [p.split("#", 1)[0] for p in paths if not re.match(r"^[a-z]+://", p) and p.split("#", 1)[0]]
+                     and re.search(r"\.[A-Za-z][A-Za-z0-9]{0,4}(#.*|:\d+|::.*)?$", t.rstrip("."))]
+    out = []
+    for p in paths:
+        p = re.sub(r"(::.*|:\d+)$", "", p.split("#", 1)[0].rstrip("."))
+        if p and not re.match(r"^[a-z]+://", p):
+            out.append(p)
+    return out
 
 
 def git(cwd, *args):
@@ -167,22 +183,33 @@ def git(cwd, *args):
     return r.returncode, r.stdout
 
 
-def first_committed(path):
-    """{case id: (expected, result)} as each case first appeared in git, or a string saying why it cannot be known."""
-    folder = os.path.dirname(os.path.abspath(path))
+def repo_top(folder):
+    """(top, None), or (None, why the git checks are skipped)."""
     code, top = git(folder, "rev-parse", "--show-toplevel")
+    if code == 127:
+        return None, "git is not available: the git checks (Expected drift, deleted cases, ignored evidence) are skipped"
     if code != 0:
-        return "not in a git repository: the check that Expected did not change after it was committed is skipped"
-    top = top.strip()
+        return None, "not in a git repository: the check that Expected did not change after it was committed is skipped"
+    return top.strip(), None
+
+
+def first_committed(path):
+    """{case id: (expected, result)} as each case first appeared in git, or a string saying why it cannot be known.
+    The history is every validation.md of a folder with this change's slug, so an archive (a rename, even one git does
+    not see as such because the same commit rewrote the file) keeps its past."""
+    folder = os.path.dirname(os.path.abspath(path))
+    top, why = repo_top(folder)
+    if why:
+        return why
     rel = os.path.relpath(os.path.realpath(path), os.path.realpath(top))
     if git(top, "ls-files", "--error-unmatch", "--", rel)[0] != 0:
         return "validation.md is not tracked by git yet: the check that Expected did not change after it was committed is skipped"
-    code, out = git(top, "log", "--follow", "--format=%x00%H", "--name-only", "--", rel)
+    slug = os.path.basename(os.path.dirname(rel))
+    code, out = git(top, "log", "--format=%x00%H", "--name-only", "--", ":(glob)**/%s/validation.md" % slug)
     commits = []
     for chunk in out.split("\x00")[1:]:
-        parts = [p for p in chunk.splitlines() if p.strip()]
-        if len(parts) >= 2:
-            commits.append((parts[0].strip(), parts[1].strip()))
+        parts = [p.strip() for p in chunk.splitlines() if p.strip()]
+        commits.extend((parts[0], name) for name in parts[1:])
     seen = {}
     for sha, name in reversed(commits):
         code, text = git(top, "show", "%s:%s" % (sha, name))
@@ -212,7 +239,7 @@ def check(folder, stage):
         raw, plain = doc["setup"]
         fenced, inside = [], False
         for l in raw:
-            if l.strip().startswith("```"):
+            if FENCE.match(l):
                 inside = not inside
             elif inside and l.strip() and not l.strip().startswith("#"):
                 fenced.append(l.strip())
@@ -278,9 +305,12 @@ def check(folder, stage):
             if cat not in covered and cat not in excused:
                 problems.append("AC%d: %s — no case and no «Not applicable: %s — <reason>»" % (n, cat, cat))
 
+    tally = {}
     if stage == "ready":
+        top, why = repo_top(folder)
         for cid, c in seen_ids.items():
             res, ref = result_of(c["agent"])
+            tally.setdefault(res, []).append(cid)
             if res == "pending":
                 problems.append("%s: no agent result (pending): run it, then PASS, FIXED <commit> or ESCALATED <where>" % cid)
                 continue
@@ -290,16 +320,27 @@ def check(folder, stage):
             if res not in ("PASS", "FIXED", "ESCALATED"):
                 problems.append("%s: unknown result «%s» (PASS, FIXED <commit>, ESCALATED <where>, FAIL, pending)" % (cid, res))
                 continue
+            what = "the fix's commit" if res == "FIXED" else "where it was escalated"
             if res in ("FIXED", "ESCALATED") and not ref:
-                problems.append("%s: %s without a reference (%s)" % (cid, res, "the fix's commit" if res == "FIXED" else "where it was escalated"))
+                problems.append("%s: %s without a reference (%s)" % (cid, res, what))
+            elif res in ("FIXED", "ESCALATED") and placeholder(ref.split()[0]):
+                problems.append("%s: %s %s is still a placeholder: write %s" % (cid, res, ref.split()[0], what))
+            elif res == "FIXED" and top and re.match(r"^[0-9a-f]{7,40}$", ref.split()[0]) \
+                    and git(top, "rev-parse", "--verify", "-q", ref.split()[0] + "^{commit}")[0] != 0:
+                warnings.append("%s: FIXED %s is not a commit in this repository (a squash merge rewrites them; "
+                                "otherwise a typo)" % (cid, ref.split()[0]))
             if res in ("PASS", "FIXED"):
-                if not clean(c["evidence"]):
-                    problems.append("%s: %s with no evidence: the screenshot, output or script the agent left" % (cid, res))
-                for p in evidence_paths(c["evidence"]):
-                    if not any(os.path.exists(os.path.join(base, p)) for base in (folder, os.getcwd())) and not os.path.isabs(p):
-                        problems.append("%s: its evidence %s does not exist (next to the change or from here)" % (cid, p))
-                    elif os.path.isabs(p) and not os.path.exists(p):
-                        problems.append("%s: its evidence %s does not exist" % (cid, p))
+                files = evidence_paths(c["evidence"])
+                if not files:
+                    problems.append("%s: %s with no evidence file: name the screenshot, output file or script the agent left "
+                                    "(e.g. validation/%s.png)" % (cid, res, cid))
+                for p in files:
+                    found = [x for x in ([p] if os.path.isabs(p) else [os.path.join(folder, p), p]) if os.path.isfile(x)]
+                    if not found:
+                        problems.append("%s: its evidence %s is not a file (next to the change or from here)" % (cid, p))
+                    elif top and git(top, "check-ignore", "-q", "--", os.path.abspath(found[0]))[0] == 0:
+                        problems.append("%s: its evidence %s is ignored by git, so it never reaches the PR: save it under "
+                                        "validation/" % (cid, p))
             for m in REVISED.finditer(c["expected"]):
                 if not m.group(1).strip():
                     problems.append("%s: «(revised: )» without a reason" % cid)
@@ -321,7 +362,13 @@ def check(folder, stage):
             if late:
                 warnings.append("first committed with its result already (the expectation is not anchored before the run): "
                                 + ", ".join(sorted(late)))
-    return problems, notes, warnings, cases, len(doc["acs"]), nothing_else
+            for cid in sorted(set(first) - set(seen_ids)):
+                if cid not in doc["removed"]:
+                    problems.append("%s: committed before and gone now (deleted or renumbered): restore it, or write "
+                                    "«Removed: %s — <reason>»" % (cid, cid))
+                elif not doc["removed"][cid] or doc["removed"][cid].lower() in NOT_A_REASON:
+                    problems.append("%s: «Removed:» without a reason" % cid)
+    return problems, notes, warnings, cases, len(doc["acs"]), nothing_else, tally
 
 
 def main():
@@ -342,7 +389,14 @@ def main():
     if not os.path.isfile(os.path.join(folder, "validation.md")):
         print("no validation.md in %s (template: .agents/skills/epe-0-new/templates/development/validation.md)" % folder)
         return 2
-    problems, notes, warnings, cases, acs, nothing_else = check(folder, a.stage)
+    try:
+        problems, notes, warnings, cases, acs, nothing_else, tally = check(folder, a.stage)
+    except UnicodeDecodeError as e:
+        print("cannot read %s as UTF-8 (%s): save it as UTF-8" % (folder, e.reason))
+        return 2
+    except OSError as e:
+        print("cannot read %s: %s" % (e.filename or folder, e.strerror or e))
+        return 2
     for p in problems:
         print("✗ " + p)
     for w in warnings:
@@ -356,7 +410,11 @@ def main():
     if a.stage == "cases":
         print("validation.md: cases written — %d cases over %d criteria%s; run them before the hand-over" % (cases, acs, tail))
     else:
-        print("validation.md: ready for the human — %d cases over %d criteria, every one run by the agent%s" % (cases, acs, tail))
+        counts = ", ".join("%d %s" % (len(tally[r]), r) for r in ("PASS", "FIXED", "ESCALATED") if tally.get(r))
+        esc = tally.get("ESCALATED")
+        print("validation.md: ready for the human — %d cases over %d criteria, each with the agent's result (%s)%s%s; the "
+              "artifacts it names are the proof it ran them" % (cases, acs, counts, tail,
+                                                                 "; ESCALATED, for you to decide: " + ", ".join(sorted(esc)) if esc else ""))
     return 0
 
 
