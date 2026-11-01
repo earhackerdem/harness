@@ -33,7 +33,8 @@ STORY_AC = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|#{1,6}\s+)AC(\d+)\b
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 NOT_A_REASON = ("n/a", "na", "n.a", "tbd", "todo", "-", "—", "?", "not applicable", "x")
 FENCE = re.compile(r"^\s*(```|~~~)")
-VERIFIABLE = re.compile(r"\d|«[^»]+»|\"[^\"]+\"|“[^”]+”|`[^`]+`")
+VERIFIABLE = re.compile(r"\d|«[^»]+»|\"[^\"]+\"|“[^”]+”|`[^`]+`|\*\*[^*]+\*\*|(?:^|\s)/[\w.-]+")  # a number, quoted or
+# code or **bold** text, a path
 
 
 def clean(cell):
@@ -260,11 +261,13 @@ def check(folder, stage):
         # run, and how screenshots of real data are masked before they reach the PR
         for label, what in (("Fixture:", "the example repo or data the cases run on, or «none — <reason>»"),
                             ("Masking:", "how screenshots of real data are masked before they are committed, or «none — <reason>»")):
-            vals = [m.group(1).strip() for m in (re.match(r"^\s*[-*]?\s*\**" + label.lower() + r"\**\s*(.*)$", l, re.I)
+            word = label[:-1].lower()
+            vals = [m.group(1).strip() for m in (re.match(r"^\s*(?:[-*+]|\d+[.)])?\s*\**" + word + r"\**:\**\s*(.*)$", l, re.I)
                                                   for l in plain) if m]
-            v = vals[0] if vals else ""
+            v = vals[0].rstrip(". ") if vals else ""
             bare = re.match(r"^none\s*" + SEP + r"?\s*(.*)$", v, re.I)
-            if not v or placeholder(v) or (bare and (not bare.group(1).strip() or bare.group(1).strip().lower() in NOT_A_REASON)):
+            why = bare.group(1).strip().rstrip(". ").lower() if bare else ""
+            if not v or placeholder(v) or v.lower() in NOT_A_REASON or (bare and (not why or why in NOT_A_REASON + ("none",))):
                 problems.append("## Setup: no «%s» line with a value (%s)" % (label, what))
 
     story = os.path.join(folder, "story.md")
@@ -308,7 +311,8 @@ def check(folder, stage):
                     problems.append("%s: no %s%s" % (cid, label, " (write it from the criterion, before running it)" if col == "expected" else ""))
                 elif placeholder(c[col]):
                     problems.append("%s: %s is still a <placeholder>" % (cid, label))
-            if clean(c["expected"]) and not VERIFIABLE.search(c["expected"]):
+            if clean(c["expected"]) and not placeholder(c["expected"]) \
+                    and not VERIFIABLE.search(re.sub(r"\bAC\d+(\.\d+)*\b", "", REVISED.sub("", c["expected"]))):
                 vague.append(cid)
         if ac["cases"] and "happy" not in covered:
             problems.append("AC%d: no happy case (Technique «happy»: the criterion's own data, as the human will try it)" % n)

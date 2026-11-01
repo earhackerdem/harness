@@ -22,7 +22,9 @@ re-reading was part of it.)
 ## Before the first task: the validation cases, from the story
 Development flavor (content keeps its validation; its adversary is the cold reader). Write `validation.md` (template)
 now, from `story.md` alone: there is no code yet, so no `Expected` can be read off a result.
-`## Setup` holds the project's commands to start the system, `Ready when:` and `Run:`; each criterion gets its human steps
+`## Setup` holds the project's commands to start the system, `Ready when:`, `Run:`, `Fixture:` (where the cases that must
+not touch real data run), `Masking:` and `Data:` (what each named datum is exactly); each `Expected` is an exact datum (a
+number, a hash, an exact «text»), and the gate warns on one without. Each criterion gets its human steps
 plus the cases table: one `happy` case with the criterion's data, and each of the six categories (`boundary`, `invalid`,
 `zero-many`, `interruption`, `permission`, `dependency`) either a case or one line `Not applicable: <category> — <reason>`
 (techniques and sources: `docs/validation.md`). `make validation-check STAGE=cases` passes, and the file is committed alone,

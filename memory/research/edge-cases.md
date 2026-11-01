@@ -59,15 +59,16 @@ Four claims of the first pass were corrected (marked ✎).
 
 ### The method's first real run: odoo-harness PR #37 (measured 2026-11-01)
 - **Fact:** on a read-only board of a git panel, run by another session with the C-18 method: setup 2 min
-  (`just ramas-ui-headless 8893`, URL answered 200 in 1 ms); `validation.md` part 11 of 11 ✅ with 17 screenshots looked at;
-  39 break cases from `story.md`; final run **51 ok · 0 NO · 7 obs** after 4 runs (part A 11-13 s, part B 70 s per run; script
-  and fixture written in ~12 min; ~30 min in all). **4 real defects**, each red → green: «hace 1 días» (low), the 256 KB + 1
+  (`just ramas-ui-headless 8893`, URL answered 200 in 1 ms); `validation.md` part 11 of 11 ✅, each with its screenshot looked
+  at (17 distinct screenshots across both parts); 39 break cases from `story.md`; final run **51 ok · 0 NO · 7 obs** after 4
+  runs (part A 11-13 s, part B 70 s per run; script and fixture written in ~12 min). **4 real defects**, each red → green: «hace 1 días» (low), the 256 KB + 1
   boundary said «pesa 256 KB (más de 256 KB)» (low), a long word overflowed its card and covered the other columns (medium), a
   git timeout showed the raw `TimeoutExpired` repr with the repo path and arguments (low). The overflow and the timeout were
   seen in the screenshots, not in the DOM. What paid most: looking at screenshots, three-value boundaries, a broken `git` first
   in the PATH. 7 observations had no expected in the criteria and were escalated (a branch deleted while viewed, the tab after
   Refresh, a commit dated in the future, a duplicated story id…).
-- **Fact:** what its `validation.md` lacked to be run as written: (1) which example repo/fixture to use for cases that cannot
+- **Fact (NOT VERIFIED on the files: from the orchestrator's summary to C-18 only, as is «~30 min in all»):** what its
+  `validation.md` lacked to be run as written: (1) which example repo/fixture to use for cases that cannot
   run on real data («edit without committing», «a commit arrives»); (2) what each named datum is exactly («el repo grande»);
   (3) how to mask screenshots of real data; (4) each expected as a verifiable datum (hash, number, exact text), not prose. The
   first NOs were the script's, not the system's: a fake `git` without `+x`, a substitution that lost the capitals, an init
@@ -76,7 +77,9 @@ Four claims of the first pass were corrected (marked ✎).
 - **Source:** odoo-harness `origin/feat/panel-tablero-por-commit` (19f224d, 2026-11-01),
   `changes/_archive/panel-tablero-por-commit/pase/agente-resultado.md` and `evidence.md` § «Validación ejecutada por el agente»;
   the orchestrator's summary to C-18 · consulted 2026-11-01
-- **Confidence:** [VERIFIED] on the files; one run, one project, one session: a first measurement, not a rate.
+- **Confidence:** [VERIFIED] on the files for the numbers, defects, timings and the script's own failures; the list of four
+  gaps NOT VERIFIED (above). The repository is private (DIC Consultores), so readers outside it cannot re-check. One run, one
+  project, one session: a first measurement, not a rate.
 - **Re-check if:** a second project runs the method; the numbers of a run with `Fixture:`/`Masking:` from the start.
 
 ### Tools that force errors (a project's option)

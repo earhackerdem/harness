@@ -13,7 +13,7 @@ client, they cost time, money, stress and trust (Saúl Pérez, 2026-11-01). `mak
 3. What it does NOT do yet, and how to report a problem.
 
 ## What the first real run taught (odoo-harness PR #37, 2026-11-01)
-The method's first real run (a read-only board in a git panel): setup in 2 minutes, 11 of 11 cases passed with 17 screenshots
+The method's first real run (a read-only board in a git panel): setup in 2 minutes, 11 of 11 cases passed, each with its screenshot
 looked at, 39 break cases, **4 real defects** fixed red → green (one medium: a long word overflowed its card; three low: «1
 days», a 256 KB + 1 boundary that said «weighs 256 KB (more than 256 KB)», a timeout message leaking the repo path), and 7
 observations with no expected in the criteria, escalated. Two of the four were seen only in the screenshots, not in the DOM.
