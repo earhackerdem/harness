@@ -31,7 +31,9 @@ def main():
             rule = ("   Supervised profile: no code edits without an APPROVED plan.md; pushes to protected branches, "
                     "force and merge are blocked. Delivery ends at the PR.\n")
         text = (
-            f"👤 You work with {name} ({role}) · PROFILE={profile} (.claude/profile.env).\n"
+            f"👤 You work with {name} ({role}) · PROFILE={profile} "
+            + ("(forced by HARNESS_PROFILE).\n" if os.environ.get("HARNESS_PROFILE", "").strip().lower() == profile
+               else "(.claude/profile.env).\n")
             + rule
             + f"- In the journal, decisions and PRs attribute by name and role (\"{name} asked…\"), never \"the user\"."
         )

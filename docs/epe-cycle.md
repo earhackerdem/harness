@@ -49,6 +49,8 @@ FINISHED, STALLED or HEARTBEAT), reads progress as a few lines, and verifies eac
   force and merge are blocked. `autonomous` profile: the same ones warn.
 - Deterministic lint after every edit. Closing requires a journal entry if there was work. `git add -A` blocked if
   there were someone else's changes at startup.
+- In both profiles, a Bash call that leaves work running past the command (`&` without `wait`/`kill`, `nohup`,
+  `disown`, `setsid`) is refused unless it runs with `run_in_background: true`, which wakes the session when it ends.
 
 ## Tester and implementer (development flavor)
 Two agents are only worth it for the **information barrier**: tests written from the criteria and the plan's

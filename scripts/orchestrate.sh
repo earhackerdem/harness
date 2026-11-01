@@ -43,42 +43,104 @@ protected = [b.strip() for b in (cfg.get("protected_branches") or []) if isinsta
 # `git merge *`, not `git merge*` (that would also deny `git merge-base`, which /epe-autopilot step 0 runs)
 git = ["merge *", "push --force*", "push -f *", "push * --force*", "push * -f", "push * -f *", "push * +*",
        "reset --hard *", "branch -D *", "branch --delete --force *"]
+git += ["push *--mirror*"]
 for b in protected:
-    git += [f"push * {b}", f"push * {b} *", f"push * *:{b}", f"push * *:{b} *"]
+    for ref in (b, f"refs/heads/{b}"):
+        git += [f"push * {ref}", f"push * {ref} *", f"push * *:{ref}", f"push * *:{ref} *"]
 rules = [f"git {g}" for g in git] + [f"git -C * {g}" for g in git]
-rules += ["gh pr merge *", "gh repo create *", "gh repo delete *"]
+rules += ["gh pr merge *", "gh * pr merge *", "gh api *pulls/*/merge*", "gh api */merges*", "gh repo create *",
+          "gh repo delete *"]
 
 
-def to_glob(rx):
-    """A regex that reads as words and gaps (\\b, \\s+, .*) as a deny glob; None if it does not reduce."""
-    out, i, end = "", 0, False
-    if rx.startswith("^"):
-        i = 1
-    while i < len(rx):
-        two = rx[i:i + 2]
-        if two == r"\b":
-            i += 2
-        elif two == r"\s" or rx[i] == " ":
-            out += " "
-            i += 2 if two == r"\s" else 1
-            if rx[i:i + 1] in ("+", "*"):
-                i += 1
-        elif two in (".*", ".+") or rx[i:i + 3] in (r"\S*", r"\S+"):
-            out += "*"
-            i += 2 if two in (".*", ".+") else 3
-        elif rx[i] == "\\" and rx[i + 1:i + 2] and rx[i + 1] in ".-/:=@_ ":
-            out += rx[i + 1]
-            i += 2
-        elif rx[i] == "$" and i == len(rx) - 1:
-            end = True
-            i += 1
-        elif rx[i].isalnum() or rx[i] in "-_/:=@,~%":
-            out += rx[i]
-            i += 1
-        else:
-            return None
-    out = re.sub(r" {2,}", " ", out).strip()
-    return (out if end else out + "*") if out else None
+QUANT = re.compile(r"[*+?]|\\{\\d*,?\\d*\\}")
+
+
+def quantifier(rx, i):
+    """Index past a quantifier at rx[i], or i if there is none."""
+    m = QUANT.match(rx, i)
+    return m.end() if m else i
+
+
+def close(rx, i, opener, closer):
+    """Index past the bracket that closes the one at rx[i]."""
+    depth, j = 0, i
+    while j < len(rx):
+        if rx[j] == "\\":
+            j += 2
+            continue
+        depth += rx[j] == opener
+        depth -= rx[j] == closer
+        j += 1
+        if depth == 0:
+            return j
+    return None
+
+
+def expand(rx):
+    """The alternatives a regex spells, as glob pieces; None if it does not reduce (lookarounds, backreferences,
+    a quantified literal or group). Wildcards (\\S \\w \\d . [..] with a quantifier) become `*`, gaps (\\s) a space."""
+    parts, depth, cur, i = [], 0, "", 0
+    while i < len(rx):  # top-level `|`
+        if rx[i] == "\\":
+            cur, i = cur + rx[i:i + 2], i + 2
+            continue
+        depth += rx[i] == "("
+        depth -= rx[i] == ")"
+        if rx[i] == "|" and depth == 0:
+            parts, cur, i = parts + [cur], "", i + 1
+            continue
+        cur, i = cur + rx[i], i + 1
+    out = []
+    for part in parts + [cur]:
+        seqs, i = [""], 0
+        while i < len(part):
+            c, two = part[i], part[i:i + 2]
+            if c == "(":
+                j = close(part, i, "(", ")")
+                inner = part[i + 1:j - 1] if j else ""
+                if not j or (inner.startswith("?") and not inner.startswith("?:")) or quantifier(part, j) != j:
+                    return None
+                sub = expand(inner[2:] if inner.startswith("?:") else inner)
+                if sub is None:
+                    return None
+                seqs, i = [a + b for a in seqs for b in sub], j
+                continue
+            if two == r"\b":
+                piece, i = "", i + 2
+            elif two == r"\s" or c == " ":
+                piece, i = " ", quantifier(part, i + (2 if two == r"\s" else 1))
+            elif two in (r"\S", r"\w", r"\d") or c in ".[":
+                j = close(part, i, "[", "]") if c == "[" else i + (1 if c == "." else 2)
+                if not j:
+                    return None
+                piece, i = "*", quantifier(part, j)
+            elif c == "\\" and part[i + 1:i + 2] and not part[i + 1].isalnum():
+                piece, i = part[i + 1], i + 2
+            elif c.isalnum() or c in "-_/:=@,~%'\"":
+                piece, i = c, i + 1
+            else:
+                return None
+            if piece not in ("*", " ") and quantifier(part, i) != i:
+                return None
+            seqs = [a + piece for a in seqs]
+        out += seqs
+    return out
+
+
+def to_globs(rx):
+    """A blocked_commands regex as deny globs: unanchored like the hook's search (`*x*`), one per alternative; [] if it
+    does not reduce, or if it would deny everything."""
+    anchored, end = rx.startswith("^"), rx.endswith("$") and not rx.endswith("\\$")
+    alts = expand(rx[1 if anchored else 0:len(rx) - 1 if end else len(rx)])
+    if not alts or len(alts) > 32:
+        return []
+    globs = []
+    for a in alts:
+        a = re.sub(r" {2,}", " ", a).strip()
+        if not a.strip("* "):
+            return []
+        globs.append(re.sub(r"\*{2,}", "*", ("" if anchored else "*") + a + ("" if end else "*")))
+    return globs
 
 
 for entry in cfg.get("blocked_commands") or []:
@@ -87,9 +149,9 @@ for entry in cfg.get("blocked_commands") or []:
     if isinstance(entry.get("deny"), list):
         rules += [d[5:-1] if d.startswith("Bash(") and d.endswith(")") else d for d in entry["deny"] if isinstance(d, str)]
         continue
-    g = to_glob(str(entry.get("pattern", "")))
-    if g:
-        rules.append(g)
+    globs = to_globs(str(entry.get("pattern", "")))
+    if globs:
+        rules += globs
     else:
         print("orchestrate: blocked_commands pattern is not a glob, left to the guard-commands hook "
               f"(or give it \"deny\": [globs]): {entry.get('pattern')}", file=sys.stderr)
@@ -105,10 +167,12 @@ worktree() {
   local slug=${1:?usage: orchestrate.sh worktree <slug> <branch> [--link <path>]...}
   local branch=${2:?usage: orchestrate.sh worktree <slug> <branch> [--link <path>]...}
   shift 2
-  local links=".env .claude/profile.env" root wt base p exclude
+  local nl='
+' root wt base p exclude links
+  links=".env${nl}.claude/profile.env"  # one per line: a path may hold spaces
   while [ $# -gt 0 ]; do
     case "$1" in
-      --link) links="$links ${2:?--link <path>}"; shift 2;;
+      --link) p=${2:?--link <path>}; links="$links$nl${p%/}"; shift 2;;
       *) die "unknown argument: $1";;
     esac
   done
@@ -119,13 +183,16 @@ worktree() {
   if [ -z "$base" ]; then
     for p in main master; do git -C "$root" rev-parse -q --verify "refs/heads/$p" >/dev/null && { base=$p; break; }; done
   fi
-  git -C "$root" worktree add -q -b "$branch" "$wt" "${base:-HEAD}"
+  while IFS= read -r p; do  # every --link checked before anything is created: a typo must not leave a worktree behind
+    [ -e "$root/$p" ] || case "$p" in .env|.claude/profile.env) ;; *) die "nothing to link at $root/$p";; esac
+  done <<EOF
+$links
+EOF
+  # --no-track: a branch cut from origin/main must not have main as its upstream (a bare `git push` would land there)
+  git -C "$root" worktree add -q --no-track -b "$branch" "$wt" "${base:-HEAD}"
   exclude="$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
-  for p in $links; do
-    if [ ! -e "$root/$p" ]; then
-      case " .env .claude/profile.env " in *" $p "*) continue;; esac
-      die "nothing to link at $root/$p"
-    fi
+  while IFS= read -r p; do
+    [ -e "$root/$p" ] || continue
     [ -e "$wt/$p" ] || [ -L "$wt/$p" ] && continue  # tracked: the worktree already has it
     mkdir -p "$(dirname "$wt/$p")"
     ln -s "$root/$p" "$wt/$p"
@@ -135,12 +202,24 @@ worktree() {
       grep -qxF "/$p" "$exclude" 2>/dev/null || printf '/%s\n' "$p" >> "$exclude"
     fi
     echo "linked $p"
-  done
+  done <<EOF
+$links
+EOF
   echo "worktree on $branch from ${base:-HEAD}; the child's hooks read harness.json and profile.env from $root"
   echo "$wt"
 }
 
 getm() { sed -n "s/^$2=//p" "$1" | tail -n 1; }  # getm <meta> <key>: the later value wins
+
+ignore_dir() {  # keep ORCH_DIR out of git status when it lives inside a checkout (adopt.sh's .gitignore has no .harness/)
+  local top ex
+  top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 0
+  top=$(cd "$top" && pwd -P)
+  ! git -C "$top" check-ignore -q "$1/" 2>/dev/null || return 0
+  ex="$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)/info/exclude"
+  mkdir -p "$(dirname "$ex")"
+  printf '/%s/\n' "${1#"$top"/}" >> "$ex"
+}
 
 running() {  # running <meta>: no end recorded and its process alive
   local pid
@@ -190,13 +269,14 @@ launch() {
   case "$name" in ''|*[!A-Za-z0-9._-]*) die "name: letters, digits, . _ - only";; esac
   git -C "$cwd" rev-parse --git-dir >/dev/null 2>&1 || die "$cwd is not a git checkout"
   claude=$(command -v "${ORCH_CLAUDE:-claude}") || die "${ORCH_CLAUDE:-claude} is not in the PATH"
-  mkdir -p "$ORCH_DIR"; dir=$(cd "$ORCH_DIR" && pwd -P)
+  mkdir -p "$ORCH_DIR"; dir=$(cd "$ORCH_DIR" && pwd -P); ignore_dir "$dir"
   [ ! -e "$dir/$name.jsonl" ] || die "$dir/$name.jsonl exists: pick another name"
   dirty=$(git -C "$cwd" status --porcelain | wc -l | tr -d ' ')
   [ "$dirty" = 0 ] || [ "${ORCH_ALLOW_DIRTY:-}" = 1 ] || \
     die "$cwd is dirty ($dirty files): a child starts from a clean tree (ORCH_ALLOW_DIRTY=1 if they are its to take)"
   lock "$dir" "$cwd" "$name"
-  deny "$(main_root "$cwd")" > "$dir/$name.deny" 2> "$dir/$name.err"
+  deny "$(main_root "$cwd")" > "$dir/$name.deny" 2> "$dir/$name.deny-notes"
+  [ ! -s "$dir/$name.deny-notes" ] || cat "$dir/$name.deny-notes"
   printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nbudget=%s\nclaude=%s\n' \
     "$name" "$cwd" "$brief" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git -C "$cwd" branch --show-current)" \
     "${ORCH_HOOKS_PROFILE:-supervised}" "${ORCH_MODEL:-}" "${ORCH_BUDGET_USD:-}" "$claude" > "$dir/$name.meta"
@@ -218,8 +298,10 @@ resume() {
   sid=$(python3 "$HERE/orchestrate-progress.py" "$dir/$name.jsonl" --session) || sid=""
   [ -n "$sid" ] || die "child $name has no session id in $name.jsonl: launch a new one"
   lock "$dir" "$(getm "$meta" cwd)" "$name"
-  grep -vE '^(ended|branch_end|dirty|rc|pid)=' "$meta" > "$meta.tmp" && mv "$meta.tmp" "$meta"
-  printf 'resumed=%s\nsession=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sid" >> "$meta"
+  grep -vE '^(ended|branch_end|dirty|rc|pid|reported)=' "$meta" > "$meta.tmp" && mv "$meta.tmp" "$meta"
+  # offset: the summary reads this run only, not the previous run's result still in the same jsonl
+  printf 'resumed=%s\nsession=%s\noffset=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sid" \
+    "$(wc -c < "$dir/$name.jsonl" | tr -d ' ')" >> "$meta"
   spawn "$dir" "$name" "$brief" --resume "$sid"
   echo "resumed child $name (session $sid, pid $(getm "$meta" pid))"
   wait_children "$name"
@@ -229,13 +311,14 @@ stop_child() {
   local name=${1:?usage: orchestrate.sh stop <name>} meta pid i=0
   meta="$ORCH_DIR/$name.meta"
   [ -f "$meta" ] || die "no child $name in $ORCH_DIR"
+  if grep -q '^rc=' "$meta"; then echo "child $name already finished (rc $(getm "$meta" rc)): nothing to stop"; return 0; fi
   pid=$(getm "$meta" pid)
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
     kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
     while kill -0 "$pid" 2>/dev/null && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done
     ! kill -0 "$pid" 2>/dev/null || kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
   fi
-  printf 'ended=%s\nrc=stopped\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$meta"
+  printf 'ended=%s\nrc=stopped\nreported=1\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$meta"  # whoever stopped it knows
   echo "stopped child $name (pid ${pid:-?}); say why in the report"
 }
 
@@ -253,23 +336,32 @@ wait_children() {
     echo "orchestrate: ORCH_HEARTBEAT_S=$hb capped at 900 (15 min): no wait outlasts it" >&2; hb=900
   fi
   [ "$poll" -le "$hb" ] || poll=$hb
-  dir=$(cd "$ORCH_DIR" 2>/dev/null && pwd -P) || { echo "IDLE: no child in $ORCH_DIR"; return 0; }
+  if ! dir=$(cd "$ORCH_DIR" 2>/dev/null && pwd -P); then
+    [ $# -eq 0 ] || die "no $ORCH_DIR here: run wait from where you launched, or set ORCH_DIR"
+    echo "IDLE: no child in $ORCH_DIR"; return 0
+  fi
   if [ $# -gt 0 ]; then
-    names="$*"
-  else
-    for m in "$dir"/*.meta; do [ -f "$m" ] && running "$m" && names="$names $(basename "$m" .meta)"; done
+    names=" $*"
+  else  # running, or ended since the last wait and not yet reported
+    for m in "$dir"/*.meta; do
+      [ -f "$m" ] || continue
+      if running "$m" || { grep -q '^rc=' "$m" && ! grep -q '^reported=' "$m"; }; then names="$names $(basename "$m" .meta)"; fi
+    done
   fi
   [ -n "$names" ] || { echo "IDLE: no child running"; return 0; }
+  echo "orchestrate: waiting on$names (heartbeat $hb s, stalled after $stall s)" >&2
   t0=$(date +%s)
   while :; do
     for n in $names; do
       m="$dir/$n.meta"
       [ -f "$m" ] || die "no child $n in $dir"
-      if grep -q '^rc=' "$m"; then echo "FINISHED $n"; brief_of "$n"; return 0; fi
-      if ! running "$m"; then echo "FINISHED $n (it died without recording an end: read $n.err)"; return 0; fi
+      if grep -q '^rc=' "$m"; then echo "FINISHED $n"; echo reported=1 >> "$m"; brief_of "$n"; return 0; fi
+      if ! running "$m"; then
+        echo "FINISHED $n (it died without recording an end: read $n.err)"; echo reported=1 >> "$m"; return 0
+      fi
       age=$(silent_for "$dir/$n.jsonl")
       if [ "$age" -ge "$stall" ]; then
-        echo "STALLED $n ($age s without writing; ORCH_STALL_S=$stall): look at it, then resume or stop it and say why"
+        echo "STALLED $n ($age s without writing; ORCH_STALL_S=$stall): look at it; stop it, then resume it or say why not"
         brief_of "$n"; return 0
       fi
     done
@@ -300,5 +392,5 @@ case "$cmd" in
   stop) stop_child "$@";;
   _run) run_child "$@";;
   progress) progress "$@";;
-  *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 2;;
+  *) sed -n '2,/^set -euo/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 2;;
 esac

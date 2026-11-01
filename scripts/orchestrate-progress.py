@@ -59,15 +59,20 @@ def main():
 
     seen, usage, tools = set(), collections.Counter(), collections.Counter()
     last_text, last_tool, result, session = "", "", None, ""
-    with open(path, encoding="utf-8", errors="replace") as f:
+    try:  # after a resume, only this run: the previous run's result is still earlier in the same file
+        offset = 0 if only_session else int(m.get("offset") or 0)
+    except ValueError:
+        offset = 0
+    with open(path, "rb") as f:
+        f.seek(offset)
         for raw in f:
             try:
-                ev = json.loads(raw)
+                ev = json.loads(raw.decode("utf-8", "replace"))
             except ValueError:
                 continue
             if not isinstance(ev, dict):
                 continue
-            session = session or ev.get("session_id") or ""
+            session = ev.get("session_id") or session
             if ev.get("type") == "assistant":
                 msg = ev.get("message") or {}
                 mid = msg.get("id")

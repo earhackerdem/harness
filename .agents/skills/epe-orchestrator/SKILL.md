@@ -84,7 +84,7 @@ The main session spent a few thousand tokens per child: the brief, the progress 
    | Line | Meaning | What you do |
    |---|---|---|
    | `FINISHED <n>` | its run ended | step 5: read and verify |
-   | `STALLED <n>` | its jsonl has been silent for `ORCH_STALL_S` (default 1500 s) | look at its summary, then `resume <n> <follow-up.md>` or `stop <n>`, and say why |
+   | `STALLED <n>` | its jsonl has been silent for `ORCH_STALL_S` (default 1500 s) | look at its summary; `stop <n>`, then `resume <n> <follow-up.md>` (it keeps its context), or say why not |
    | `HEARTBEAT` | 15 min passed, with a summary line per live child | three lines to the person, then `wait` again |
    | `IDLE` | no child is running | nothing to wait for |
 
@@ -92,7 +92,9 @@ The main session spent a few thousand tokens per child: the brief, the progress 
    - Run `wait` the way you ran `launch` (background, `timeout: 1200000`). The tool kills a command at its timeout, and
      with it any detached child (measured, Claude Code 2.1.303). The 15-minute cap keeps every wait below that timeout.
    - `resume` runs `claude -p --resume <session id>` with the same forbidden list and hooks profile. The child keeps its
-     context.
+     context, and the summary shows only the resumed run.
+   - A bare `wait` also reports a child that ended since the last wait, once. `wait <name>` must run where `ORCH_DIR`
+     resolves.
    - The same rule holds outside the orchestrator. Never `&`, `nohup`, `disown` or `setsid` in a foreground command to
      wait for something. `guard-commands` refuses them in both profiles unless the call has `run_in_background: true`.
 5. **Read progress**, only when the person asks or the child has finished:
@@ -125,10 +127,20 @@ The main session spent a few thousand tokens per child: the brief, the progress 
   `.harness/orchestrate/` (ignored) by default, never inside a child's checkout.
 
 ## What the guardrails do not catch
-Deny rules match the command text as written, subcommand by subcommand. They miss `bash -c "…"`, a script that pushes
-on its own, and a bare `git push` while the child sits on `main`. The second layer is the `guard-commands` hook, supervised
-and regex-based. The third is the PR: merging is always a person's. A `blocked_commands` regex that does not reduce to a
-glob (alternation, classes) is named on stderr and left to the hook.
+Deny rules match the command text as written, subcommand by subcommand. They cover `refs/heads/<branch>`, `--mirror`,
+`gh -R … pr merge` and the `gh api` merge endpoints, but they miss:
+- `bash -c "…"`, and a script that pushes on its own;
+- a bare `git push` while the child sits on `main` (worktree branches are cut with `--no-track`, so theirs never
+  points at `main`);
+- options before the subcommand (`git -c k=v push`), bundled flags (`git push -fu`), and `git reset -q --hard`;
+- `git push origin --delete <branch>`.
+
+The second layer is the `guard-commands` hook, supervised and regex-based. It sees through git's global options and
+bundled force flags. The third is the PR: merging is always a person's.
+
+A `blocked_commands` regex becomes globs, one per alternative, unanchored like the hook's search (`*just deploy-*`).
+One with a lookaround (`(?!test_)`) or a quantified literal does not reduce: it is named at launch and left to the
+hook. The wait rule does not see `tmux new -d` or `screen -d`.
 
 ## Antipatterns
 - reading the raw `.jsonl` into the main context;

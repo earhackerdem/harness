@@ -18,7 +18,7 @@ substantive, name the assumption, verify it and offer an alternative. It's the r
 | SessionStart | `inbox.py` | up to 3 open items from `memory/inbox/` |
 | SessionStart | `memory-compaction.py notify` | unswept compactions (`/epe-memory`) |
 | UserPromptSubmit | `skill-nudge.py` | suggests the skill for the topic (`harness.json` → `skill_hints`), once per session |
-| PreToolUse Bash | `guard-commands.py` | push to protected branches, force, merge, reset --hard, rm -rf, plus `blocked_commands`; in both profiles, work left running past the command (`&`, `nohup`, `disown`) without `run_in_background` |
+| PreToolUse Bash | `guard-commands.py` | push to protected branches, force, merge, reset --hard, rm -rf, plus `blocked_commands`; in both profiles, work left running past the command (`&` not waited for, `nohup`, `disown`, `setsid`) without `run_in_background` |
 | PreToolUse Bash | `guard-git-add.py` | blocks `git add -A`/`commit -a` if you started with someone else's changes |
 | PreToolUse Edit/Write | `gate-plan.py` | editing `code` requires `.epe/active` + `plan.md` with `Status: APPROVED` |
 | PreToolUse Edit/Write | `guard-tests.py` | inside a `tester` subagent, only `tests` paths; inside an `implementer`, never `tests` (role = `agent_type`, or `HARNESS_ROLE`) |
