@@ -46,6 +46,15 @@ Then it needs only python3's standard library and reads files (Playwright stays 
 `memory/research/edge-cases.md` say how a project fills `## Setup`, where Playwright runs (with dated sources), the six categories
 with their technique and source, and when property-based or mutation testing is worth recommending (an option, not a rule).
 
+**AC7 — What the first real run was missing** (added 2026-11-01 after odoo-harness PR #37, the method's first real run: 11/11
+cases, 39 break cases, 4 real defects, and four gaps that kept its `validation.md` from being run as written). Given a
+`validation.md` whose `## Setup` has no `Fixture:` line (the example repo or data the cases that cannot touch real data run on) or
+no `Masking:` line (how screenshots of real data are masked before they are committed), When the gate runs, Then it exits 1 naming
+the missing line; `Fixture: none — <reason>` and `Masking: none — <reason>` are valid. Given a case whose `Expected` carries no
+verifiable datum (no number, no quoted or code text), When the gate runs, Then it passes with a warning naming the case. And the
+template and `docs/validation.md` ask for the data glossary (what each named datum is exactly), the expected as an exact datum,
+and a smoke run of the agent's own script before believing its failures; `epe-3-execute` says it too.
+
 ### Notes
 **Assumptions by delegation** (Saúl Pérez, author, via `/epe-autopilot`):
 - Six categories, each either a case or a reason (`boundary`, `invalid`, `zero-many`, `interruption`, `permission`,

@@ -42,6 +42,8 @@ just ramas-ui
 ```
 - Ready when: http://localhost:8069/web/login answers 200
 - Run: npx playwright test changes/x/validation/
+- Fixture: `validation/fixture.py` builds a throwaway database with the contacts «Ana» and «Contact 7»
+- Masking: none — only fixture data is on screen
 
 ## Check steps
 
@@ -277,6 +279,33 @@ use good.md
 out=$(mkrun CHANGE="$C" STAGE=cases); if [ "${out%%|*}" = 0 ] && has "$out" 'cases written'; then ok "R1 make passes STAGE"; else no "R1 make passes STAGE ($out)"; fi
 use bad-results.md; out=$(mkrun CHANGE="$C"); if [ "${out%%|*}" != 0 ] && has "$out" 'NOT ready'; then ok "R1 make fails on a NOT ready file"; else no "R1 make fails on a NOT ready file ($out)"; fi
 use good.md
+
+# AC7 — what the first real run (odoo-harness PR #37) was missing
+mk no-fixture.md '/^- Fixture:/d; /^- Masking:/d'
+use no-fixture.md
+expect "AC7 Setup without Fixture: and Masking: → exit 1 naming both" 1 --stage cases "$C" -- 'Fixture:' 'Masking:'
+mk fixture-none.md 's/^- Fixture:.*/- Fixture: none — every case runs on the seeded demo data, nothing real/'
+use fixture-none.md
+expect "AC7 Fixture: none — <reason> is valid" 0 "$C" -- 'ready'
+mk fixture-noreason.md 's/^- Masking:.*/- Masking: none/'
+use fixture-noreason.md
+expect "AC7 Masking: none without a reason → exit 1" 1 "$C" -- 'Masking:'
+use good.md
+out=$(gate "$C")
+if [ "${out%%|*}" = 0 ] && has "$out" '⚠.*AC1\.6' && has "$out" 'verifiable'; then ok "AC7 an Expected with no verifiable datum («refused, nothing saved») → ready with a warning naming it"
+else no "AC7 an Expected with no verifiable datum («refused, nothing saved») → ready with a warning naming it ($out)"; fi
+w=$(printf '%s' "$out" | grep 'verifiable')
+if printf '%s' "$w" | grep -q 'AC1\.2\|AC1\.3'; then no "AC7 an Expected with a number or a quoted text is not warned ($w)"; else ok "AC7 an Expected with a number or a quoted text is not warned"; fi
+out=$(gate --stage cases "$C"); if has "$out" '⚠.*AC1\.6'; then ok "AC7 the warning shows at STAGE=cases, when the Expected is written"; else no "AC7 the warning shows at STAGE=cases, when the Expected is written ($out)"; fi
+for w in 'Fixture:' 'Masking:' 'Data:'; do
+  t "AC7 template has $w"                                "grep -q '$w' '$V'"
+done
+t "AC7 template asks for the exact datum in Expected"    "grep -qi 'exact' '$V'"
+for w in 'Fixture:' 'Masking:' 'Data:' 'smoke run' 'exact'; do
+  t "AC7 docs/validation.md says: $w"                    "grep -qi -- '$w' '$R/docs/validation.md'"
+done
+t "AC7 epe-3-execute: smoke run of the script before believing its failures" "grep -qi 'smoke run' '$R/.agents/skills/epe-3-execute/SKILL.md'"
+t "AC7 research records the first real run, measured" "grep -q 'PR #37' '$R/memory/research/edge-cases.md' && grep -q '51 ok' '$R/memory/research/edge-cases.md'"
 
 # AC5 — hooked where the validation is handed over
 S="$R/.agents/skills"
