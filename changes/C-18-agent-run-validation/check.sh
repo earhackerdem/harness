@@ -297,6 +297,29 @@ else no "AC7 an Expected with no verifiable datum («refused, nothing saved») �
 w=$(printf '%s' "$out" | grep 'verifiable')
 if printf '%s' "$w" | grep -q 'AC1\.2\|AC1\.3'; then no "AC7 an Expected with a number or a quoted text is not warned ($w)"; else ok "AC7 an Expected with a number or a quoted text is not warned"; fi
 out=$(gate --stage cases "$C"); if has "$out" '⚠.*AC1\.6'; then ok "AC7 the warning shows at STAGE=cases, when the Expected is written"; else no "AC7 the warning shows at STAGE=cases, when the Expected is written ($out)"; fi
+# AC7 review (one validator over the AC7 diff)
+for v in 'n/a' '-' 'not applicable' 'none.' 'none — n/a.' 'none — none'; do
+  mk fx.md "s#^- Fixture:.*#- Fixture: ${v}#"
+  use fx.md
+  expect "AC7 R2 Fixture: «${v}» is not a value" 1 "$C" -- 'Fixture:'
+done
+mk fx.md 's/^- Fixture:/**Fixture**:/; s/^- Masking:/+ Masking:/'
+use fx.md
+expect "AC7 R2 «**Fixture**:» and a «+» bullet are read" 0 "$C" -- 'ready'
+mk vg.md 's/| refused, nothing saved |/| refused, nothing saved (revised: 2026-11-01 the approver) |/; s/| the second is told it changed |/| as in AC1.1, the second is told it changed |/'
+use vg.md
+out=$(gate "$C"); w=$(printf '%s' "$out" | grep 'verifiable')
+if printf '%s' "$w" | grep -q 'AC1\.6' && printf '%s' "$w" | grep -q 'AC1\.5'; then ok "AC7 R2 a date in (revised: …) or an «AC1.1» reference is not a verifiable datum"
+else no "AC7 R2 a date in (revised: …) or an «AC1.1» reference is not a verifiable datum ($w)"; fi
+mk vg.md 's/| its name is shown |/| redirected to \/web\/login |/; s/| shown as text |/| refused with **Access denied** |/'
+use vg.md
+out=$(gate "$C"); w=$(printf '%s' "$out" | grep 'verifiable')
+if printf '%s' "$w" | grep -q 'AC3\.1\|AC3\.3'; then no "AC7 R2 a path or a **bold** exact text counts as verifiable ($w)"; else ok "AC7 R2 a path or a **bold** exact text counts as verifiable"; fi
+use good.md
+t "AC7 R2 epe-3-execute asks for the Data: glossary and the exact Expected" "grep -q 'Data:' '$R/.agents/skills/epe-3-execute/SKILL.md' && grep -qi 'exact' '$R/.agents/skills/epe-3-execute/SKILL.md'"
+t "AC7 R2 the template's agent notes are in an HTML comment (the approver does not read them)" "grep -B2 'smoke run' '$V' | grep -q '<!--'"
+t "AC7 R2 the template's Fixture: placeholder closes once" "! grep -q 'exists\">>' '$V'"
+t "AC7 R2 research says which facts come only from the orchestrator's summary" "grep -q 'NOT VERIFIED on the files' '$R/memory/research/edge-cases.md'"
 for w in 'Fixture:' 'Masking:' 'Data:'; do
   t "AC7 template has $w"                                "grep -q '$w' '$V'"
 done
