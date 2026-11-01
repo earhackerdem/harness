@@ -66,6 +66,12 @@ printf '%s\n' "${HARNESS_PROFILE:-}" > "$FAKE_OUT/profile"
 for a in "$@"; do printf '%s\n' "$a"; done > "$FAKE_OUT/args"
 echo "Ignoring 31 permissions.allow entries from .claude/settings.json: this workspace has not been trusted." >&2
 if [ -n "${FAKE_SWITCH:-}" ]; then git switch -qc "$FAKE_SWITCH"; fi
+case "${FAKE_MODE:-}" in
+  hang) exec sleep 60;;                       # a hung child: writes nothing, never ends
+  busy) i=0; while [ $i -lt 7 ]; do i=$((i + 1))
+          printf '{"type":"assistant","session_id":"s2","message":{"id":"b%s","usage":{"output_tokens":1},"content":[{"type":"text","text":"paso %s"}]}}\n' $i $i
+          sleep 1; done;;
+esac
 cat "$FAKE_STREAM"
 exit 0
 SH
@@ -82,11 +88,11 @@ not json at all
 JSONL
 printf 'Haz la petición X y entrega el contrato.\n' > "$T/brief.md"
 O="$T/orq"
-run() { (cd "$T" && PATH="$T/bin:$PATH" ORCH_DIR="$O" FAKE_OUT="$T/fake" FAKE_STREAM="$T/stream.jsonl" "$@"); }
+run() { (cd "$T" && PATH="$T/bin:$PATH" ORCH_DIR="$O" ORCH_POLL_S=1 FAKE_OUT="$T/fake" FAKE_STREAM="$T/stream.jsonl" "$@"); }
 
 # AC3 — launch, deterministic
-run env FAKE_SWITCH=feat/otra "$B" "$S" launch "$P" "$T/brief.md" A >/dev/null 2>"$T/launch.err"; rc=$?
-[ "$rc" = 0 ] && ok "AC3 launch exits with the child's code (0)" || no "AC3 launch exits 0 (rc $rc: $(cat "$T/launch.err"))"
+out=$(run env FAKE_SWITCH=feat/otra "$B" "$S" launch "$P" "$T/brief.md" A 2>"$T/launch.err"); rc=$?
+[ "$rc" = 0 ] && ok "AC3 launch exits 0 once the child is done" || no "AC3 launch exits 0 (rc $rc: $(cat "$T/launch.err"))"
 t "AC3 the child runs in <cwd>"                "[ \"\$(cat '$T/fake/pwd')\" = '$P' ]"
 args=$(cat "$T/fake/args" 2>/dev/null)
 t "AC3 -p carries the brief text"              "grep -A1 -xF -- '-p' '$T/fake/args' | grep -qxF 'Haz la petición X y entrega el contrato.'"
@@ -100,8 +106,12 @@ t "AC3 stderr → A.err"                         "grep -q 'not been trusted' '$O
 meta=$(cat "$O/A.meta" 2>/dev/null)
 for kv in "cwd=$P" "branch_start=main" "branch_end=feat/otra" "dirty=0" "rc=0"; do line "AC3 A.meta records $kv" "$meta" "$kv"; done
 git -C "$P" switch -q main
-run env ORCH_HOOKS_PROFILE=autonomous "$B" "$S" launch "$P" "$T/brief.md" A2 >/dev/null 2>&1
+run env ORCH_HOOKS_PROFILE=autonomous ORCH_BUDGET_USD=30 ORCH_MODEL=opus "$B" "$S" launch "$P" "$T/brief.md" A2 >/dev/null 2>&1
 t "AC3 ORCH_HOOKS_PROFILE=autonomous opts out" "grep -qx autonomous '$T/fake/profile'"
+t "AC3 ORCH_BUDGET_USD caps the child"         "grep -A1 -xF -- '--max-budget-usd' '$T/fake/args' | grep -qx 30"
+t "AC3 ORCH_MODEL picks the model"             "grep -A1 -xF -- '--model' '$T/fake/args' | grep -qx opus"
+after=$(sed -n '/^--disallowedTools$/,$p' "$T/fake/args" | tail -n +2)
+case "$after" in Bash\(*) if printf '%s\n' "$after" | grep -q '^--'; then no "AC3 --disallowedTools goes last (variadic)"; else ok "AC3 --disallowedTools goes last (variadic)"; fi;; *) no "AC3 --disallowedTools goes last (variadic)";; esac
 out=$(run "$B" "$S" launch "$P" "$T/brief.md" A 2>&1); rc=$?
 [ "$rc" != 0 ] && has "AC3 an existing name is refused" "$out" "A.jsonl" || no "AC3 an existing name is refused (rc 0)"
 printf 'x\n' > "$P/suelto.txt"
@@ -128,6 +138,7 @@ has "AC4 tools by count"                       "$out" "Bash 1"
 has "AC4 … Edit counted"                       "$out" "Edit 1"
 has "AC4 last tool"                            "$out" "Edit /x/story.md"
 has "AC4 last text"                            "$out" "PR abierto, reviso."
+has "AC4 session id (for --resume)"            "$out" "session s1"
 has "AC4 result line"                          "$out" "success · 4 turns · 2.1 min · 1.23 USD"
 has "AC4 denials listed"                       "$out" "denied: Bash gh pr merge 9"
 has "AC4 warns: ended on another branch"       "$out" "ended on feat/otra"
@@ -142,6 +153,57 @@ has "AC4 a running child says so"              "$out" "running"
 has "AC4 … with its last text"                 "$out" "Empiezo por la historia."
 out=$(run "$B" "$S" progress NADA 2>&1); rc=$?
 [ "$rc" = 1 ] && has "AC4 a missing child is a clear error, exit 1" "$out" "NADA" || no "AC4 missing child exit 1 (rc $rc)"
+
+# AC8 — no wait without a heartbeat (the child runs detached; launch and wait exit within the cap with one line)
+line "AC8 launch of a child that ends → FINISHED A" "$out" "FINISHED A"
+t0=$(date +%s)
+out=$(run env FAKE_MODE=hang ORCH_STALL_S=2 "$B" "$S" launch "$P" "$T/brief.md" H 2>&1); rc=$?
+has "AC8 a hung child → STALLED H" "$out" "STALLED H"
+t "AC8 … launch returned while the child still runs" "kill -0 \"\$(sed -n 's/^pid=//p' '$O/H.meta' | tail -n 1)\""
+[ $(( $(date +%s) - t0 )) -lt 30 ] && ok "AC8 … within the stall threshold, not the child's life" || no "AC8 STALLED took too long"
+out=$(run "$B" "$S" stop H 2>&1)
+t "AC8 stop kills the stalled child"           "! kill -0 \"\$(sed -n 's/^pid=//p' '$O/H.meta' | tail -n 1)\" 2>/dev/null"
+t "AC8 stop records it in H.meta"              "grep -qx 'rc=stopped' '$O/H.meta'"
+out=$(run env FAKE_MODE=busy ORCH_HEARTBEAT_S=3 ORCH_STALL_S=20 "$B" "$S" launch "$P" "$T/brief.md" Q 2>&1)
+has "AC8 a child that keeps writing → HEARTBEAT" "$out" "HEARTBEAT"
+has "AC8 … with a summary line per live child"  "$out" "child Q"
+hasnt "AC8 … and no raw JSON"                   "$out" '{"type"'
+out=$(run env ORCH_HEARTBEAT_S=60 ORCH_STALL_S=20 "$B" "$S" wait Q 2>&1)
+line "AC8 wait on a running child → FINISHED Q" "$out" "FINISHED Q"
+out=$(run env ORCH_HEARTBEAT_S=5000 "$B" "$S" wait 2>&1)
+has "AC8 wait with no child running → IDLE"     "$out" "IDLE"
+has "AC8 a heartbeat above 900 s is capped"     "$out" "900"
+out=$(run "$B" "$S" resume A "$T/brief.md" 2>&1); rc=$?
+[ "$rc" = 0 ] && line "AC8 resume → FINISHED A" "$out" "FINISHED A" || no "AC8 resume exits 0 (rc $rc: $out)"
+t "AC8 resume passes --resume <session id>"    "grep -A1 -xF -- '--resume' '$T/fake/args' | grep -qx s1"
+t "AC8 … with the same deny list"              "grep -qxF 'Bash(git push * release)' '$T/fake/args'"
+t "AC8 … and the hooks supervised"             "grep -qx supervised '$T/fake/profile'"
+t "AC8 … appended to the same jsonl"           "[ \"\$(grep -c '\"type\":\"result\"' '$O/A.jsonl')\" = 2 ]"
+printf 'cwd=%s\npid=%s\nbranch_start=main\n' "$P" "$$" > "$O/R.meta"; : > "$O/R.jsonl"
+out=$(run "$B" "$S" resume R "$T/brief.md" 2>&1); rc=$?
+[ "$rc" != 0 ] && has "AC8 resume refuses a running child" "$out" "running" || no "AC8 resume refuses a running child (rc 0)"
+rm -f "$O/R.meta" "$O/R.jsonl"
+gc() {  # gc <profile> <json payload>: prints guard-commands' stdout
+  printf '%s' "$2" | HARNESS_PROFILE="$1" python3 "$R/.claude/hooks/guard-commands.py" 2>/dev/null
+}
+bash_call() { printf '{"tool_name":"Bash","tool_input":{"command":%s%s},"cwd":"%s"}' "$1" "${2:-}" "$P"; }
+for prof in autonomous supervised; do
+  for c in '"make test > log 2>&1 &"' '"nohup make test > log"' '"make test & disown"'; do
+    o=$(gc $prof "$(bash_call "$c")")
+    case "$o" in *'"deny"'*run_in_background*) ok "AC8 $prof refuses $c";; *) no "AC8 $prof refuses $c ($o)";; esac
+  done
+done
+for c in '"make test > log 2>&1 &", "run_in_background": true' '"python3 -m http.server 8000 &\nsleep 1; curl -s localhost:8000; kill $!"' \
+         '"make a && make b"' '"echo \"run it with &\""' '"make test > log 2>&1 & wait"'; do
+  o=$(gc autonomous "$(bash_call "${c%%, \"run_in_background\"*}" "$(case "$c" in *run_in_background*) printf ', "run_in_background": true';; esac)")")
+  case "$o" in *'"deny"'*) no "AC8 passes: $c";; *) ok "AC8 passes: $c";; esac
+done
+o=$(gc supervised "$(printf '{"command":"make test &","cwd":"%s"}' "$P")")
+case "$o" in *'"deny"'*) no "AC8 a Cursor payload is not judged";; *) ok "AC8 a Cursor payload is not judged";; esac
+for w in "nohup" "HEARTBEAT" "STALLED" "ORCH_STALL_S" "orchestrate.sh wait"; do
+  t "AC8 the skill names: $w"                  "grep -qF -- '$w' '$K/SKILL.md'"
+done
+t "AC8 /epe-autopilot has the wait rule"       "grep -q 'run_in_background' '$R/.agents/skills/epe-autopilot/SKILL.md'"
 
 # AC5 — worktree with what git does not carry
 out=$(cd "$P" && "$B" "$S" worktree c1 improve/x --link datos 2>&1); rc=$?

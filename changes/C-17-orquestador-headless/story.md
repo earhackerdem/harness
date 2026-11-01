@@ -51,6 +51,19 @@ the Makefile and `harness.json → skill_hints`, When someone looks for how to d
 `epe-orchestrator`; the hint fires for «orquestador de orquestadores» and «modo headless» and stays silent for «revisa el PR 12»;
 version 0.4.6, a changelog fragment and the meta-improvement are in place.
 
+**AC8 — No wait without a heartbeat** (added mid-cycle, Saúl Pérez, 2026-11-01: «en esta misma sesión pasaste casi 3 horas
+esperando a una respuesta … ¿hay forma de exigir que cuando espere respuestas valide cada 15 minutos para no frenarse por esperar
+una respuesta que nunca llega?»). Given a fake `claude`, When `launch` starts it, Then the child runs detached and `launch` itself
+waits at most 15 min and exits with ONE line: `FINISHED <n>` (a fake that ends), `STALLED <n>` (a fake that hangs, its jsonl
+silent for `ORCH_STALL_S`, configurable), or `HEARTBEAT` with a summary line per live child (a fake that keeps writing, after
+`ORCH_HEARTBEAT_S`); `orchestrate.sh wait [<name>...]` does the same for children already running, says `IDLE` when none runs,
+and caps a heartbeat above 900 s at 900 s; `stop <n>` kills a stalled child and records it; `resume <n> <follow-up.md>` runs
+`claude -p --resume <session id>` with the same deny list and hooks profile, appends to the same jsonl and refuses a running
+child. And Given a Claude Code `Bash` call that leaves work running past the command (`… &` at the end with no `wait`/`kill`,
+`nohup`, `disown`) without `run_in_background: true`, When `guard-commands` runs, Then it is refused in both profiles naming
+`run_in_background`; with `run_in_background: true`, `server & curl …; kill $!`, `a && b`, an `echo "… &"`, or a Cursor payload,
+it passes. The skill and `/epe-autopilot` say it in one line each.
+
 ### Notes — exploration (accepted by delegation of Saúl Pérez, author)
 | AC | State | Anchor |
 |---|---|---|
