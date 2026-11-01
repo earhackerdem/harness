@@ -1,0 +1,146 @@
+$ /bin/bash changes/C-18-agent-run-validation/check.sh .     # 2026-11-01, branch improve/C-18-validacion-ejecutada-y-casos-limite at 8e0f93b (after AC7 and its validator)
+ok     AC1 template has a ## Setup block
+ok     AC1 template has Ready when: and Run:
+ok     AC1 template has the six-column cases header
+ok     AC1 template keeps the human's [ ] box
+ok     AC1 template names the six categories
+ok     AC2 every case resolved with its evidence → exit 0, ready
+ok     AC2 the make recipe passes CHANGE
+ok     AC2 pending, FAIL and a missing screenshot → exit 1 naming each
+ok     AC2 FIXED/ESCALATED without a reference, an unknown result → exit 1
+ok     AC2 PASS with no evidence → exit 1
+ok     AC3 a story criterion without its section → exit 1 naming AC3
+ok     AC3 a criterion with only its happy case → names each of the six
+ok     AC3 AC1 with boundary and invalid only → names the other four, not those two
+ok     AC3 not applicable without a reason → exit 1
+ok     AC3 an unknown category in Not applicable → exit 1
+ok     AC3 a reason with «;» inside is one reason, not an unknown category
+ok     AC3 a criterion without its happy case → exit 1
+ok     AC3 a duplicated case id → exit 1
+ok     AC3 a case id outside its criterion → exit 1
+ok     AC3 no ## Setup → exit 1
+ok     AC3 Setup without Ready when: and Run: → exit 1 naming both
+ok     AC3 Commands: none — <reason> is a valid setup
+ok     AC3 STAGE=cases: all pending but every category accounted → exit 0
+ok     AC3 STAGE=ready on the same file → exit 1
+ok     AC3 STAGE=cases still refuses a category with neither case nor reason
+ok     AC3 a <placeholder> Expected → exit 1
+ok     AC3 no story.md (OpenSpec): criteria from validation.md, said
+ok     AC2 exit 2 without validation.md
+ok     AC2 exit 2 for a folder that does not exist
+ok     AC4 untracked: the drift check is skipped and the output says so
+ok     AC4 an Expected changed after it was committed → exit 1 naming the case
+ok     AC4 (revised: <reason>) lets it through
+ok     AC4 (revised: ) with no reason does not
+ok     AC4 after the archive (a rename) the drift is still seen
+ok     AC4 a row first committed with its result passes with a warning naming it
+ok     R1 a committed case deleted later → exit 1 naming it
+ok     R1 Removed: <id> — <reason> lets the deletion through
+ok     R1 a renumbered case (AC3.3 → AC3.03) is a deleted one
+ok     R1 the summary counts escalations and names them, without «every one run»
+ok     R1 the summary does not claim every case was run
+ok     R1 FIXED <commit> and ESCALATED TODO are placeholders
+ok     R1 FIXED <sha> that is not a commit here → a warning naming it
+ok     R1 PASS with evidence «—» (no artifact file) → exit 1
+ok     R1 PASS with evidence «TBD» (no artifact file) → exit 1
+ok     R1 PASS with evidence «pytest: 3/3 passed» (no artifact file) → exit 1
+ok     R1 PASS with evidence «validation/» (no artifact file) → exit 1
+ok     R1 an artifact plus inline output (3/3, /web/…) and file:line → passes
+ok     R1 evidence under a gitignored folder never reaches the PR → exit 1
+ok     R1 git missing from PATH is said as such
+ok     R1 the fixture really hides the rename from git --follow
+ok     R1 archive and rewrite in one commit: the drift is still seen
+ok     R1 an unreadable validation.md → exit 2 with a message, no traceback
+ok     R1 a validation.md that is not UTF-8 → exit 2 with a message
+ok     R1 a story criterion written as a list item is required too
+ok     R1 a Run: placeholder with a nested <slug> → exit 1
+ok     R1 what is inside an HTML comment does not count
+ok     R1 «n/a» is not a reason
+ok     R1 a capital category, bold header cells, ### Setup, ~~~ fences, an #### AC3.1 subheading → still ready
+ok     R1 make passes STAGE
+ok     R1 make fails on a NOT ready file
+ok     AC7 Setup without Fixture: and Masking: → exit 1 naming both
+ok     AC7 Fixture: none — <reason> is valid
+ok     AC7 Masking: none without a reason → exit 1
+ok     AC7 an Expected with no verifiable datum («refused, nothing saved») → ready with a warning naming it
+ok     AC7 an Expected with a number or a quoted text is not warned
+ok     AC7 the warning shows at STAGE=cases, when the Expected is written
+ok     AC7 R2 Fixture: «n/a» is not a value
+ok     AC7 R2 Fixture: «-» is not a value
+ok     AC7 R2 Fixture: «not applicable» is not a value
+ok     AC7 R2 Fixture: «none.» is not a value
+ok     AC7 R2 Fixture: «none — n/a.» is not a value
+ok     AC7 R2 Fixture: «none — none» is not a value
+ok     AC7 R2 «**Fixture**:» and a «+» bullet are read
+ok     AC7 R2 a date in (revised: …) or an «AC1.1» reference is not a verifiable datum
+ok     AC7 R2 a path or a **bold** exact text counts as verifiable
+ok     AC7 R2 epe-3-execute asks for the Data: glossary and the exact Expected
+ok     AC7 R2 the template's agent notes are in an HTML comment (the approver does not read them)
+ok     AC7 R2 the template's Fixture: placeholder closes once
+ok     AC7 R2 research says which facts come only from the orchestrator's summary
+ok     AC7 template has Fixture:
+ok     AC7 template has Masking:
+ok     AC7 template has Data:
+ok     AC7 template asks for the exact datum in Expected
+ok     AC7 docs/validation.md says: Fixture:
+ok     AC7 docs/validation.md says: Masking:
+ok     AC7 docs/validation.md says: Data:
+ok     AC7 docs/validation.md says: smoke run
+ok     AC7 docs/validation.md says: exact
+ok     AC7 epe-3-execute: smoke run of the script before believing its failures
+ok     AC7 research records the first real run, measured
+ok     AC5 epe-3-execute names make validation-check
+ok     AC5 epe-5-apply names make validation-check
+ok     AC5 epe-autopilot names make validation-check
+ok     AC5 epe-4-review names make validation-check
+ok     AC5 epe-3-execute: cases from the story before the first task, STAGE=cases
+ok     AC5 epe-3-execute says: ## Setup
+ok     AC5 epe-3-execute says: FIXED
+ok     AC5 epe-3-execute says: ESCALATED
+ok     AC5 epe-3-execute says: screenshot
+ok     AC5 epe-3-execute says: Playwright
+ok     AC5 epe-5-apply re-runs Setup and the cases
+ok     R1 epe-5-apply says: Setup
+ok     R1 epe-5-apply says: screenshot
+ok     R1 epe-5-apply says: FIXED
+ok     R1 epe-5-apply says: ESCALATED
+ok     R1 epe-autopilot says: Setup
+ok     R1 epe-autopilot says: screenshot
+ok     R1 epe-autopilot says: FIXED
+ok     R1 epe-autopilot says: ESCALATED
+ok     R1 epe-4-review says: Setup
+ok     R1 epe-4-review says: screenshot
+ok     R1 epe-4-review says: FIXED
+ok     R1 epe-4-review says: ESCALATED
+ok     R1 epe-3-execute: the cases get their own test: commit before the first red
+ok     R1 epe-3-execute: a defect's red follows the task's Execution (tester under test→impl)
+ok     R1 epe-3-execute deliverables and epe-autopilot scope it to the development flavor
+ok     R1 epe-6-archive: clean means validation-check ready, and Run:/Setup paths follow the archive
+ok     R1 OpenSpec rules and tasks name the gate
+ok     R1 the PR template checklist names the gate and (revised:)
+ok     R1 docs: pytest-playwright needs python ≥ 3.10 on PyPI
+ok     R1 docs: the gate proves the expectation predates the result, not the code
+ok     R1 docs cite the primary sources inline (a project has no memory/research)
+ok     AC5 AGENTS.md Execute row and repo map
+ok     AC5 docs/epe-cycle.md
+ok     AC6 the gate imports only the standard library
+ok     AC6 the gate parses with the python 3.8 grammar
+ok     AC6 runs on the system python (Python 3.9.6)
+ok     AC6 check.sh is valid bash 3.2 syntax
+ok     AC6 docs/validation.md exists
+ok     AC6 docs/validation.md says: ## Setup
+ok     AC6 docs/validation.md says: boundary
+ok     AC6 docs/validation.md says: invalid
+ok     AC6 docs/validation.md says: zero-many
+ok     AC6 docs/validation.md says: interruption
+ok     AC6 docs/validation.md says: permission
+ok     AC6 docs/validation.md says: dependency
+ok     AC6 docs/validation.md says: Playwright
+ok     AC6 docs/validation.md says: WSL
+ok     AC6 docs/validation.md says: macOS 14
+ok     AC6 docs/validation.md says: property-based
+ok     AC6 docs/validation.md says: mutation
+ok     AC6 docs/validation.md says: project.mk
+ok     AC6 research note, verified 2026-11-01, with primary sources
+ok     AC6 version 0.4.7 in VERSION and harness.json
+exit 0

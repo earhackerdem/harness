@@ -251,8 +251,9 @@ done
 for p in "revisa el PR 12" "fix a typo in the README"; do
   if hint "$p" 0; then ok "AC7 hint silent: $p"; else no "AC7 hint silent: $p"; fi
 done
-t "AC7 VERSION 0.4.6"                          "grep -qx 0.4.6 '$R/VERSION'"
-t "AC7 harness.json 0.4.6"                     "grep -q '\"harness_version\": \"0.4.6\"' '$R/harness.json'"
+# ≥ 0.4.6, not equal: the next change that bumps the version must not break this check (C-18 merged after it at 0.4.7)
+t "AC7 VERSION ≥ 0.4.6"                        "python3 -c 'import sys;v=tuple(map(int,open(sys.argv[1]).read().split(\".\")));sys.exit(v<(0,4,6))' '$R/VERSION'"
+t "AC7 harness.json ≥ 0.4.6"                   "python3 -c 'import json,sys;v=tuple(map(int,json.load(open(sys.argv[1]))[\"harness_version\"].split(\".\")));sys.exit(v<(0,4,6))' '$R/harness.json'"
 t "AC7 changelog fragment"                     "ls '$R'/changelog.d/2026-11-01-*orchestrat*.md"
 t "AC7 meta-improvement applied"               "grep -lx 'status: applied' '$R'/memory/meta-improvements/2026-11-01-*orchestrat*.md"
 # review (one round, three finders): each case reproduced a finding before its fix

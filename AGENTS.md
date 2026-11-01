@@ -28,7 +28,7 @@ harness rules injected (docs/engines.md).
 | 0 | `make epe-new SLUG=<slug>` or `/epe-0-new` | `story.md` | — |
 | Explore | `/epe-1-explore` | `exploration.md`: per criterion ✅ exists · 🟡 partial · ❌ new · ⛔ infeasible, with `file:line` or URL + date; constraints with an alternative | the human accepts the matrix |
 | Plan | `/epe-2-plan` | `plan.md` (**one test per criterion**, citers, affected decisions, gate) + `tasks.md` | the human writes **"plan approved"** → `Status: APPROVED` |
-| Execute | `/epe-3-execute` | branch `feat/<slug>`, truly green, `evidence.md`, `validation.md` (non-technical), journal, PR | PR = human gate |
+| Execute | `/epe-3-execute` | branch `feat/<slug>`, truly green, `evidence.md`, `validation.md` (non-technical; the agent runs every case first, `make validation-check`), journal, PR | PR = human gate |
 | Review | `/epe-4-review` → `/epe-5-apply` | findings validated by reproduction, comments on the PR, fixes only for what was approved | a human merges |
 | Archive | `/epe-6-archive` | folder to `_archive/`, CHANGELOG, refreshed docs, as the **last commit of the change's PR** (end of `/epe-5-apply`), so one merge carries it all | the same merge |
 
@@ -136,7 +136,7 @@ and do the improvement upstream and bring it in before the next phase or story. 
 ```
 harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter)
 AGENTS.md             these rules (single source) · CLAUDE.md, .cursor/, .github/, .agents/rules/: per-IDE bridges (docs/ides.md)
-Makefile              recipes: doctor · profile · epe-new · epe-status · tdd-check · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board
+Makefile              recipes: doctor · profile · epe-new · epe-status · tdd-check · validation-check · orchestrate · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board
 .agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-orchestrator · epe-memory · session-retro · produce-content · product-* · codebase-context
 .claude/skills/       only symlinks to .agents/skills/* (make skills-link)
 .claude/hooks/        profile · session-guard · inbox · gate-plan · guard-tests · guard-commands · guard-git-add · guard-review-brief · lint · check-journal · memory-compaction · skill-nudge
@@ -144,7 +144,7 @@ Makefile              recipes: doctor · profile · epe-new · epe-status · tdd
 memory/               README · decisions/ · research/ · inbox/ · closed/ · meta-improvements/ · journal/ (one file per record)
 changes/              one change folder per change (story → exploration → plan → tasks → evidence → validation)
 product/              optional: brief · prd · technical-brief (stack, NFR budget); make product-init
-docs/                 epe-cycle · memory · ides · flavors · engines · brownfield · updating · board
+docs/                 epe-cycle · validation · memory · ides · flavors · engines · brownfield · updating · board
 scripts/              what the Makefile runs
 ```
 

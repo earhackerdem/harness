@@ -1,7 +1,7 @@
 # Harness: day-to-day recipes. `make` alone lists them.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help doctor profile skills-link skills-check new adopt engine-openspec harness-status harness-update harness-harvest install-hooks hook-test epe-new epe-status tdd-check board board-serve product-init inbox closed changelog decision-next memory-migrate memory-check memory-swept retro check-prs worktrees worktrees-clean
+.PHONY: help doctor profile skills-link skills-check new adopt engine-openspec harness-status harness-update harness-harvest install-hooks hook-test epe-new epe-status tdd-check validation-check board board-serve product-init inbox closed changelog decision-next memory-migrate memory-check memory-swept retro check-prs worktrees worktrees-clean
 
 help: ## List the recipes
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -56,6 +56,9 @@ epe-status: ## Show the active EPE change and the state of its plan
 
 tdd-check: ## Red before green: the newest `test:` commit exists and harness.json → tests is untouched since. make tdd-check [SINCE=ref]
 	@python3 scripts/tdd-check.py $(if $(SINCE),--since $(SINCE),)
+
+validation-check: ## Is validation.md ready for the human? setup, cases per criterion to break it, the agent's result for each. make validation-check [CHANGE=folder] [STAGE=cases]
+	@python3 scripts/validation-check.py $(if $(STAGE),--stage $(STAGE),) $(CHANGE)
 
 board: ## The board rendered from the change folders: markdown here + .harness/board.html (no state, no network)
 	@python3 scripts/board.py
