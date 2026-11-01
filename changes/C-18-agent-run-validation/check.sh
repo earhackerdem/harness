@@ -129,6 +129,10 @@ expect "AC3 not applicable without a reason → exit 1" 1 "$C" -- 'AC1.*dependen
 mk na-unknown.md 's/^Not applicable: dependency — no external service in this flow\.$/Not applicable: dependency — none; colour — not a thing/'
 use na-unknown.md
 expect "AC3 an unknown category in Not applicable → exit 1" 1 "$C" -- 'colour'
+# found by C-18's own validation run: a reason that contains «;» is still one reason
+mk na-semicolon.md 's/^Not applicable: all — documentation only, nothing else to execute\.$/Not applicable: all — read by people; AC2 and AC3 run the gate; what it says is checked by grep./'
+use na-semicolon.md
+expect "AC3 a reason with «;» inside is one reason, not an unknown category" 0 "$C" -- 'ready'
 mk no-happy.md 's/| AC3.1 | happy |/| AC3.1 | boundary |/'
 use no-happy.md
 expect "AC3 a criterion without its happy case → exit 1" 1 "$C" -- 'AC3.*happy'
