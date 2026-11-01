@@ -52,7 +52,7 @@ as whoever runs it, there are no roles; dependency — python3's standard librar
 | AC3.4 | invalid | `Not applicable: dependency` with no reason; an unknown category `colour`; no happy case; an id twice; `AC1.9` under AC3; no Setup, no `Ready when:`/`Run:`; a `<placeholder>` | exit 1 naming each | PASS | validation/check.txt |
 | AC3.5 | state | `STAGE=cases` with every result pending; the same with a category unaccounted | exit 0; exit 1 naming it | PASS | validation/check.txt |
 | AC3.6 | dependency | no `story.md` (the OpenSpec engine) | criteria taken from validation.md, and said | PASS | validation/check.txt |
-| AC3.7 | hostile-string | a reason that contains «;» (found by this very run: AC1's and AC5's reasons) | read as one reason, not as an unknown category | FIXED a22c6c6 (red c82f95c) | validation/check.txt |
+| AC3.7 | hostile-string | a reason that contains «;» (found by `STAGE=cases` on this very file: AC1's and AC5's reasons) | read as one reason, not as an unknown category | FIXED a22c6c6 (red c82f95c) | validation/check.txt |
 Not applicable: interruption — read-only, one shot; permission — no roles.
 
 ### AC4 — Expected comes from the criterion, not from what was observed

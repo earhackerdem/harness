@@ -20,8 +20,8 @@ already had and check.sh's own bash 3.2 syntax). A test bug of the red (the help
 
 ## The validation run (C-18 dogfoods its own gate)
 `validation.md` of this change uses the new format: `STAGE=cases` passed and the cases were committed with every result `pending`
-(a22c6c6) before any was run. The run found **one defect**: AC1's and AC5's `Not applicable: all — …` reasons contain «;», and the
-gate split them into «unknown category» items. Red (c82f95c, 1 WRONG / 67 ok), fix (a «;» starts a new item only before
+(a22c6c6) before any was run. Writing it found **one defect**, at its first `STAGE=cases` check (before the green commit): AC1's
+and AC5's `Not applicable: all — …` reasons contain «;», and the gate split them into «unknown category» items. Red (c82f95c, 1 WRONG / 67 ok), fix (a «;» starts a new item only before
 `<word> —` or a lone word), green 68/68 → row AC3.7 `FIXED`. Then the human's three steps, walked by the agent first: a `PASS` set
 back to `pending`, the `Not applicable: interruption …` line deleted, AC2.1's `Expected` changed → the gate printed, in that
 order, the three categories that line excused, «AC2.1: no agent result (pending)» and «AC2.1: Expected changed after it was
