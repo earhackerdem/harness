@@ -9,9 +9,9 @@ no() { printf 'WRONG  %s\n' "$1"; fail=1; }
 t() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else no "$1"; fi; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 C="$T/changes/x"; mkdir -p "$C/validation"
-gate() {  # gate <dir> [--stage cases]: prints "rc|output" (cwd = $T)
-  local out rc d=$1; shift
-  out=$(cd "$T" && python3 "$G" "$@" "$d" 2>&1); rc=$?
+gate() {  # gate [--stage cases] <dir>: prints "rc|output" (cwd = $T)
+  local out rc
+  out=$(cd "$T" && python3 "$G" "$@" 2>&1); rc=$?
   printf '%s|%s' "$rc" "$out"
 }
 has() { printf '%s' "$1" | grep -q -- "$2"; }  # has <text> <regex>
