@@ -11,4 +11,5 @@
   transcript. `guard-commands` now refuses, in both profiles, a Claude Code Bash call that leaves work running (`&`, `nohup`,
   `disown`) without `run_in_background`; `HARNESS_PROFILE` overrides the profile, not the person (NAME/ROLE kept). Citers:
   AGENTS.md, CLAUDE.md, skills README, epe-autopilot, docs/epe-cycle.md, Makefile (`make orchestrate`), a `skill_hints` entry.
-  Check: `changes/C-17-orquestador-headless/check.sh` (136 wrong on the red commit, 156/156 after).
+  Check: `changes/C-17-orquestador-headless/check.sh` (136 wrong on the red commit, 156/156 after; the review's round
+  added 56 cases, 51 red first: 212/212 on macOS bash 3.2 and Linux).

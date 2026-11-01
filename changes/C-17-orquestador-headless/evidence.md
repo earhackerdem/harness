@@ -12,9 +12,11 @@ After the red commits, three test-harness fixes, none of which loosens a criteri
 - `G.meta` borrowed the check's own pid and would have kept a later `wait` busy for 15 min (removed after use).
 
 ## Green
-`check.sh .` on this branch: **156/156 ok**, exit 0, run with `/bin/bash`:
+`check.sh .` on this branch: **212/212 ok**, exit 0, run with `/bin/bash`:
 - macOS, GNU bash 3.2.57;
-- Linux (Debian, `python:3.12-slim` with git, GNU bash 5.2.37), the repo mounted read-only, also 156/156.
+- Linux (Debian, `python:3.12-slim` with git, GNU bash 5.2.37), the repo mounted read-only, also 212/212.
+
+The count is 156 before the review and 56 more from it.
 
 WSL is that same Linux userland: it was not run on WSL itself.
 
@@ -46,6 +48,50 @@ A background Bash command that starts a process detached with `setsid` and a pla
 
 So `launch`/`wait` return within 15 min and run with a 20-min tool timeout. The child outlives them, and `stop` kills its
 process group.
+
+## Adversarial review (one round, three finders: correctness, safety, criteria)
+Each finder carried `make closed` and reproduced its findings with commands. 23 findings after dedupe; 20 confirmed,
+3 deferred, 0 rejected. Each confirmed one first went red (`test(C-17): rojo de la revisión`: 51 WRONG), then green.
+
+**high**
+- The wait rule matched words inside quotes and comments. A `grep "…|nohup"`, a commit message or a PR body about this
+  very change were refused (the hook blocked the finders themselves). The fix judges a skeleton of the command: no
+  quotes, no comments, no heredocs. It also catches what it missed: a `&` in a subshell, a `&` mid-command, `kill -0`
+  (which does not reap), and `/usr/bin/nohup`.
+- `git push … HEAD:refs/heads/main` and `--mirror` passed both layers. Both layers now cover them.
+- After a `resume`, the summary showed the previous run's result. `resume` now records the offset where the new run
+  starts, and the summary reads from there.
+
+**medium**
+- `gh -R … pr merge` and the `gh api` merge endpoints passed both layers. Now denied and hooked; `gh pr view --json
+  mergeable` still passes.
+- A worktree branch cut from `origin/main` tracked `main`: with `push.default=upstream`, a bare push landed there. Now
+  `--no-track`.
+- `to_glob` anchored at the start and gave up on alternations. It is now unanchored like the hook, with one glob per
+  alternative, nesting included. Of odoo-harness's 8 patterns, 4 convert; the 4 with a lookaround stay with the hook,
+  by design.
+- A bare `wait` said `IDLE` when a child had ended between waits. It now reports it once (`reported=1`). `wait <name>`
+  without `ORCH_DIR` is now an error.
+- `.harness/` is not ignored in adopted projects, so the run logs (secrets in tool output included) showed up in
+  `git status` and blocked the next launch. `launch` now adds `ORCH_DIR` to `info/exclude` when it sits inside a
+  checkout.
+- Vacuous cases: `stop` checked only the launcher's pid; the 900 s cap only grepped its message; no case covered a
+  dirty tree. Two mutants (pid-only kill, cap removed) went from 156/156 to caught by R10 and R11.
+
+**low**
+- `--link` with a space, with a trailing `/`, or a wrong one left a half-made worktree. Links are now one per line and
+  validated before `worktree add`.
+- `stop` on a finished child killed a possibly reused pid and hid its rc. It now says «already finished».
+- The deny notes masked the child's first stderr line (moved to `.deny-notes`); the help printed code; a forced profile
+  said it came from the file; the skill said to resume a stalled child (it must be stopped first); CLAUDE.md and
+  docs/epe-cycle.md did not name the wait rule or `setsid`; bundled `-fu` and `git -c … push` slipped past the hook.
+
+**deferred** → `memory/closed/`
+- `2026-11-01-c17-launch-lock-race.md`: two simultaneous launches;
+- `2026-11-01-c17-agents-recipes-line.md`: AGENTS.md recipes line, which C-18 edits;
+- `2026-11-01-c17-skill-hints-not-seeded.md`: pre-existing, like C-14's hint.
+
+A single round does not prove there is nothing; it proves that round did not see it.
 
 ## Other checks
 - C-10 `check.sh .claude/hooks` 11/11;

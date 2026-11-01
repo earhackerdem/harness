@@ -14,3 +14,9 @@ timeout. Hence `launch` starts the child detached and itself returns within 15 m
 - the child's hooks run supervised;
 - the `&`/`nohup` gate blocks in both profiles;
 - `make orchestrate` gets its own `.PHONY` line, to stay off the line C-18 edits.
+
+The review ran one round with three finders. They confirmed 20 findings and deferred 3. The one that stung was mine: the
+new wait rule blocked the finders' own `grep "…nohup"` calls and commit messages about this change. It now judges a
+skeleton of the command with no quotes and no comments. The other telling one: the deny globs, anchored at the start,
+covered none of odoo-harness's alternations. Now 4 of 8 convert; the 4 with a lookaround stay with the hook.
+Result 212/212 on macOS and Linux.
