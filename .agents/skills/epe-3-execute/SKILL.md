@@ -88,8 +88,11 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
    a. Run `## Setup` and wait for `Ready when:`; a setup that does not come up is the first defect.
    b. Run every case: a Playwright script (the project's `@playwright/test` or `pytest-playwright`, headless) saved
       under `<change>/validation/`, or the browser tool (Claude in Chrome or the IDE's equivalent) with the steps it
-      took saved there. Local or dev URL only, test accounts and mock data only. A screenshot per case, and **look at
-      every screenshot**: a DOM assertion is not what the eye sees.
+      took saved there. Local or dev URL only, test accounts and mock data only; what must not touch real data runs on
+      the `Fixture:`, and screenshots of real data are masked as `Masking:` says before they are committed. Give the
+      script a smoke run against a state known to be good before believing its failures (on the first real run the
+      first ones were the script's). A screenshot per case, and **look at every screenshot**: a DOM assertion is not
+      what the eye sees (two of that run's four defects were seen only there).
    c. Write each row's result and evidence: `PASS`; a defect inside the plan gets a red test (as the task's Execution
       says: under `test→impl` the tester writes it from the case row, never from the code), the fix and a re-run →
       `FIXED <commit>`; one that needs human judgment (scope, product, a decision) → `ESCALATED <where>`, then stop

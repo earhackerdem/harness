@@ -6,11 +6,31 @@ client, they cost time, money, stress and trust (Saúl Pérez, 2026-11-01). `mak
 
 ## The three parts of `validation.md`
 1. **`## Setup`**, written by the project, never by the harness: the commands that start the system (odoo-harness: `just up`,
-   `just ramas-ui`), `Ready when:` (a URL that must answer, or the output that says it is up) and `Run:` (the command that runs
-   the agent's cases). No system to start: `Commands: none — <reason>`.
+   `just ramas-ui`), `Ready when:` (a URL that must answer, or the output that says it is up), `Run:` (the command that runs
+   the agent's cases), `Fixture:`, `Masking:` and `Data:` (below). No system to start: `Commands: none — <reason>`.
 2. **Per criterion**, the human's steps with their `- [ ] You see …` box (the human's, untouched by the agent), then the cases
    table: `Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence`, ids `AC<n>.<m>`.
 3. What it does NOT do yet, and how to report a problem.
+
+## What the first real run taught (odoo-harness PR #37, 2026-11-01)
+The method's first real run (a read-only board in a git panel): setup in 2 minutes, 11 of 11 cases passed with 17 screenshots
+looked at, 39 break cases, **4 real defects** fixed red → green (one medium: a long word overflowed its card; three low: «1
+days», a 256 KB + 1 boundary that said «weighs 256 KB (more than 256 KB)», a timeout message leaking the repo path), and 7
+observations with no expected in the criteria, escalated. Two of the four were seen only in the screenshots, not in the DOM.
+What paid most: looking at screenshots, three-value boundaries, a broken `git` put first in the PATH. What was missing from its
+`validation.md` to run it as written, now in the template:
+- **`Fixture:`** (gate): the throwaway repo or data for the cases that must not touch real data («edit without committing», «a
+  commit arrives», «the repo is corrupt»), and the command that builds it; or `none — <reason>`.
+- **`Data:`**: what each named datum is exactly («the big repo» = which project, repo and branch). Not gated: a reader judges it.
+- **`Masking:`** (gate): how screenshots of real data are masked before they are committed, since evidence must reach the PR;
+  or `none — <reason>`. Confidentiality is a non-negotiable rule (AGENTS.md).
+- **An exact expected**: a number, a hash, an exact «text», a `code`. The gate warns on an `Expected` with none of them; a
+  warning, because «shown as text, not run» can be a precise expectation too.
+And one lesson for the agent: the first failures were the **script's**, not the system's (a fake `git` without `+x`, a
+substitution that lost the capitals, an init script repeated on reload, a comment that disabled a masking line). Give the
+script a **smoke run** against a state known to be good, and a known-bad one, before believing its failures.
+A suite that cannot run where the agent is (a build cap, Docker) is said in `evidence.md` with who ran it instead; it is never
+reported green unrun.
 
 ## When each part is written
 - **Before the first task** (`/epe-3-execute`): the setup and the cases, from `story.md` alone, every result `pending`;

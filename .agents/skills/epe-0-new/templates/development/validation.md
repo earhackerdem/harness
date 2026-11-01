@@ -15,7 +15,15 @@ The agent runs this first; you can run it too.
 ```
 - Ready when: <URL that must answer, e.g. http://localhost:8069/web/login answers 200 · or the output that says it is up>
 - Run: <command that runs the agent's cases, e.g. npx playwright test changes/<slug>/validation/ · or "the browser tool, steps in validation/">
+- Fixture: <the throwaway repo or data the cases that must not touch real data run on (edit without commit, a new commit, a broken dependency), and the command that builds it · or "none — <why every case can run on what exists">>
+- Masking: <how real names, clients and amounts are hidden before a screenshot is committed (it travels in the PR) · or "none — <why nothing real is on screen>">
 - Test user: <role> · Seeded data: <what already exists>
+- Data: <every name the steps use, and exactly what it is: "the big repo" = <project / repo / branch>, "a contact" = <id>; no step names a datum this list does not pin down>
+
+Write each `Expected` as a datum a run can compare without judgment: a number, a hash, an exact «text», a `status code`.
+Before believing the script's first failures, give it a smoke run against a state you know is good: on the first real run
+the first failures were the script's own (a missing `+x`, a substitution that lost the capitals, a comment that disabled a
+line), not the system's.
 
 ## Check steps (one per acceptance criterion)
 

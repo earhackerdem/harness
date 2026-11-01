@@ -2,7 +2,8 @@
 """The agent runs validation.md before the human gets it: a gate that only reads files (and git, when there is one).
 
 Reads <change>/validation.md (default: the folder in .epe/active) and checks:
-- `## Setup`: the commands that start the system (a fenced block, or `Commands: none — <reason>`), `Ready when:` and `Run:`;
+- `## Setup`: the commands that start the system (a fenced block, or `Commands: none — <reason>`), `Ready when:`, `Run:`,
+  `Fixture:` and `Masking:` (each a value or `none — <reason>`);
 - every criterion of story.md (`**AC<n>` or `# AC<n>`) has its `### AC<n>` section with a cases table
   `Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence`, ids `AC<n>.<m>`, one `happy` case,
   and each of the six categories (boundary, invalid, zero-many, interruption, permission, dependency) either a case or a
@@ -32,6 +33,7 @@ STORY_AC = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|#{1,6}\s+)AC(\d+)\b
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 NOT_A_REASON = ("n/a", "na", "n.a", "tbd", "todo", "-", "—", "?", "not applicable", "x")
 FENCE = re.compile(r"^\s*(```|~~~)")
+VERIFIABLE = re.compile(r"\d|«[^»]+»|\"[^\"]+\"|“[^”]+”|`[^`]+`")
 
 
 def clean(cell):
@@ -254,6 +256,16 @@ def check(folder, stage):
                 problems.append("## Setup: no «%s» line (%s)" % (label, what))
         if any(placeholder(c) for c in fenced):
             problems.append("## Setup: a command is still a <placeholder>")
+        # what odoo-harness PR #37's first real run was missing (2026-11-01): where the cases that cannot touch real data
+        # run, and how screenshots of real data are masked before they reach the PR
+        for label, what in (("Fixture:", "the example repo or data the cases run on, or «none — <reason>»"),
+                            ("Masking:", "how screenshots of real data are masked before they are committed, or «none — <reason>»")):
+            vals = [m.group(1).strip() for m in (re.match(r"^\s*[-*]?\s*\**" + label.lower() + r"\**\s*(.*)$", l, re.I)
+                                                  for l in plain) if m]
+            v = vals[0] if vals else ""
+            bare = re.match(r"^none\s*" + SEP + r"?\s*(.*)$", v, re.I)
+            if not v or placeholder(v) or (bare and (not bare.group(1).strip() or bare.group(1).strip().lower() in NOT_A_REASON)):
+                problems.append("## Setup: no «%s» line with a value (%s)" % (label, what))
 
     story = os.path.join(folder, "story.md")
     if os.path.isfile(story):
@@ -267,7 +279,7 @@ def check(folder, stage):
     if not doc["acs"]:
         problems.append("no criterion sections (### AC<n> — …) in validation.md")
 
-    seen_ids, cases, nothing_else = {}, 0, []
+    seen_ids, cases, nothing_else, vague = {}, 0, [], []
     for n in sorted(doc["acs"]):
         ac = doc["acs"][n]
         if ac["header_problem"]:
@@ -296,6 +308,8 @@ def check(folder, stage):
                     problems.append("%s: no %s%s" % (cid, label, " (write it from the criterion, before running it)" if col == "expected" else ""))
                 elif placeholder(c[col]):
                     problems.append("%s: %s is still a <placeholder>" % (cid, label))
+            if clean(c["expected"]) and not VERIFIABLE.search(c["expected"]):
+                vague.append(cid)
         if ac["cases"] and "happy" not in covered:
             problems.append("AC%d: no happy case (Technique «happy»: the criterion's own data, as the human will try it)" % n)
         excused = set(CATEGORIES) if "all" in ac["na"] else set(ac["na"])
@@ -305,6 +319,9 @@ def check(folder, stage):
             if cat not in covered and cat not in excused:
                 problems.append("AC%d: %s — no case and no «Not applicable: %s — <reason>»" % (n, cat, cat))
 
+    if vague:
+        warnings.append("Expected with no verifiable datum (a number, a hash, an exact «text» or `code`), so a run cannot tell "
+                        "pass from fail without judgment: " + ", ".join(vague))
     tally = {}
     if stage == "ready":
         top, why = repo_top(folder)

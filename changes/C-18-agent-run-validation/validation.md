@@ -12,6 +12,9 @@ Commands: none — the gate is a python3 script; there is no system to start.
 - Ready when: `python3 -V` prints 3.8 or later
 - Run: `bash changes/C-18-agent-run-validation/check.sh .` (each case below is one of its lines; its output is in
   `validation/check.txt`)
+- Fixture: `check.sh` builds every `validation.md`, story and git history it needs in a temporary folder and deletes it on exit
+- Masking: none — no real data: the fixtures are invented and the odoo-harness run is quoted only as counts
+- Data: «the gate» = `scripts/validation-check.py`; «the template» = `.agents/skills/epe-0-new/templates/development/validation.md`
 
 ## Check steps (one per acceptance criterion)
 
@@ -97,6 +100,20 @@ Not applicable: all — skill text read by agents; what it prescribes is execute
 | AC6.4 | round-trip | docs/validation.md and memory/research/edge-cases.md name the categories, Playwright platforms with dates, property/mutation | all there | PASS | validation/check.txt |
 Not applicable: invalid — covered by AC2/AC3 for the gate's input; zero-many — one script, one file; interruption — read-only;
 permission — no roles.
+
+### AC7 — What the first real run was missing
+1. Open the template and find `Fixture:`, `Masking:` and `Data:` under `## Setup`.
+- [ ] You can tell, for your next project, where the cases that must not touch real data run and how screenshots get masked.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC7.1 | happy | a Setup with `Fixture:` and `Masking: none — only fixture data is on screen` | exit 0, «ready» | pending | |
+| AC7.2 | invalid | Setup without `Fixture:` and `Masking:`; `Masking: none` with no reason | exit 1 naming «Fixture:» and «Masking:» | pending | |
+| AC7.3 | boundary | `Expected` «refused, nothing saved» (no datum) next to «254 and 255 saved» and «name is required» | a «⚠ … verifiable» line naming `AC1.6`, not `AC1.2` nor `AC1.3`; exit 0 | pending | |
+| AC7.4 | state | the same file at `STAGE=cases` | the «⚠ … verifiable» line shows there too | pending | |
+| AC7.5 | round-trip | grep the template, `docs/validation.md`, `epe-3-execute` and `memory/research/edge-cases.md` | «Fixture:», «Masking:», «Data:», «smoke run», «exact», «PR #37», «51 ok» each found | pending | |
+Not applicable: zero-many — one Setup per file; interruption — read-only, one shot; permission — no access the gate grants or
+checks; dependency — no service: the lines are read from the file.
 
 ## What it does NOT do yet (boundary)
 - It does not run Playwright: each project brings its own; the harness only reads what the agent left.
