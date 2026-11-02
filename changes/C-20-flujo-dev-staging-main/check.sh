@@ -219,9 +219,9 @@ t "AC5 … and it is the current branch" "[ \"\$(git -C '$W' symbolic-ref --shor
 expect "AC5 base on hotfix/fix-iva prints main" 0 base -- '^0|main$'
 expect "AC5 hotfix with an existing name → exit 1" 1 hotfix fix-iva -- 'exists'
 expect "AC5 hotfix with a slug that is not one → exit 1" 1 hotfix "Fix IVA" -- 'slug'
-printf 'y\n' >> "$W/harness.json"
+printf 'y\n' >> "$W/changelog.d/README.md"
 expect "AC5 hotfix with a dirty tree → exit 1" 1 hotfix fix-two -- 'clean'
-git -C "$W" checkout -q -- harness.json
+git -C "$W" checkout -q -- changelog.d/README.md
 t "AC5 … and no branch was created" "! git -C '$W' rev-parse -q --verify refs/heads/hotfix/fix-two"
 printf 'vat = 0.16\n' > "$W/vat.txt"; git -C "$W" add vat.txt; git -C "$W" commit -qm "fix: VAT rate"; git -C "$W" push -q origin hotfix/fix-iva 2>/dev/null
 merge_on_origin shop main hotfix/fix-iva; git -C "$W" checkout -q 20.0
@@ -264,8 +264,8 @@ cat > "$T/prs.json" <<EOF
  {"number": 5, "title": "p2", "baseRefName": "main", "headRefName": "stage", "headRefOid": "$DST", "body": "Tested SHA: $OLD", "files": []}]
 EOF
 cp=$(cd "$W" && FAKE_PRS="$T/prs.json" python3 "$R/scripts/check-prs.py" 2>&1)
-has "$cp" '#2.*gh pr edit 2 --base 20\.0' && ok "AC6 a change PR on main → ✗ with gh pr edit --base 20.0" || no "AC6 a change PR on main → ✗ with gh pr edit --base 20.0"
-has "$cp" '#3.*gh pr edit 3 --base main' && ok "AC6 a hotfix on 20.0 → ✗ with gh pr edit --base main" || no "AC6 a hotfix on 20.0 → ✗ with gh pr edit --base main"
+has "$cp" '✗ #2 ' && has "$cp" 'gh pr edit 2 --base 20\.0' && ok "AC6 a change PR on main → ✗ with gh pr edit --base 20.0" || no "AC6 a change PR on main → ✗ with gh pr edit --base 20.0"
+has "$cp" '✗ #3 ' && has "$cp" 'gh pr edit 3 --base main' && ok "AC6 a hotfix on 20.0 → ✗ with gh pr edit --base main" || no "AC6 a hotfix on 20.0 → ✗ with gh pr edit --base main"
 has "$cp" '#4.*promotion' && has "$cp" '#5.*promotion' && ok "AC6 both promotions named as promotions" || no "AC6 both promotions named as promotions"
 has "$cp" '#5.*moved past the tested SHA' && ! has "$cp" '#4.*moved past' && ok "AC6 only #5 warned: head moved past the tested SHA" || no "AC6 only #5 warned: head moved past the tested SHA"
 has "$cp" '#1 is 1 commit(s) behind 20\.0' && ok "AC6 behind measured against the PR's base (20.0)" || no "AC6 behind measured against the PR's base (20.0)"
@@ -295,7 +295,7 @@ git -C "$W" worktree remove --force "$T/.wt-help-c1" 2>/dev/null
 git -C "$W" checkout -q -b feat/j 20.0
 cp "$W/memory/inbox/2026-11-02-other.md" "$W/memory/inbox/2026-11-02-mine.md"; git -C "$W" add -A; git -C "$W" commit -qm "docs: mine"
 pyimp() {  # pyimp <file> <expr>: imports a hyphenated script as module m and prints expr
-  (cd "$W" && python3 -c "import importlib.util, sys; sys.path.insert(0, '$R/.claude/hooks'); s = importlib.util.spec_from_file_location('m', '$1'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print($2)" 2>&1)
+  (cd "$W" && python3 -c "import importlib.util, sys; sys.path.insert(0, '$R/.claude/hooks'); s = importlib.util.spec_from_file_location('m', '$1'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print($2)" 2>&1 </dev/null)
 }
 since=$(pyimp "$R/scripts/tdd-check.py" "m.default_since('.')")
 [ "$since" = "$D20" ] && ok "AC7 tdd-check's default --since is the merge-base with 20.0" || no "AC7 tdd-check's default --since is the merge-base with 20.0 ($since vs $D20)"
@@ -306,8 +306,13 @@ printf 'm\n' > "$T/wt-m/m.txt"; git -C "$T/wt-m" add m.txt; git -C "$T/wt-m" com
 git -C "$W" merge -q --no-ff -m "Merge feat/m" feat/m; git -C "$W" push -q origin 20.0 2>/dev/null
 wo=$(cd "$W" && python3 "$R/scripts/worktrees.py" 2>&1)
 printf '%s' "$wo" | sed -n '/ZOMBIE/,$p' | grep -q 'feat/m' && ok "AC7 worktrees: a branch merged into 20.0 only is a ZOMBIE" || no "AC7 worktrees: a branch merged into 20.0 only is a ZOMBIE ($wo)"
-sg=$(cd "$W" && python3 -c "import importlib.util, sys; sys.path.insert(0, '$R/.claude/hooks'); s = importlib.util.spec_from_file_location('m', '$R/.claude/hooks/session-guard.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.classify_others([('$T/wt-m', 'feat/m')], '.')[1])" 2>&1)
+sg=$(cd "$W" && python3 -c "import importlib.util, sys; sys.path.insert(0, '$R/.claude/hooks'); s = importlib.util.spec_from_file_location('m', '$R/.claude/hooks/session-guard.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.classify_others([('$T/wt-m', 'feat/m')], '.')[1])" 2>&1 </dev/null)
 has "$sg" 'feat/m' && ok "AC7 session-guard: the same branch is a zombie" || no "AC7 session-guard: the same branch is a zombie ($sg)"
+W="$T/plainprs"; git -C "$W" checkout -q main
+git -C "$W" worktree add -q -b feat/old "$T/wt-old" main; printf 'o\n' > "$T/wt-old/o.txt"; git -C "$T/wt-old" add o.txt; git -C "$T/wt-old" commit -qm o
+git -C "$W" merge -q --no-ff -m "Merge feat/old" feat/old; git -C "$W" worktree add -q -b feat/new "$T/wt-new" main
+wo=$(cd "$W" && python3 "$R/scripts/worktrees.py" 2>&1); zs=$(printf '%s' "$wo" | sed -n '/ZOMBIE/,$p')
+printf '%s' "$zs" | grep -q 'feat/old' && ! printf '%s' "$zs" | grep -q 'feat/new' && ok "AC7 no branch_flow: a branch merged into main is a ZOMBIE, a fresh one is not (the old test never fired)" || no "AC7 no branch_flow: merged → ZOMBIE, fresh → LIVE ($wo)"
 W="$T/plain"; git -C "$W" checkout -q main; printf 'p\n' > "$W/p.txt"; git -C "$W" add p.txt; git -C "$W" commit -qm "test: p"; git -C "$W" checkout -q -b feat/p
 printf 'q\n' > "$W/q.txt"; git -C "$W" add q.txt; git -C "$W" commit -qm q
 since=$(pyimp "$R/scripts/tdd-check.py" "m.default_since('.')")
