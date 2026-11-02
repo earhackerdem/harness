@@ -57,7 +57,16 @@ The main session spent a few thousand tokens per child: the brief, the progress 
    - the person's literal constraints;
    - the assigned number and version, when children each bump one;
    - the **Delivery contract**: fixed sections, `git status` clean and the branch pushed before the report, and
-     `BLOCKED:` when something needs a decision only the person can take.
+     `BLOCKED:` when something needs a decision only the person can take;
+   - the **turn rule**: in `claude -p`, a turn that ends with nothing pending ends the session, so the child must never
+     end a turn waiting; if a subagent already returned, it carries on by itself, and its last message is the report or
+     BLOCKED. Measured in odoo-harness (run A0, 2026-11-01): a child closed its turn with «Sigo esperando
+     el lote 2 del subagente» after the subagent had returned, and ended with 1 of 5 stories after 38 min and 11.50 USD;
+     with the rule in the brief the next three runs finished. The brief says it as
+     «never end a turn waiting … carry on yourself»;
+   - **no watcher of its own**: a background wait the child starts can wake it after its report, and its reply to that
+     notification becomes the last result (odoo-harness child F). The orchestrator watches; a child that launched one stops
+     it before the report.
 3. **Launch in the background**, with the Bash tool, `run_in_background: true` and `timeout: 1200000`:
    `ORCH_DIR=<your scratchpad>/orq bash scripts/orchestrate.sh launch <cwd> <brief.md> <name>`.
    - It starts the child **detached** and then waits for it like `wait` (step 4), so the command itself returns within
@@ -74,7 +83,9 @@ The main session spent a few thousand tokens per child: the brief, the progress 
      NAME and ROLE still come from the profile. `/epe-autopilot` approves its plan by delegation, so `gate-plan`
      does not stop it. `ORCH_HOOKS_PROFILE=autonomous` opts out.
    - It refuses a dirty `<cwd>`, a name already used, and a second live child in the same `<cwd>`.
-   - `ORCH_BUDGET_USD` caps the child's spend (`--max-budget-usd`). `ORCH_MODEL` picks its model.
+   - `ORCH_BUDGET_USD` caps the child's spend (`--max-budget-usd`). `ORCH_MODEL` picks its model and `ORCH_ADVISOR` its
+     advisor (`--advisor`). Without them the child takes the machine's settings, including the optional
+     `make model-profile MODELS=economy` (docs/models.md), which a worktree reads from the main checkout.
 
    Then **wait for the notification without polling**: no `sleep` loops, and no reading of `<name>.jsonl`.
 4. **Every wait has a heartbeat.** Born in odoo-harness (Saúl Pérez, 2026-11-01): suites launched with `&` inside a
@@ -102,7 +113,11 @@ The main session spent a few thousand tokens per child: the brief, the progress 
 5. **Read progress**, only when the person asks or the child has finished:
    `bash scripts/orchestrate.sh progress <name>` prints tokens (counted once per message), tools, the last tool and
    text, the result (turns, minutes, USD), each **denied** command and a branch or dirty-tree warning. Pass the person
-   three lines. `--final` adds the child's delivery contract. The raw transcript never enters the main context.
+   three lines. `--final` adds the child's delivery contract: the run from its first result that reads like a report
+   (more than 3 lines, or a `BLOCKED` ending), then every later result marked as a later reply, and a warning when no
+   result looks like a report (the child may have ended its turn waiting). One run can hold several results; the line sums their turns and minutes, and
+   its USD is that run's cost (after a `resume`, plus the session's total), never a sum of results: each one repeats the
+   cumulative total (measured, C-19). The raw transcript never enters the main context.
 6. **Verify before reporting**, because this is where the orchestrator earns its cost:
    - `gh pr view <n> --json mergeable,mergeStateStatus,headRefName,commits` should show MERGEABLE/CLEAN;
    - re-run the change's new test yourself in the child's checkout;

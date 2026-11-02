@@ -17,7 +17,7 @@
 # command that EXITS, and dies with one the tool KILLS at its timeout; hence the cap below the timeout.
 # Environment: ORCH_DIR (where <name>.jsonl/.err/.meta/.deny go; default .harness/orchestrate of the current dir),
 # ORCH_HEARTBEAT_S (900, never more), ORCH_STALL_S (1500: silent this long = stalled; set it above the child's longest
-# tool run, a suite writes nothing while it runs), ORCH_POLL_S (30), ORCH_MODEL (--model), ORCH_BUDGET_USD
+# tool run, a suite writes nothing while it runs), ORCH_POLL_S (30), ORCH_MODEL (--model), ORCH_ADVISOR (--advisor), ORCH_BUDGET_USD
 # (--max-budget-usd), ORCH_HOOKS_PROFILE (the child's hooks; default supervised: they block, not warn), ORCH_ALLOW_DIRTY=1,
 # ORCH_BASE (worktree base), ORCH_CLAUDE (the binary). Portable to bash 3.2 (macOS), Linux and WSL: the C-17 check greps out
 # the GNU-only and bash 4 constructs.
@@ -258,6 +258,7 @@ run_child() {  # _run <dir> <name> <prompt file> [claude args]: runs detached; e
   meta="$dir/$name.meta"; cwd=$(getm "$meta" cwd)
   while IFS= read -r r; do [ -n "$r" ] && rules+=("$r"); done < "$dir/$name.deny"
   [ -z "$(getm "$meta" model)" ] || extra+=(--model "$(getm "$meta" model)")
+  [ -z "$(getm "$meta" advisor)" ] || extra+=(--advisor "$(getm "$meta" advisor)")
   [ -z "$(getm "$meta" budget)" ] || extra+=(--max-budget-usd "$(getm "$meta" budget)")
   # --disallowedTools is variadic: it goes last. Deny rules hold in bypassPermissions; the hooks still run in -p.
   (cd "$cwd" && HARNESS_PROFILE="$(getm "$meta" hooks_profile)" "$(getm "$meta" claude)" -p "$(cat "$prompt")" "$@" \
@@ -284,9 +285,9 @@ launch() {
   lock "$dir" "$cwd" "$name"
   deny "$(main_root "$cwd")" > "$dir/$name.deny" 2> "$dir/$name.deny-notes"
   [ ! -s "$dir/$name.deny-notes" ] || cat "$dir/$name.deny-notes"
-  printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nbudget=%s\nclaude=%s\n' \
+  printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nadvisor=%s\nbudget=%s\nclaude=%s\n' \
     "$name" "$cwd" "$brief" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git -C "$cwd" branch --show-current)" \
-    "${ORCH_HOOKS_PROFILE:-supervised}" "${ORCH_MODEL:-}" "${ORCH_BUDGET_USD:-}" "$claude" > "$dir/$name.meta"
+    "${ORCH_HOOKS_PROFILE:-supervised}" "${ORCH_MODEL:-}" "${ORCH_ADVISOR:-}" "${ORCH_BUDGET_USD:-}" "$claude" > "$dir/$name.meta"
   : > "$dir/$name.jsonl"
   spawn "$dir" "$name" "$brief"
   echo "started child $name (pid $(getm "$dir/$name.meta" pid)) in $cwd"

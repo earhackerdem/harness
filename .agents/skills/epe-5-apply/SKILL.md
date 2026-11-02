@@ -19,7 +19,8 @@ want to touch, so they do not decide what counts.
    Surgical edits, no extra rewrites.
 3. **No regression**: tests of the touched area until truly green; project gates; citer inventory. If the fixes
    touch a runnable surface, re-run `/epe-3-execute`'s Final verification step 2 over what changed: `## Setup`
-   first, then every case of the criteria the fixes touched (a screenshot each, looked at), a new row for each finding that was a behaviour
+   first, then every case of the criteria the fixes touched (a screenshot each, looked at by you; the clicks can go to
+   `browser-runner`), a new row for each finding that was a behaviour
    (written from the criterion, `pending`, before the fix), defects `FIXED <commit>` or `ESCALATED <where>`, and
    `make validation-check` → ready before returning. The human validates only after the agent has run it clean.
 4. **Trace**: new entry in `memory/journal/` (append-only; if a previous entry was wrong, inline correction, not a
