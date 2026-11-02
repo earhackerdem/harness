@@ -34,7 +34,7 @@ left in its own commit, without rewriting history, and three things stayed: `mak
 promotion demands, and the names.
 
 The last pass (one validator) found `make tag` could tag below the last version, and five check lines a mutant passed. It also found
-what stung most: my inbox note had put a client folder's name in this public branch's history. The orchestrator took it out of the
+what stung most: my inbox note had put confidential text in this public branch's history. The orchestrator took it out of the
 tree, but a diff no longer shows it and `git log -p` still does. Fixing it needs a force push or a squash, so it went to Saúl. A diff
 grep is not enough for a public repo: the search has to read the history too.
 

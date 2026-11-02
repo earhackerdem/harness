@@ -83,8 +83,7 @@ One validator, because the net change is small once the retired model is out. 11
 - **Reworded:** AC9 on `release/*` (the default list holds it, as before C-20).
 - **Deferred, one line each:** the notes of `v1.0.0` after `v1.0.0-rc1` hold only what came since the rc; `orchestrate.sh deny` reads
   the raw `protected_branches` and `_config` the defaults, as before C-20.
-- **Escalated to Saúl Pérez:** a folder name from a client-repos directory is in the history of this public branch (c6d66a2, 4715ea2),
-  not in the tree. See `story.md § Notes`.
+- **Escalated to Saúl Pérez:** confidential text is in the history of this public branch, not in the tree. See `story.md § Notes`.
 
 ## Found on the way
 - **`worktrees.py` and `session-guard.py` never marked a zombie.** Both asked for «commits of the branch not in base > 0» AND
