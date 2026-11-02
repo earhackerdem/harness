@@ -40,7 +40,7 @@ needed. Anything else: decide, write the assumption in `story.md § Notes`, keep
    One test per criterion; the gate that closes the work.
 5. **Execute** (`/epe-3-execute`): in the development flavor, `validation.md`'s cases from the story before the code
    (`make validation-check STAGE=cases`, their own `test:` commit), red committed as `test:`, then green; the real pass against the real system: `## Setup` first, every
-   case run (Playwright or the browser tool for anything visible), each one trying to break its criterion, and **look
+   case run (Playwright or the browser tool for anything visible; the clicks may go to `browser-runner`), each one trying to break its criterion, and **look
    at every screenshot** — a DOM assertion is not what the eye sees; defects `FIXED` red → green or `ESCALATED`;
    `make validation-check` → ready; every suite truly green with numbers; `evidence.md`, `validation.md` (for the person, in their language, with
    the assumptions to correct), journal, PR. Short progress lines to the person between phases.

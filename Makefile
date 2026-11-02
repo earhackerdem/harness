@@ -13,6 +13,10 @@ doctor: ## Does everything check out? tools, harness.json, linked skills, hooks,
 profile: ## Your local profile (NAME, ROLE, PROFILE=supervised|autonomous) for the agent's hooks
 	@bash scripts/profile.sh
 
+.PHONY: model-profile
+model-profile: ## Optional, per machine: MODELS=economy (sonnet + opus advisor) | MODELS=default; bare shows it (docs/models.md)
+	@FORCE=$(FORCE) python3 scripts/model-profile.py $(or $(MODELS),show)
+
 skills-link: ## Regenerate the symlinks .claude/skills/<n> -> .agents/skills/<n> (Claude Code only reads .claude/skills/)
 	@bash scripts/skills-link.sh
 

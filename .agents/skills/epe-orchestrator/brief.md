@@ -32,6 +32,9 @@ Number and version assigned: <C-NN, X.Y.Z>; another child takes <C-MM, X.Y.Z+1>.
 - The change archived (or closed, per the repo's convention) as the last commit of the PR.
 - Before the report: `git status` clean and the branch pushed; if you worked in the main checkout, leave it on
   `<branch>`.
+- In headless, ending your turn with nothing pending ends the session: never end a turn waiting. If a subagent already
+  returned, carry on yourself; your last message is the report or BLOCKED.
+- No watcher of your own (the orchestrator watches your wait); if you launched one, stop it before the report.
 
 ## Delivery contract (the orchestrator reads it)
 Your LAST message, in <language>, in ≤ 40 lines, with these exact sections:
