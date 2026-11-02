@@ -13,6 +13,9 @@ Temporary repos with a local bare `origin` and a fake `gh`: no network, nothing 
 | f68e87a `docs(C-20)` | skills, doc, research, citers, version | **113 ok / 0 WRONG** |
 | 63e8929 `test` → f24a372 `fix` | the review's first confirmed finding, the make recipe running backticks | 1 WRONG → 114 ok |
 | b799765 `test` → c6d66a2 `fix` | the review's other confirmed findings | **27 WRONG** → **143 ok / 0 WRONG** |
+| c0ebcee `test` → f93f428 `improve` | a `gitflow` model, when Saúl Pérez pointed at Atlassian's tutorial | **66 WRONG** → 219 ok, then retired |
+| 7ddf79f `test` → 715635e `improve` | Saúl's decision: one flow, the best of Gitflow; the model retired, its test replaced | **9 WRONG** → **187 ok / 0 WRONG** |
+| f6a00c0 `test` → 629a0ad `fix` | the last pass (one validator) | **9 WRONG** → **202 ok / 0 WRONG** |
 
 ## Per criterion
 | AC | Check lines | Status |
@@ -25,14 +28,18 @@ Temporary repos with a local bare `origin` and a fake `gh`: no network, nothing 
 | AC6 | 9: ✗ change on main, ✗ hotfix on dev, promotions named, moved head, behind vs base, no false ✗, no Tested SHA, no flow as today, no `gh` | ✅ |
 | AC7 | 15: worktree base, tdd-check since, check-journal entries, worktrees + session-guard zombie, no-flow zombie and since, skills and brief, install-hooks, promote skill, autopilot «never» | ✅ |
 | AC8 | 12: doc, research sources, stdlib + 3.8 grammar, bash 3.2, AGENTS.md, skills README, epe-cycle, `_config`, 0.4.9, fragment, meta, Makefile | ✅ |
+| AC9 | 13: the one flow, `base` per name, a Gitflow shape refused, no model in `flow()` or the code, `release/*` no stage, the three names pushed | ✅ |
+| AC10 | 11: no promotion with a hotfix nobody got, with staging only, `backmerge` opens the missing one, both merged runs | ✅ |
+| AC11 | 28: where the version comes from and in what order, annotated at main's SHA, refusals, prerelease, floating and local tags, hook, message | ✅ |
+| AC12 | 7: the doc, the skill, the research, AGENTS.md; `validation/names.txt`: 0 in the diff, the tree and the PR, **3 in the branch's history** (escalated) | 🟡 |
 
 The real pass, in the mother (no `branch_flow`): `base` → `main`, `base --ref` → `origin/main`, `make flow` → exit 2 saying so,
 `make check-prs` → «nothing to flag» against GitHub, `worktrees.py` → base `origin/main`, nothing marked as zombie
 (`validation/check.txt`, end).
 
-Other checks after the review: C-10 11, C-11 35, C-12 9, C-13 6, C-14 24, C-15 22, C-16 38, C-17 212, C-18 144 ok, 0 WRONG
-each; `scripts/doctor.sh` «everything checks out»; `skills-check.py` 19 skills, 0 errors; `make validation-check` ready (58
-cases: 43 PASS, 15 FIXED).
+Other checks at 715635e: C-10 11, C-11 35, C-12 9, C-13 6, C-14 24, C-15 22, C-16 38, C-17 212, C-18 144 ok, 0 WRONG each, and
+C-10…C-18 re-run on the closing commit (see the PR comment); `scripts/doctor.sh` «everything checks out»; `skills-check.py` 19
+skills, 0 errors; `make validation-check` ready.
 
 ## Adversarial review (one round, three finders, the agent as gate by delegation)
 Lenses: correctness/tests, house style/portability/security, criteria/substance; `make closed` pasted in each brief. 42 raw
@@ -64,6 +71,20 @@ reproduced and is fixed). Each confirmed one got a red line first (63e8929, b799
 - **deferred** (memory/closed/): the map lines; `checks` weakened by a change in the range; `doctor` and the dev-branch
   warning; nested client repos (inbox). **rejected**: Spanish identifiers in `check-prs.py` (the file's own language).
 A single round does not prove there is nothing; it proves that round did not see it.
+
+## Last pass, after Saúl Pérez's decision (one validator, over `be99418..HEAD`)
+One validator, because the net change is small once the retired model is out. 11 findings plus 2 suspected.
+- **Held up:** three whole cycles with merge commits never misfire the mandatory back-merge; a squash or a revert always has a
+  named way out; the quotes match the page; no leftovers of the model.
+- **Fixed, red first (f6a00c0 → 629a0ad):** `make tag` tagged below the last version from a stale fragment or file; a prerelease
+  in a fragment tagged the final version; a floating `v1` or a local-only tag read as «nothing to tag»; a local pre-push hook read
+  as a remote refusal; a `#` line lost from the message; `promote` took any `VERSION`; five check lines a mutant passed; the
+  doc on linear history and on repeating `VERSION=`.
+- **Reworded:** AC9 on `release/*` (the default list holds it, as before C-20).
+- **Deferred, one line each:** the notes of `v1.0.0` after `v1.0.0-rc1` hold only what came since the rc; `orchestrate.sh deny` reads
+  the raw `protected_branches` and `_config` the defaults, as before C-20.
+- **Escalated to Saúl Pérez:** a folder name from a client-repos directory is in the history of this public branch (c6d66a2, 4715ea2),
+  not in the tree. See `story.md § Notes`.
 
 ## Found on the way
 - **`worktrees.py` and `session-guard.py` never marked a zombie.** Both asked for «commits of the branch not in base > 0» AND

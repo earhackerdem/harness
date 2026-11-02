@@ -1,0 +1,8 @@
+# The search for client names, 2026-11-02, branch improve/C-20-flujo-dev-staging-main. The names searched are the folders
+# under odoo-harness's client-repos directory, read on this machine; they are not written here: this repo is public.
+$ git diff origin/main...HEAD | grep -icE '<names>'                       → 0
+$ git grep -iE '<names>' -- .                                             → 0
+$ gh pr view 14 --json body,comments | grep -icE '<names>'                → 0
+$ git log --format=%s origin/main..HEAD | grep -icE '<names>'             → 0
+$ git log -p origin/main..HEAD | grep -E '^\+' | grep -icE '<names>'      → 3, in the commits c6d66a2 and 4715ea2 (a memory note,
+                                                                            since rewritten); escalated, see validation.md AC12.3

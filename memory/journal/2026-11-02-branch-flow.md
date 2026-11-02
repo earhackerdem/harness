@@ -28,10 +28,20 @@ delegation I confirmed 28, deferred 4 and rejected 1. Each confirmed one got its
 - The design change: back-merges now come from their own `backmerge/<stage>-<sha7>` branch, because a PR whose head is
   protected `main` cannot take a conflict fix.
 
+Then Saúl Pérez said what he meant, Atlassian's Gitflow tutorial, and I built a `gitflow` model next to the environment flow. Shown
+both, with a recommendation, he decided: «entonces toma el flujo de main, staging y dev, y toma lo mejor de GitFlow». The model
+left in its own commit, without rewriting history, and three things stayed: `make tag`, the hotfix with a back-merge the next
+promotion demands, and the names.
+
+The last pass (one validator) found `make tag` could tag below the last version, and five check lines a mutant passed. It also found
+what stung most: my inbox note had put a client folder's name in this public branch's history. The orchestrator took it out of the
+tree, but a diff no longer shows it and `git log -p` still does. Fixing it needs a force push or a squash, so it went to Saúl. A diff
+grep is not enough for a public repo: the search has to read the history too.
+
 Verification:
-- `check.sh` went red at 91 WRONG on 0.4.7, reached 113/113, and after the review 143/143;
+- `check.sh` went red at 91 WRONG on 0.4.7, reached 113/113, after the review 143/143, and after Saúl's decision and the last pass 202/202;
 - the C-10…C-18 checks are green (C-18's version check now accepts ≥ 0.4.7);
 - doctor and skills-check (19 skills) pass;
-- `make validation-check` is ready with 58 cases (43 PASS, 15 FIXED).
+- `make validation-check` is ready, with one case escalated (the history).
 
 Debt: Linux and WSL were not run.

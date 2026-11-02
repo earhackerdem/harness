@@ -216,6 +216,71 @@ ok     R  check-prs: a promotion carrying a file is not a «collision» with the
 
 C-20: every case passes (0 WRONG)
 
+$ /bin/bash changes/C-20-flujo-dev-staging-main/check.sh .     # 2026-11-02, after Saúl Pérez's decision (629a0ad): 202 ok, 0 WRONG
+# every line above still passes (the AC8 Makefile line now also names tag; the bodies above now also carry «Merge with: gh pr merge …
+# --match-head-commit <sha>»). Red: 9 WRONG at 7ddf79f, 9 WRONG at f6a00c0. The lines added:
+ok     AC9 status names the one flow
+ok     AC9 base on feature/x prints the dev branch
+ok     AC9 base --branch fix/y prints the dev branch
+ok     AC9 base --branch hotfix/z prints main
+ok     AC9 base --branch release/1.4.0 is an ordinary branch: the dev branch
+ok     AC1 broken flow (no staging branch, a Gitflow shape) → status exit 2 naming it
+ok     AC9 the flow has no model
+ok     AC9 no gitflow model left in the code
+ok     AC9 release/* is no stage: protected only if the project lists it
+ok     AC9 orchestrate.sh deny has no release/*
+ok     AC9 «git push -u origin feature/x» passes
+ok     AC9 «git push -u origin fix/y» passes
+ok     AC9 «git push -u origin hotfix/z» passes
+ok     AC10 hotfix fix-a
+ok     AC10 main has a hotfix nobody got → promote TO=staging refuses
+ok     AC10 … and promote TO=main refuses
+ok     AC10 … and no PR opened
+ok     AC10 back-merged to staging only → still refused, naming the dev branch
+ok     AC10 … and promote TO=main too, though staging has it
+ok     AC10 … and still no PR opened
+ok     AC10 promote: a VERSION that is no version → exit 1
+ok     AC10 backmerge then opens only the missing one
+ok     AC10 … main → 20.0
+ok     AC10 back-merged to both → the promotion runs
+ok     AC11 tag --dry-run prints it
+ok     AC11 … and creates nothing
+ok     AC11 the version comes from the changelog fragment
+ok     AC11 v2.1.0 is annotated, on origin
+ok     AC11 … at origin/main's SHA
+ok     AC11 … with the new fragments as its message
+ok     AC11 tag again → nothing to tag
+ok     AC11 --version nope → exit 1
+ok     AC11 status notes the commits on main since the tag, exit 0
+ok     AC11 tag --version of an existing tag → exit 1
+ok     AC11 no version anywhere → exit 1 asking for it
+ok     AC11 no fragment names one → the VERSION file
+ok     AC11 two versions in the fragments → the highest, over an untagged file
+ok     AC11 the remote rejects the tag → exit 1, with git's own reason
+ok     AC11 … and no local tag left behind
+ok     AC11 VERSION= beats the fragments
+ok     AC11 a fragment and a file below the last tag are no candidates → asks
+ok     AC11 a prerelease in a fragment stays a prerelease
+ok     AC11 the final version beats its prerelease
+ok     AC11 a floating tag (v1) is not the last version
+ok     AC11 a local pre-push hook does not hold a tag back
+ok     AC11 … and v12.0.0 is on origin
+ok     AC11 a tag only on this machine is not «nothing to tag» → says so
+ok     AC11 a tag from a fragment
+ok     AC11 a fragment line starting with # stays in the message
+ok     AC11 no branch_flow: tag exits 2 saying so
+ok     AC11 make tag VERSION=… DRY_RUN=1 reaches the script
+ok     AC11 a VERSION exported in the shell is not the tag
+ok     AC12 the doc: the one flow, what it took from Gitflow and what not
+ok     AC12 the doc offers no model
+ok     AC12 the doc warns about linear history and says where a fragment's version goes
+ok     AC12 the skill has make tag and no model
+ok     AC12 research: the page, the plugin and Saúl's decision, dated
+ok     AC12 AGENTS.md and epe-3-execute name feature/
+ok     AC12 AGENTS.md and epe-3-execute offer no gitflow model
+
+C-20: every case passes (0 WRONG)
+
 $ (real pass in the mother, no branch_flow) python3 scripts/branch-flow.py base → main · base --ref → origin/main ·
   make flow → «✗ no branch_flow in harness.json …», exit 2 · make check-prs → «✓ nothing to flag» (1 open PR) ·
   scripts/worktrees.py → «Comparison base: origin/main», 2 LIVE, 0 zombies

@@ -153,11 +153,11 @@ Not applicable: invalid — documents people read; interruption — nothing runs
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC9.1 | happy | `status`; `base` on `feature/x`, `fix/y`, `hotfix/z`, `release/1.4.0` | exit 0 with `20.0 → stage → main`; `20.0`; `20.0`; `main`; `20.0` (revised: one flow, Saúl Pérez's decision of 2026-11-02) | pending | validation/check.txt |
-| AC9.2 | invalid | `{"model": "gitflow", "dev": "develop", "main": "main"}` | exit 2 `branch_flow.staging must` (revised: no `model` to validate) | pending | validation/check.txt |
-| AC9.3 | zero-many | `_config.flow` of a valid config; `grep -il 'gitflow\|release/'` over the code | keys exactly `dev`, `staging`, `main`, `checks`; no file listed (revised: no model at all) | pending | validation/check.txt |
-| AC9.4 | permission | supervised, `protected_branches: ["main"]`: a push to `release/1.4.0`, `feature/x`, `fix/y`, `hotfix/z` | none «BLOCKED» (revised: `release/*` is no stage) | pending | validation/check.txt |
-| AC9.5 | dependency | `orchestrate.sh deny` with the fixture | no `release/*` in it (revised: `release/*` is no stage) | pending | validation/check.txt |
+| AC9.1 | happy | `status`; `base` on `feature/x`, `fix/y`, `hotfix/z`, `release/1.4.0` | exit 0 with `20.0 → stage → main`; `20.0`; `20.0`; `main`; `20.0` (revised: one flow, Saúl Pérez's decision of 2026-11-02) | PASS | validation/check.txt |
+| AC9.2 | invalid | `{"model": "gitflow", "dev": "develop", "main": "main"}` | exit 2 `branch_flow.staging must` (revised: no `model` to validate) | PASS | validation/check.txt |
+| AC9.3 | zero-many | `_config.flow` of a valid config; `grep -il 'gitflow\|release/'` over the code | keys exactly `dev`, `staging`, `main`, `checks`; no file listed (revised: no model at all) | PASS | validation/check.txt |
+| AC9.4 | permission | supervised, `protected_branches: ["main"]`: a push to `release/1.4.0`, `feature/x`, `fix/y`, `hotfix/z` | none «BLOCKED» (revised: `release/*` is no stage) | PASS | validation/check.txt |
+| AC9.5 | dependency | `orchestrate.sh deny` with the fixture | no `release/*` in it (revised: `release/*` is no stage) | PASS | validation/check.txt |
 Not applicable: boundary — a config is valid or it is not; interruption — reading the config writes nothing.
 
 ### AC10 — The hotfix's back-merge is mandatory
@@ -177,9 +177,9 @@ Removed: AC10.10 — same decision: no release PR to classify; AC6.1 covers the 
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC10.11 | happy | the hotfix back-merged to `stage` and `20.0`; `promote --to staging --dry-run` | exit 0 with `Promotion: 20.0 → stage` | pending | validation/check.txt |
-| AC10.12 | invalid | a hotfix merged into main, nobody has it; `promote --to staging`, `promote --to main` | exit 1 each with `make backmerge`; 0 `pr create` | pending | validation/check.txt |
-| AC10.13 | state | back-merged to `stage` only; `promote --to staging`; `backmerge` | exit 1 with `make backmerge` and `20.0`; 1 `pr create`, `--head backmerge/20.0-` | pending | validation/check.txt |
+| AC10.11 | happy | the hotfix back-merged to `stage` and `20.0`; `promote --to staging --dry-run` | exit 0 with `Promotion: 20.0 → stage` | PASS | validation/check.txt |
+| AC10.12 | invalid | a hotfix merged into main, nobody has it; `promote --to staging`, `promote --to main` | exit 1 each with `make backmerge`; 0 `pr create` | PASS | validation/check.txt |
+| AC10.13 | state | back-merged to `stage` only; `promote --to staging`; `backmerge` | exit 1 with `make backmerge` and `20.0`; 1 `pr create`, `--head backmerge/20.0-` | PASS | validation/check.txt |
 Not applicable: boundary — a commit is missing or not, and the merge commits a promotion leaves are AC5.3's; zero-many — nothing
 missing is AC5.3; interruption — it refuses before writing anything; permission — merging stays a person's; dependency — git
 only, as before.
@@ -190,16 +190,16 @@ only, as before.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC11.1 | happy | `tag` after a release merged, no `VERSION`, a fragment with `· 2.1.0 ·` | annotated `v2.1.0` on origin at `origin/main`, message holds the fragment (revised: no version from a release branch) | pending | validation/check.txt |
-| AC11.2 | state | `tag` again; `tag --version 2.1.0` after new commits | exit 0 «nothing to tag»; exit 1 «exists» | pending | validation/check.txt |
-| AC11.3 | invalid | `--version nope`; no version anywhere | exit 1 `nope`; exit 1 `VERSION=` | pending | validation/check.txt |
-| AC11.4 | boundary | a `VERSION` file with `2.2.0`; then `5.0.0` in the file with both a `· 3.0.0 ·` and a `· 3.1.0 ·` | `v2.2.0`; `v3.1.0` (revised: the fragment's own case is AC11.1) | pending | validation/check.txt |
-| AC11.8 | boundary | `VERSION=` over a fragment; a fragment below the last tag; `· 11.0.0-rc1 ·`; `· 11.0.0 ·` beside it (found by the last pass) | `v10.5.0`; exit 1 `VERSION=`; `v11.0.0-rc1`; `v11.0.0` | pending | validation/check.txt |
-| AC11.9 | state | a floating `v1` at main's tip; a tag only on this machine; a failing local pre-push hook (found by the last pass) | still `v11.0.0`; exit 1 «only on this machine»; `v12.0.0` on origin | pending | validation/check.txt |
-| AC11.10 | hostile-string | a fragment line starting with `#`; `VERSION=7.7.7` exported in the shell (found by the last pass) | the line stays in the message; no `v7.7.7` | pending | validation/check.txt |
-| AC11.5 | zero-many | `--dry-run`; no `branch_flow` | prints `v…`, no tag on origin; exit 2 «no branch_flow» | pending | validation/check.txt |
-| AC11.6 | dependency | origin rejects the push (a read-only remote) | exit 1, and no local tag left behind | pending | validation/check.txt |
-| AC11.7 | happy | `status` with commits on `main` since the tag | names the tag and the count, `make tag`, and that note alone keeps exit 0 | pending | validation/check.txt |
+| AC11.1 | happy | `tag` after a release merged, no `VERSION`, a fragment with `· 2.1.0 ·` | annotated `v2.1.0` on origin at `origin/main`, message holds the fragment (revised: no version from a release branch) | PASS | validation/check.txt |
+| AC11.2 | state | `tag` again; `tag --version 2.1.0` after new commits | exit 0 «nothing to tag»; exit 1 «exists» | PASS | validation/check.txt |
+| AC11.3 | invalid | `--version nope`; no version anywhere | exit 1 `nope`; exit 1 `VERSION=` | PASS | validation/check.txt |
+| AC11.4 | boundary | a `VERSION` file with `2.2.0`; then `5.0.0` in the file with both a `· 3.0.0 ·` and a `· 3.1.0 ·` | `v2.2.0`; `v3.1.0` (revised: the fragment's own case is AC11.1) | PASS | validation/check.txt |
+| AC11.8 | boundary | `VERSION=` over a fragment; a fragment below the last tag; `· 11.0.0-rc1 ·`; `· 11.0.0 ·` beside it (found by the last pass) | `v10.5.0`; exit 1 `VERSION=`; `v11.0.0-rc1`; `v11.0.0` | FIXED 629a0ad (red f6a00c0) | validation/check.txt |
+| AC11.9 | state | a floating `v1` at main's tip; a tag only on this machine; a failing local pre-push hook (found by the last pass) | still `v11.0.0`; exit 1 «only on this machine»; `v12.0.0` on origin | FIXED 629a0ad (red f6a00c0) | validation/check.txt |
+| AC11.10 | hostile-string | a fragment line starting with `#`; `VERSION=7.7.7` exported in the shell (found by the last pass) | the line stays in the message; no `v7.7.7` | FIXED 629a0ad (red f6a00c0) | validation/check.txt |
+| AC11.5 | zero-many | `--dry-run`; no `branch_flow` | prints `v…`, no tag on origin; exit 2 «no branch_flow» | PASS | validation/check.txt |
+| AC11.6 | dependency | origin rejects the push (a read-only remote) | exit 1, and no local tag left behind | PASS | validation/check.txt |
+| AC11.7 | happy | `status` with commits on `main` since the tag | names the tag and the count, `make tag`, and that note alone keeps exit 0 | PASS | validation/check.txt |
 Not applicable: interruption — a tag and its push are one step, and AC11.6 covers the failed push; permission — who may push tags
 is the remote's.
 
@@ -209,8 +209,9 @@ is the remote's.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC12.1 | happy | grep the doc, the skill, the research note, AGENTS.md and `epe-3-execute` | `What it takes from Gitflow`, `legacy`, `make tag`, `support/`, `release/`, `feature/`, `hotfix/`, no `"model"`; `git flow init`, your decision, `2026-11-02`; `feature/` (revised: one flow, not two variants) | pending | validation/check.txt |
-| AC12.2 | invalid | `git diff origin/main... \| grep -iE` over the known client names | 0 lines | pending | validation/check.txt |
+| AC12.1 | happy | grep the doc, the skill, the research note, AGENTS.md and `epe-3-execute` | `What it takes from Gitflow`, `legacy`, `make tag`, `support/`, `release/`, `feature/`, `hotfix/`, no `"model"`; `git flow init`, your decision, `2026-11-02`; `feature/` (revised: one flow, not two variants) | PASS | validation/check.txt |
+| AC12.2 | invalid | `git diff origin/main... \| grep -iE` over the known client names | 0 lines | PASS | validation/names.txt |
+| AC12.3 | state | the same search over the branch's history, `git log -p origin/main..HEAD` (found by the last pass) | 0 lines | ESCALATED PR #14 comment: 3 lines in two old commits; removing them needs a force push or a squash, which is Saúl Pérez's call | validation/names.txt |
 Not applicable: boundary — documents people read; zero-many — one doc; interruption — nothing runs; permission — no roles;
 dependency — the sources are dated, not fetched by the check.
 
