@@ -1,5 +1,6 @@
 # C-19 — the agent's run of validation.md, 2026-11-02, macOS, /bin/bash 3.2.57, python3 3.9.6, Claude Code 2.1.303
-# `/bin/bash changes/C-19-perfil-de-modelos/check.sh .` → rc 0, 142 ok, 0 WRONG (output below, verbatim)
+# `/bin/bash changes/C-19-perfil-de-modelos/check.sh .` → rc 0, 201 ok, 0 WRONG (output below, verbatim; re-run after the
+# review fixes fd924cf, same order as the script prints it)
 ok     AC1.1 economy exits 0
 ok     AC1.1 model: sonnet
 ok     AC1.1 advisorModel: opus
@@ -39,6 +40,33 @@ ok     AC1.8 warns about DISABLE_TELEMETRY
 ok     AC1.8 warns about CLAUDE_CODE_DISABLE_ADVISOR_TOOL
 ok     AC1.8 warns about CLAUDE_CODE_SUBAGENT_MODEL_FORCE
 ok     AC1.8 no warning when none is set
+ok     AC1.16 warns about DISABLE_GROWTHBOOK
+ok     AC1.16 warns about DO_NOT_TRACK
+ok     AC1.16 warns about CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+ok     AC1.16 warns about CLAUDE_CODE_USE_BEDROCK
+ok     AC1.16 warns about CLAUDE_CODE_USE_VERTEX
+ok     AC1.16 warns about CLAUDE_CODE_USE_FOUNDRY
+ok     AC1.16 DO_NOT_TRACK=0 / DISABLE_GROWTHBOOK=false leave fetching on: no warning
+ok     AC1.11 economy over hand-set values refuses (exit 2), file untouched
+ok     AC1.11 … naming the value
+ok     AC1.11 … and how to force it
+ok     AC1.11 economy → default round trip keeps the hand-set values
+ok     AC1.11 FORCE=1 replaces them
+ok     AC1.11 … and says default will not restore them
+ok     AC1.11 the recipe passes FORCE
+ok     AC1.15 make model-profile MODELS=economy runs economy
+ok     AC1.15 bare make model-profile runs show
+ok     AC1.12 a symlinked local file stays a symlink
+ok     AC1.12 … its target gets the keys
+ok     AC1.12 … and keeps its mode (644)
+ok     AC1.13 --separate-git-dir: the work tree's file
+ok     AC1.13 a submodule: its own work tree's file
+ok     AC1.14 from a subdirectory: the root's file
+ok     AC1.14 non-ASCII in another key is kept verbatim
+ok     AC1.14 a non-UTF-8 file: exit 2, untouched
+ok     AC1.14 two modes at once: exit 2
+ok     AC1.14 --root with no directory: exit 2
+ok     AC1.14 outside git: the folder's own file
 ok     AC2.1 models.md says 19.54
 ok     AC2.1 models.md says 6.32
 ok     AC2.1 models.md says 9.04
@@ -67,12 +95,37 @@ ok     AC2.4 docs: Haiku 4.5 vs 5.5 nuance
 ok     AC2.4 docs: subagents inherit the advisor
 ok     AC2.4 docs: DISABLE_TELEMETRY
 ok     AC2.4 docs: _FORCE overrides model:
+ok     AC2.5 models.md lists DISABLE_GROWTHBOOK
+ok     AC2.5 models.md lists DO_NOT_TRACK
+ok     AC2.5 models.md lists CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+ok     AC2.5 models.md: no Haiku-can't-advise line without the 4.5 nuance
+ok     AC2.5 models.md: no «same clicks» (C1 applied 12 steps, A1 18)
+ok     AC2.5 models-and-cost.md lists DISABLE_GROWTHBOOK
+ok     AC2.5 models-and-cost.md lists DO_NOT_TRACK
+ok     AC2.5 models-and-cost.md lists CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+ok     AC2.5 models-and-cost.md: no Haiku-can't-advise line without the 4.5 nuance
+ok     AC2.5 models-and-cost.md: no «same clicks» (C1 applied 12 steps, A1 18)
+ok     AC2.5 docs: /advisor and /model write user settings, which the local file outranks
+ok     AC2.5 no absolute home path in the change or the docs
 ok     AC3.1 name: browser-runner
 ok     AC3.1 model: haiku
 ok     AC3.1 tools: Bash
 ok     AC3.1 tools: the browser tool
 ok     AC3.2 no Edit
 ok     AC3.2 no Agent
+ok     AC3.2 no MultiEdit
+ok     AC3.2 no NotebookEdit
+ok     AC3.3 the body asks a screenshot per step
+ok     AC3.4 docs/validation.md: the hand-off is Claude Code's
+ok     AC3.7 browser-runner cannot write src/app.py
+ok     AC3.7 browser-runner cannot write changes/C-1/validation.md
+ok     AC3.7 browser-runner cannot write changes/C-1/story.md
+ok     AC3.7 browser-runner cannot write .claude/settings.json
+ok     AC3.7 browser-runner cannot write memory/journal/x.md
+ok     AC3.7 browser-runner may write changes/C-1/validation/AC1.1.png
+ok     AC3.7 browser-runner may write changes/C-1/validation/AC1.spec.ts
+ok     AC3.7 … and outside the project (scratchpad)
+ok     AC3.7 no role: silent
 ok     AC3.3 the body says verdict is not its job
 ok     AC3.3 the body says fix is not its job
 ok     AC3.3 the body says product is not its job
@@ -128,6 +181,13 @@ ok     AC5.4 … says it is running
 ok     AC5.4 an empty result: exit 0, no traceback
 ok     AC5.5 a failed resume: no old report
 ok     AC5.5 … ended without a result
+ok     AC5.6 a later reply longer than 3 lines does not hide the report
+ok     AC5.6 … and is printed after it, marked
+ok     AC5.6 the report first
+ok     AC5.7 a 30-line report in 1 turn is a report
+ok     AC5.7 … no «ended its turn waiting» warning
+ok     AC5.8 a two-line BLOCKED is printed
+ok     AC5.8 … and not told to resume
 ok     AC5 the summarizer compiles under 3.8 grammar
 ok     AC1 the profile compiles under 3.8 grammar
 ok     AC7.1 AGENTS.md map: model-profile
@@ -144,20 +204,25 @@ ok     AC7.4 skills-check passes
 ok     AC7.4 this script is bash 3.2 syntax
 C-19: all ok
 
-# AC7.4 — the neighbours, same run
+# AC7.4 — the neighbours, same run (after fd924cf)
 C-17-orquestador-headless: rc=0 · 212 ok · 0 WRONG
 C-18-agent-run-validation: rc=0 · 144 ok · 0 WRONG (its version line now ≥ 0.4.7, as C-17's is ≥ 0.4.6)
+C-11 35/35 · C-14 24/24 · C-15 22/22 · C-16 38/38
 make skills-check: 18 skills checked · 0 errors
 make doctor: everything checks out
+guard-tests with tests: ["tests/"]: tester → src/a.py denied, tests/t.py allowed; implementer → src/a.py allowed, tests/t.py
+denied (the barrier unchanged by the browser-runner fence)
 
 # AC5/AC6 — the new summarizer over odoo-harness's REAL transcripts (read-only; only the result lines are copied)
 F: RESULT: success · 29 turns · 9.3 min · 1.56 USD this run (8.32 USD the session in total)
-F --final: the 25-line report of the resumed run, then 2 «--- later reply (1 turn(s)):» blocks
+F --final: the 25-line report of the resumed run, then 2 «--- later reply (1 turn(s)):» blocks (same after fd924cf)
+H --final: the 36-line report, 0 later replies (its three short results come before it)
 H: RESULT: success · 244 turns · 71.1 min · 25.35 USD          (the old line said 61 turns · 21.2 min; a sum would be 101.40)
 uni-a (A0): RESULT: success · 63 turns · 39.1 min · 11.50 USD; --final warns «may have ended its turn waiting»
 uni-b1: RESULT: success · 75 turns · 75.4 min · 6.32 USD        (the B1 arm's number, reproduced)
 
-# Beyond the table (epe-3-execute 2d), model-profile in a scratch repo
+# Beyond the table (epe-3-execute 2d), model-profile in a scratch repo — by hand first; since the review they are row AC1.14
+# and lines of check.sh (above)
 run from sub/deep of a repo → the root's .claude/settings.local.json written                PASS
 a local file with «ñandú 🙂» in a permission → kept verbatim (ensure_ascii=False)            PASS
 two modes at once (`economy default`) → exit 2                                                PASS

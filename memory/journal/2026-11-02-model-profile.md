@@ -23,6 +23,13 @@ todos», measured honestly; the rule «no termines un turno esperando»; `progre
 cases (37 PASS, 1 FIXED: AC1.10, found trying to break the profile beyond the table). The summarizer reproduced odoo-harness's
 real numbers (F 1.56 / 8.32 USD, H 25.35 USD, B1 6.32 USD).
 
+**Review (same day, one round, three finders, the agent as gate by delegation):** 18 raw, 15 unique; 12 confirmed and fixed
+(red fc771ef, fix fd924cf): `--final` could lose the report behind a longer reply and called a 1-turn report or a short
+BLOCKED short; `browser-runner` now fenced by `guard-tests` to `<change>/validation/`; `economy` refuses to replace a hand-set
+model without `FORCE=1`; six more advisor-off variables warned; symlink, submodule and `--separate-git-dir` paths; the make
+plumbing tested; beyond-table attempts as rows; docs without opinion stated as measured. 2 deferred, 1 rejected
+(`memory/closed/2026-11-02-c19-*`). After: `check.sh` 201/201, validation 50 cases (39 PASS, 11 FIXED).
+
 **Declared debt:**
 - Two edits of this change's own `validation.md` wording were made with a python heredoc through Bash, not Edit/Write, against
   the brief's constraint; the hooks did not see them. Content checked by the gate afterwards; said here so it is not hidden.

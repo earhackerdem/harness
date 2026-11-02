@@ -71,6 +71,13 @@ points to `make model-profile`, `browser-runner` or `docs/models.md`; version 0.
 meta-improvement (`applied`) are in place.
 
 ### Notes
+**Revised by the review round (2026-11-02, by delegation)**, without dropping any criterion: AC1's «a hand-set model is kept»
+also holds through `economy` (it now refuses to replace one unless `FORCE=1`, since `default` could not restore it), and the
+warnings cover every variable that turns the advisor off (four that stop feature-flag fetching, the third-party providers);
+AC3's «not `Edit`» became a gate (`guard-tests.py` lets `browser-runner` write only under `<change>/validation/`); AC5's «short»
+is «≤ 3 lines and not `BLOCKED`» (a report can take one turn after a resume), and `--final` starts at the first report of the
+run, so a longer later reply cannot hide it.
+
 **Assumptions by delegation** (Saúl Pérez, author, via `/epe-autopilot`):
 - `MODELS=economy|default`, not `PROFILE=`: `PROFILE` already means supervised/autonomous in `profile.env` and `make hook-test`.
   Lost: the literal `PROFILE=` of the brief's example (a second meaning for the same word).

@@ -40,12 +40,12 @@ Commands: none — the change is scripts and text; there is no system to start.
 | AC1.8 | dependency | `ANTHROPIC_MODEL=opus`, `DISABLE_TELEMETRY=1`, `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` set | one `warning:` line naming each of the four variables | PASS | validation/check.txt |
 | AC1.9 | happy | bare `make model-profile` after `economy` | prints `model: sonnet` and `advisorModel: opus` | PASS | validation/check.txt |
 | AC1.10 | permission | `economy` with `.claude/` not writable (found trying to break it beyond the table) | exit 2 with a message, no `Traceback`, the file byte-identical | FIXED eb45f77 (red 044861a) | validation/check.txt |
-| AC1.11 | boundary | `{"model": "opus[1m]", "advisorModel": "fable"}` set by hand, then `economy`, then `default` (found by the review) | `economy` exit 2 naming `opus[1m]` and `FORCE=1`; after `default` the file is byte-identical; `FORCE=1` replaces and says `default` will «not restore» them | pending | validation/check.txt |
-| AC1.12 | dependency | the local file is a symlink to a dotfiles copy (mode 644) (found by the review) | still a symlink; the target gets `"model": "sonnet"` and keeps mode 644 | pending | validation/check.txt |
-| AC1.13 | dependency | a `--separate-git-dir` repo and a submodule (found by the review) | each writes its own work tree's `.claude/settings.local.json`, nothing in the git dir | pending | validation/check.txt |
-| AC1.14 | invalid | the attempts beyond the table: a subdirectory, «ñandú 🙂» in another key, a non-UTF-8 file, two modes, `--root` alone, outside git | root's file; kept verbatim; exit 2; exit 2; exit 2; the folder's own file | pending | validation/check.txt |
-| AC1.15 | happy | `make -n model-profile MODELS=economy` and bare `make -n model-profile` (found by the review) | `model-profile.py economy`; `model-profile.py show` | pending | validation/check.txt |
-| AC1.16 | dependency | `DISABLE_GROWTHBOOK`, `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_USE_BEDROCK`/`_VERTEX`/`_FOUNDRY` set to 1; `DO_NOT_TRACK=0` (found by the review) | one `warning:` naming each of the six; none for `DO_NOT_TRACK=0` | pending | validation/check.txt |
+| AC1.11 | boundary | `{"model": "opus[1m]", "advisorModel": "fable"}` set by hand, then `economy`, then `default` (found by the review) | `economy` exit 2 naming `opus[1m]` and `FORCE=1`; after `default` the file is byte-identical; `FORCE=1` replaces and says `default` will «not restore» them | FIXED fd924cf (red fc771ef) | validation/check.txt |
+| AC1.12 | dependency | the local file is a symlink to a dotfiles copy (mode 644) (found by the review) | still a symlink; the target gets `"model": "sonnet"` and keeps mode 644 | FIXED fd924cf (red fc771ef) | validation/check.txt |
+| AC1.13 | dependency | a `--separate-git-dir` repo and a submodule (found by the review) | each writes its own work tree's `.claude/settings.local.json`, nothing in the git dir | FIXED fd924cf (red fc771ef) | validation/check.txt |
+| AC1.14 | invalid | the attempts beyond the table: a subdirectory, «ñandú 🙂» in another key, a non-UTF-8 file, two modes, `--root` alone, outside git | root's file; kept verbatim; exit 2; exit 2; exit 2; the folder's own file | PASS | validation/check.txt |
+| AC1.15 | happy | `make -n model-profile MODELS=economy` and bare `make -n model-profile` (found by the review) | `model-profile.py economy`; `model-profile.py show` | PASS | validation/check.txt |
+| AC1.16 | dependency | `DISABLE_GROWTHBOOK`, `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_USE_BEDROCK`/`_VERTEX`/`_FOUNDRY` set to 1; `DO_NOT_TRACK=0` (found by the review) | one `warning:` naming each of the six; none for `DO_NOT_TRACK=0` | FIXED fd924cf (red fc771ef) | validation/check.txt |
 Not applicable: interruption — one write through a temp file and a rename (a kill mid-write can leave a `.claude/.settings.local.*.json` behind, never a half-written file), and running it again gives the same file (AC1.4).
 
 ### AC2 — Documented with the numbers and with what nobody knows yet
@@ -58,7 +58,7 @@ Not applicable: interruption — one write through a temp file and a rename (a k
 | AC2.2 | boundary | grep for the unmeasured: «not measured» next to `browser-runner`, the Pro limit «not known» | both sentences present in `docs/models.md` | PASS | validation/check.txt |
 | AC2.3 | dependency | grep for each source URL (`/docs/en/advisor`, `/sub-agents`, `/settings-reference`, `/model-config`) with `2026-11-02` | each of the four URLs and `2026-11-02` present in the research note | PASS | validation/check.txt |
 | AC2.4 | invalid | grep the docs for a claim the sources contradict: «Haiku can't be an advisor» without the 4.5/5.5 nuance | absent; the Sonnet 5.5 pairing (Fable, Opus 5 or later, Sonnet 5.5) present | PASS | validation/check.txt |
-| AC2.5 | invalid | grep both docs for the advisor-off variables, a Haiku-can't-advise line without «4.5», «same clicks», `/advisor` vs user settings, an absolute home-folder path (found by the review) | `DISABLE_GROWTHBOOK`, `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` present; the three wrong lines absent; the `/advisor` line names «user settings» | pending | validation/check.txt |
+| AC2.5 | invalid | grep both docs for the advisor-off variables, a Haiku-can't-advise line without «4.5», «same clicks», `/advisor` vs user settings, an absolute home-folder path (found by the review) | `DISABLE_GROWTHBOOK`, `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` present; the three wrong lines absent; the `/advisor` line names «user settings» | FIXED fd924cf (red fc771ef) | validation/check.txt |
 Not applicable: zero-many — two fixed documents; interruption — nothing runs; permission — public text in the repo.
 
 ### AC3 — A Haiku agent for clicks, and only for clicks
@@ -73,8 +73,8 @@ Not applicable: zero-many — two fixed documents; interruption — nothing runs
 | AC3.4 | dependency | grep `epe-3-execute`, `epe-5-apply`, `docs/validation.md` | each names `browser-runner`, and the first says the main session looks at every screenshot and writes `Agent result` | PASS | validation/check.txt |
 | AC3.5 | boundary | the other four agents' `model:` lines and `.claude/settings.json` | cold-reader and dod-checker `model: sonnet`, tester and implementer without `model:`; no `CLAUDE_CODE_SUBAGENT_MODEL` in settings.json | PASS | validation/check.txt |
 | AC3.6 | zero-many | grep the review, explore and plan skills | none of `epe-1-explore`, `epe-2-plan`, `epe-4-review` names `browser-runner` | PASS | validation/check.txt |
-| AC3.7 | permission | `guard-tests.py` with role `browser-runner` (supervised) writing `src/app.py`, `changes/C-1/validation.md`, `story.md`, `.claude/settings.json`, `memory/journal/x.md`; then `changes/C-1/validation/AC1.1.png` and a path outside the project (found by the review: «never fixes» was prose only) | the five blocked (`deny`); the two allowed; no role → silent | pending | validation/check.txt |
-| AC3.8 | boundary | the agent's tools and body, and docs/validation.md's hand-off line (found by the review) | no `MultiEdit`/`NotebookEdit`; «screenshot per step»; the hand-off says «Claude Code» | pending | validation/check.txt |
+| AC3.7 | permission | `guard-tests.py` with role `browser-runner` (supervised) writing `src/app.py`, `changes/C-1/validation.md`, `story.md`, `.claude/settings.json`, `memory/journal/x.md`; then `changes/C-1/validation/AC1.1.png` and a path outside the project (found by the review: «never fixes» was prose only) | the five blocked (`deny`); the two allowed; no role → silent | FIXED fd924cf (red fc771ef) | validation/check.txt |
+| AC3.8 | boundary | the agent's tools and body, and docs/validation.md's hand-off line (found by the review) | no `MultiEdit`/`NotebookEdit`; «screenshot per step»; the hand-off says «Claude Code» | FIXED fd924cf (red fc771ef) | validation/check.txt |
 Not applicable: interruption — a static agent definition; what happens mid-run is its body's «stop and report» rule (AC3.3).
 
 ### AC4 — A headless child never ends its turn waiting
@@ -101,9 +101,9 @@ deny list is C-17's, unchanged (its check stays green).
 | AC5.3 | zero-many | A0-shaped: every result short («Sigo esperando el lote 2 del subagente.») | prints it and warns «may have ended its turn waiting» | PASS | validation/check.txt |
 | AC5.4 | invalid | a resume run with no result yet (still running); a result with an empty `result` | no old report printed; no crash, exit 0 | PASS | validation/check.txt |
 | AC5.5 | interruption | a resume that failed (no result event, rc 1) | no old report, «ended without a result» (C-17 R5 still green) | PASS | validation/check.txt |
-| AC5.6 | boundary | a 25-line report after 27 turns, then a 4-line reply over 2 turns (found by the review) | the report, then the reply under «later reply» | pending | validation/check.txt |
-| AC5.7 | boundary | a resume whose only result is a 30-line report in 1 turn (found by the review) | printed, no «may have ended its turn waiting» | pending | validation/check.txt |
-| AC5.8 | invalid | a single 2-line result starting `BLOCKED:` (found by the review) | printed, no «may have ended its turn waiting» | pending | validation/check.txt |
+| AC5.6 | boundary | a 25-line report after 27 turns, then a 4-line reply over 2 turns (found by the review) | the report, then the reply under «later reply» | FIXED fd924cf (red fc771ef) | validation/check.txt |
+| AC5.7 | boundary | a resume whose only result is a 30-line report in 1 turn (found by the review) | printed, no «may have ended its turn waiting» | FIXED fd924cf (red fc771ef) | validation/check.txt |
+| AC5.8 | invalid | a single 2-line result starting `BLOCKED:` (found by the review) | printed, no «may have ended its turn waiting» | FIXED fd924cf (red fc771ef) | validation/check.txt |
 Not applicable: permission — a reader of local files; dependency — python3's standard library only.
 
 ### AC6 — The cost per run, not the sum of results

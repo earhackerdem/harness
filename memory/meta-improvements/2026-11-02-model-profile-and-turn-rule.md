@@ -17,8 +17,9 @@ a subagent that had already returned. Its proposals there: `2026-11-01-perfil-de
 **Where it lives:** 0.4.8, `scripts/model-profile.py` + `make model-profile`, `.claude/agents/browser-runner.md`,
 `epe-3-execute`, `epe-5-apply`, `epe-autopilot`, `docs/validation.md`, `epe-orchestrator` (SKILL.md, brief.md),
 `scripts/orchestrate.sh` (`ORCH_ADVISOR`), `scripts/orchestrate-progress.py`, `docs/models.md`,
-`memory/research/models-and-cost.md`, `changes/C-19-perfil-de-modelos/`. One difference from the proposal: «if the last result
-is short, show the one before» failed on child F, whose previous result was short too; the rule is «the last result that reads
-like a report, then the later ones». **Still open:** the targeted variant and the Pro plan's weight per model; odoo-harness
+`memory/research/models-and-cost.md`, `.claude/hooks/guard-tests.py` (the `browser-runner` fence),
+`changes/C-19-perfil-de-modelos/`. One difference from the proposal: «if the last result is short, show the one before» failed
+on child F, whose previous result was short too; the rule is «from the first result that reads like a report (more than 3 lines,
+or BLOCKED), every later one marked». **Still open:** the targeted variant and the Pro plan's weight per model; odoo-harness
 measures them and the number comes back with an update. odoo-harness's two entries turn `applied` in the `make harness-update`
 PR that brings 0.4.8.

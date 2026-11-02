@@ -64,7 +64,8 @@ The same client case (5 requirements, a replica instance, headless), once per co
 ## The clicks agent
 `browser-runner` (`.claude/agents/browser-runner.md`, `model: haiku`) runs browser or Playwright steps that are already written
 (a case of `validation.md`, a script under `<change>/validation/`, the exploratory attempts the main session chose) and reports
-what it saw per case, with a screenshot. It gives no verdict, fixes nothing and decides no product question: the main session
+what it saw per case, with a screenshot. `guard-tests.py` lets it write only under the change's `validation/` folder (its
+Bash is the edit hooks' declared limit). It gives no verdict, fixes nothing and decides no product question: the main session
 looks at every screenshot and writes the result (`epe-3-execute`, `epe-5-apply`, docs/validation.md). A frontmatter `model:`
 holds in every profile unless `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is on, which makes Claude Code ignore it, and a model the
 main session passes on the Agent call wins over it. Whether Haiku running only written steps verifies as well as the main model
