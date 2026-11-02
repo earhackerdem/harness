@@ -4,6 +4,11 @@ Status: APPROVED
 Approved: 2026-11-02, by delegation of Saúl Pérez (author), via `/epe-autopilot`: «Corre `/epe-autopilot` de punta a punta y sin
 pausas».
 
+Second pass approved 2026-11-02, by delegation of Saúl Pérez (author), via the orchestrator's resume: «Ajusta el MISMO cambio y sigue
+el ciclo sin pausas». Design in `exploration.md § Second pass` and `story.md` AC9-AC12: `branch_flow.model`
+(`environments` default, `gitflow`), `_config.flow()` with `model` and `staging: None` under gitflow, `promote` split by model
+over shared gate helpers, `make tag`. One test per criterion: `check.sh` sections G (gitflow) and T (tag), red first.
+
 ## Goal
 A project sets `harness.json → branch_flow` and the harness opens change PRs against its development branch, promotes
 dev → staging → main as PRs of the exact tested branch with a gate each, sends a hotfix from main back down, and every helper that

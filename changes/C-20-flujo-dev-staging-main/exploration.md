@@ -28,6 +28,35 @@ pausas»), 2026-11-02.
 ## Research
 Delegated to a research subagent with primary sources; recorded in `memory/research/branch-flows.md` (AC8).
 
+## Second pass: what Saúl Pérez meant (2026-11-02)
+Accepted by delegation of Saúl Pérez (author), via the orchestrator's resume. He pointed at
+https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow (read with curl, 2026-11-02; WebFetch only returned
+the site's navigation). Gitflow against what was built:
+
+| Gitflow (the page) | Built so far | Decision |
+|---|---|---|
+| permanent `develop` + `main` | permanent dev + staging + main | both: `model: "gitflow"` and `"environments"` (default). Odoo.sh's `stage` is permanent, so Gitflow alone cannot serve it |
+| `feature/*` from develop, back to develop | change PR to dev, `feat/` | ✅ works; `feature/` named in AGENTS.md and `epe-3-execute` |
+| `release/*` from develop: «only bug fixes, documentation generation, and other release-oriented tasks» | ❌ none | new: `promote TO=staging VERSION=…` cuts it behind the same gate; `check-prs` flags a feature on it |
+| release merged into main «and tagged with a version number» | PR staging → main, no tag | new: `make tag`, both models |
+| «it should be merged back into develop» | back-merge from main's SHA | ✅ the same commits; targets adapted |
+| hotfix from main, into «both main and develop (or the current release branch)», tag | hotfix + back-merge, no tag | ✅ + `make tag`; the open release is a back-merge target |
+| `git flow` extension (`init`, `release start/finish`) | — | not used: `finish` merges locally and pushes, against «merge is always human» |
+| `support/*` (a prefix in `git flow init`, no procedure) | — | left out, said in the doc |
+
+[VERIFIED] the page opens with «Gitflow is a legacy Git workflow … Gitflow also can be challenging to use with CI/CD. This post
+details Gitflow for historical purposes», and closes with «The workflow is great for a release-based software workflow». So:
+[OPINION] the doc presents three rungs — no flow for continuous delivery, `gitflow` for scheduled releases, `environments` when a
+platform or contract imposes a permanent staging branch — and does not recommend Gitflow as a default.
+
+Empirical: `git describe --tags --abbrev=0 --match 'v[0-9]*' <ref>` finds the last tag, and the default `protected_branches`
+already holds `release`, whose rule blocks `release/…` (`guard-commands.py:37`), so a fix reaches a release branch only by PR.
+Code to touch: `_config.py` (`flow_problems`, `flow`, `load`, `merged_into`), `branch-flow.py` (status, promote, backmerge, new tag),
+`check-prs.py` (`flow_checks`), `orchestrate.sh` (deny), Makefile, the `promote` skill, the doc, AGENTS.md, `epe-3-execute`.
+
+Also resolved: the «plugin» is most likely the `git-flow` extension the page uses throughout, not a Marketplace app. [OPINION]
+until Saúl confirms.
+
 ## Citer inventory
 What asserts «PR to the default branch» or computes `main` as the base: the six helpers and four skill spots above, AGENTS.md
 «Git flow» (line 98), `docs/epe-cycle.md` guardrails, `_config.py` docstring (keys), the skills README table, `harness.json`
