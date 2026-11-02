@@ -10,6 +10,8 @@ red run really failed; that is the orchestrator's job and its numbers go to evid
 Also, if the active change's tasks.md (.epe/active, or --tasks) tags N tasks `test→impl`, there must be at least N
 `test:` commits since the base: one red per group, so Execution granularity is verified, not remembered (two lab runs
 collapsed everything into one red, 2026-10-08).
+In the mvp lane (harness.json → track), an active change whose story says `**Track:** mvp` is SKIPPED with a line that says so
+and names the debt (C-21, .claude/hooks/_track.py).
 Exit 0 clean · 1 failure (no red commit, tests changed after it, or fewer reds than groups) · 2 not a git repo. Usage:
   python3 scripts/tdd-check.py [--since REF] [--tests PATH ...] [--tasks FILE] [--root DIR]
 """
@@ -18,6 +20,13 @@ import json
 import os
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude", "hooks"))
+try:
+    import _track  # noqa: E402
+    from _config import root as _config_root  # noqa: E402
+except Exception:
+    _track = None
 
 
 def git(root, *args):
@@ -46,6 +55,17 @@ def main():
     root = os.path.abspath(a.root)
     if git(root, "rev-parse", "--is-inside-work-tree")[0] != 0:
         print("tdd-check: not a git repository"); return 2
+    active = ""
+    try:
+        active = open(os.path.join(root, ".epe", "active"), encoding="utf-8").read().strip()
+    except OSError:
+        pass
+    if active and _track:  # the mvp lane defers red before green for a change stamped **Track:** mvp, out loud (C-21)
+        ok, why = _track.relaxed(_config_root(root), os.path.join(root, active))
+        if ok:
+            print(f"tdd-check: SKIPPED (track mvp): red before green is deferred for {active} ({why}). It is debt, listed in "
+                  "product/debt.md at the MVP gate (make track TO=quality APPROVED_BY=…); docs/tracks.md")
+            return 0
     tests = a.tests
     if tests is None:
         try:

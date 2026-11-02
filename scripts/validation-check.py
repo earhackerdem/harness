@@ -10,6 +10,8 @@ Reads <change>/validation.md (default: the folder in .epe/active) and checks:
   `Not applicable: <category> — <reason>` (`all — <reason>` excuses the six);
 - with --stage ready (default), also: each case `PASS` | `FIXED <ref>` | `ESCALATED <ref>`, `PASS`/`FIXED` with evidence whose
   paths exist, and an `Expected` equal to the one first committed for that case unless it says `(revised: <reason>)`.
+In the mvp lane (harness.json → track), for a change whose story says `**Track:** mvp`, the six categories are listed as deferred
+instead of refused (the happy case and the results stay required; C-21, .claude/hooks/_track.py).
 What it cannot check: that the agent really ran the case. It proves a result and its artifact exist, and that the expectation
 predates the result. docs/validation.md has the method.
 Exit 0 ready · 1 problems · 2 no change folder or no validation.md. Usage:
@@ -20,6 +22,13 @@ import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude", "hooks"))
+try:
+    import _track  # noqa: E402
+    from _config import root as _config_root  # noqa: E402
+except Exception:
+    _track = None
 
 CATEGORIES = ("boundary", "invalid", "zero-many", "interruption", "permission", "dependency")
 ALIASES = {"concurrency": "interruption"}
@@ -282,6 +291,15 @@ def check(folder, stage):
     if not doc["acs"]:
         problems.append("no criterion sections (### AC<n> — …) in validation.md")
 
+    relax, why = False, ""
+    if _track:
+        try:
+            relax, why = _track.relaxed(_config_root(os.path.abspath(folder)), os.path.abspath(folder))
+        except Exception:
+            relax, why = False, ""
+        if why and not relax:
+            notes.append(why)
+    deferred = []
     seen_ids, cases, nothing_else, vague = {}, 0, [], []
     for n in sorted(doc["acs"]):
         ac = doc["acs"][n]
@@ -319,9 +337,15 @@ def check(folder, stage):
         excused = set(CATEGORIES) if "all" in ac["na"] else set(ac["na"])
         if "all" in ac["na"]:
             nothing_else.append("AC%d" % n)
-        for cat in CATEGORIES:
-            if cat not in covered and cat not in excused:
-                problems.append("AC%d: %s — no case and no «Not applicable: %s — <reason>»" % (n, cat, cat))
+        missing = [cat for cat in CATEGORIES if cat not in covered and cat not in excused]
+        if relax and missing:
+            deferred.append("AC%d %s" % (n, ", ".join(missing)))
+            missing = []
+        for cat in missing:
+            problems.append("AC%d: %s — no case and no «Not applicable: %s — <reason>»" % (n, cat, cat))
+    if deferred:
+        warnings.append("deferred (track mvp — %s): %s. They are debt: listed in product/debt.md at the MVP gate"
+                        % (why, " · ".join(deferred)))
 
     if vague:
         warnings.append("Expected with no verifiable datum (a number, a hash, an exact «text» or `code`), so a run cannot tell "
@@ -428,6 +452,8 @@ def main():
         print("validation.md: NOT ready — %d problem(s)%s" % (len(problems), "" if a.stage == "ready" else " in the cases"))
         return 1
     tail = " (%s: nothing to execute beyond the happy case)" % ", ".join(nothing_else) if nothing_else else ""
+    if any(w.startswith("deferred (track mvp") for w in warnings):
+        tail += "; break categories deferred (track mvp)"
     if a.stage == "cases":
         print("validation.md: cases written — %d cases over %d criteria%s; run them before the hand-over" % (cases, acs, tail))
     else:
