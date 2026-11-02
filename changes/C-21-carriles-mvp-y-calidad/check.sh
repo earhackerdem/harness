@@ -280,6 +280,15 @@ X="$T/hostile"; proj "$X" '{"track": "mvp"}'; python3 "$TR" --root "$X" set --to
 (cd "$X" && make -s track TO=quality 'APPROVED_BY=Ana `touch pwned` "x" $$HOME' >/dev/null 2>&1)
 t "AC4 a hostile name is written verbatim" "grep -qF 'Ana \`touch pwned\` \"x\" \$HOME' '$X/product/track.md'"
 t "AC4 … and nothing ran" "[ ! -e '$X/pwned' ]"
+# found by the agent's own validation pass: a switch run in a worktree wrote the MAIN checkout's harness.json (on main)
+W="$T/wtmain"; proj "$W" '{"track": "mvp"}'; python3 "$TR" --root "$W" set --to mvp >/dev/null 2>&1
+gitc "$W" add -A; gitc "$W" commit -qm ledger; git -C "$W" worktree add -q -b improve/switch "$T/wt-switch" 2>/dev/null
+cp "$W/harness.json" "$T/wtmain.json"
+(cd "$T/wt-switch" && python3 "$TR" set --to quality --approved-by Ana >/dev/null 2>&1)
+t "AC4 a switch in a worktree leaves the main checkout alone" "cmp -s '$T/wtmain.json' '$W/harness.json'"
+t "AC4 … and writes the worktree's harness.json and ledger" "grep -q '\"quality\"' '$T/wt-switch/harness.json' && grep -qF '| mvp | quality | Ana |' '$T/wt-switch/product/track.md'"
+out=$(cd "$T/wt-switch" && python3 "$TR" status 2>&1)
+has "AC4 … status there reads the worktree's lane" "$out" "Track: quality"
 Z="$T/nogit"; mkdir -p "$Z"; printf '{}\n' > "$Z/harness.json"
 out=$(python3 "$TR" --root "$Z" set --to mvp 2>&1); rc=$?
 [ "$rc" = 0 ] && ok "AC4 first lane, no ledger, no git → exit 0" || no "AC4 first lane (rc $rc: $out)"
@@ -343,6 +352,9 @@ prd "$D"; printf '\n- US-09 As a cajero, I want code, so that x.\n  - AC1 — Fe
 t "AC5 a fence inside a criterion does not break the prompt's (4 backticks)" "grep -q '^\`\`\`\`' '$D/product/design-prompt.md'"
 (cd "$D" && python3 "$DP" --prd "$R/changes/C-21-carriles-mvp-y-calidad/validation/prd-ejemplo.md" --out "$T/alt.md" >/dev/null 2>&1)
 t "AC5 --prd and --out" "grep -q 'US-03' '$T/alt.md'"
+mkdir -p "$T/crlf/product"; sed 's/$/\r/' "$R/changes/C-21-carriles-mvp-y-calidad/validation/prd-ejemplo.md" > "$T/crlf/product/prd.md"
+(cd "$T/crlf" && python3 "$DP" >/dev/null 2>&1)
+t "AC5 a CRLF PRD: same stories, no carriage return in the prompt" "grep -q 'US-03' '$T/crlf/product/design-prompt.md' && ! grep -q \"\$(printf '\\r')\" '$T/crlf/product/design-prompt.md'"
 
 # AC6 — skills for any stack, boring technology first
 t "AC6 track skill exists"                     "[ -f '$K/track/SKILL.md' ]"
