@@ -17,6 +17,7 @@ merged into their bases, not into `main`), so step 0 now checks it.
 | Delegated (write "by delegation of <NAME>, <ROLE>" each time) | Never, even under delegation |
 |---|---|
 | accept the exploration matrix | merge, deploy, push to a protected branch, `--force` |
+| in the mvp lane, defer the test gates of a change stamped `**Track:** mvp` and say so (`/track`) | «MVP approved»: `make track TO=quality APPROVED_BY=…` takes a name the person gave for this approval, never one the agent writes |
 | `Status: APPROVED` in `plan.md` | anything in `harness.json → blocked_commands` |
 | the review gate: confirm / reject / defer each finding | delete data the person did not point at; create repos or resources outside the repo |
 | be the fixer of what was confirmed (`/epe-5-apply`) | contradict `memory/decisions/` or a `memory/closed/` verdict silently |

@@ -23,6 +23,7 @@
 | `product-brief` | product layer (optional) | one-page brief; says whether a PRD is worth it |
 | `product-prd` | product layer (optional) | technology-agnostic PRD with FR-/NFR- ids and epics; splits into change folders |
 | `product-tech-brief` | product layer (optional) | team and existing stack first, then candidate stacks, then the NFR budget every change inherits; ADRs |
+| `track` | product layer (optional) | the project's lane (`harness.json → track`): mvp (mock, PRD with criteria and NFRs, boring tech, test gates deferred out loud per change) or quality (full cycle, dev → staging → main); the MVP gate is a person's (`make track TO=quality APPROVED_BY=…`), recorded with its debt |
 | `codebase-context` | brownfield entry | verifies conventions and pitfalls into an `AGENTS.md` block; never documents the system; opens one bounded change |
 
 Third-party skills: as published by their author, name included, with origin and hash in `skills-lock.json` if added.

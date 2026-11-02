@@ -1,6 +1,6 @@
 {
   "name": "harness",
-  "harness_version": "0.4.7",
+  "harness_version": "0.5.0",
   "description": "earhackerdem's harness: a downloadable base for software and content projects (make new generates one), and the mother template of Saúl's own projects.",
   "flavor": "mixed",
   "author": "Saúl Pérez",
@@ -55,6 +55,10 @@
     {
       "skill": "epe-memory",
       "pattern": "compact\\w*|save (the )?memor|note this for next time|close (the )?session|guarda (las )?memorias|apunta esto"
+    },
+    {
+      "skill": "track",
+      "pattern": "\\bmvp\\b|prototipo r[aá]pido|\\bcarril(es)?\\b|\\b(mvp|quality|calidad) (track|lane)\\b|\\b(track|lane) (mvp|quality)\\b"
     },
     {
       "skill": "product-prd",

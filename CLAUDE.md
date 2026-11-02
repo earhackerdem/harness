@@ -13,7 +13,7 @@ substantive, name the assumption, verify it and offer an alternative. It's the r
 ## Active hooks (`.claude/settings.json`)
 | Event | Hook | What it does |
 |---|---|---|
-| SessionStart | `profile.py` | who you work with and their PROFILE (supervised blocks / autonomous warns) |
+| SessionStart | `profile.py` | who you work with and their PROFILE (supervised blocks / autonomous warns); the project's lane (`harness.json → track`): what it defers and the MVP gate |
 | SessionStart | `session-guard.py` | branch, live/zombie worktrees, dirty tree from someone else (snapshot for `guard-git-add`) |
 | SessionStart | `inbox.py` | up to 3 open items from `memory/inbox/` |
 | SessionStart | `memory-compaction.py notify` | unswept compactions (`/epe-memory`) |

@@ -24,3 +24,5 @@ status: accepted
 - **Cost accepted:** two subagents per task double the tokens; `single` is the default for config and docs, and the
   decision lives in the approved plan, not in the moment.
 - **Change:** `changes/C-02-tester-implementer/`.
+- **Relaxed by D19** (2026-11-02): in the mvp lane, a change stamped `**Track:** mvp` runs `single` with red before green
+  deferred (`make tdd-check` says SKIPPED) until a person passes the MVP gate; its debt is listed in `product/debt.md`.

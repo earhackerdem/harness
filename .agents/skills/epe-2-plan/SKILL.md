@@ -37,7 +37,9 @@ argument-hint: [change path; defaults to .epe/active] · "plan approved" to open
   means sequence. "To be decided while implementing" is not a contract.
 - **Test plan: one row per criterion, mandatory.** In development: unit, integration/HTTP, end-to-end, manual
   validation. In content: cold reader, style checklist, source verification, approver validation. **A criterion
-  without an assigned test blocks approval.**
+  without an assigned test blocks approval.** A change whose story says `**Track:** mvp` (the mvp lane, `/track`)
+  still has its row, with the happy case the agent runs as the minimum and the automated columns written as
+  `deferred (track mvp)`; its tickets run `single`, and the plan says so in one line, never by omission.
 - **Constraints addressed** (each 🟡 from the exploration with its how); the 🔴 ones out, under non-scope.
 - **Risks and regressions**; **phases** as committable vertical increments.
 - **Gate that closes the work**: if the gate does not exist, it is written **before** executing.

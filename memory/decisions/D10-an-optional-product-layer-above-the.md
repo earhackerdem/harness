@@ -21,3 +21,5 @@ status: accepted
 - **Discarded:** a mandatory brief or PRD gate (contradicts "calibrate, don't ritualize"); a generated
   `architecture.md` or codebase documentation (BMAD retired its own: *"agents read code better than prose about code"*).
 - **Change:** `changes/C-01-product-layer/` (first EPE change of the harness on itself).
+- **Extended by D19** (2026-11-02): a project that picks a lane (`harness.json → track`) writes the PRD with Given/When/Then
+  criteria under each story, even for one person in the mvp lane.
