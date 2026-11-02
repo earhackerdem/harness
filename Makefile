@@ -108,7 +108,7 @@ worktrees-clean: ## Remove clean zombie worktrees
 orchestrate: ## Headless children (/epe-orchestrator): make orchestrate CMD="deny | worktree … | launch … | wait | progress <name> | stop <name>"
 	@bash scripts/orchestrate.sh $(CMD)
 
-.PHONY: flow promote hotfix backmerge
+.PHONY: flow promote hotfix backmerge tag
 # TO, ACCEPTED_BY, VERSION and SLUG reach the script through the environment ("$$VAR"), never pasted into the shell line:
 # a name with a backtick or a quote is data. ACCEPTED_BY and VERSION count only when given on make's command line, not
 # exported by the shell (an acceptance nobody gave for this promotion). A «$» in them is make syntax: write «$$» (C-20 review)
@@ -123,6 +123,9 @@ hotfix: ## Start a hotfix from main: make hotfix SLUG=fix-x (branch hotfix/<slug
 
 backmerge: ## After a hotfix merged into main: PRs main → staging and main → dev for what they lack [DRY_RUN=1]
 	@python3 scripts/branch-flow.py backmerge $(if $(DRY_RUN),--dry-run,)
+
+tag: ## After a person merged a release: annotated vX.Y.Z on main, the new fragments as its message: make tag [VERSION=x.y.z] [DRY_RUN=1]
+	@python3 scripts/branch-flow.py tag --version "$(if $(filter command line,$(origin VERSION)),$$VERSION)" $(if $(DRY_RUN),--dry-run,)
 
 # Project-owned recipes (test, run, deploy…): put them in project.mk, which harness-update never touches.
 -include project.mk

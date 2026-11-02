@@ -77,19 +77,29 @@ def flow_checks(prs, st, graves, avisos, notas):
     """The four PR kinds under branch_flow (C-20): where each one must point, whether a promotion still ships the SHA
     it tested, «behind» against its own base, and the drift between stages (`make flow`)."""
     dev, staging, main = st["dev"], st["staging"], st["main"]
-    promotions, backmerges = {(dev, staging), (staging, main)}, {(main, staging), (main, dev), (staging, dev)}
+    gitflow = st["model"] == "gitflow"
     for pr in prs:
         n, base, head = pr["number"], pr["baseRefName"], pr["headRefName"]
         titulo = (pr.get("title") or "")[:60]
-        if head.startswith("backmerge/") and base in (staging, dev):
+        on_release = gitflow and base.startswith("release/")
+        if head.startswith("backmerge/") and (base in (staging, dev) or on_release):
             head_kind = (main, base)  # `make backmerge` opens it from its own branch at main's SHA
         else:
             head_kind = (head, base)
-        flujo = head_kind in promotions or head_kind in backmerges
-        if (head, base) == (dev, main):
+        if gitflow:
+            promotion = head.startswith("release/") and base == main
+            backmerge = head_kind == (main, dev) or (head_kind[0] == main and on_release) or (head.startswith("release/") and base == dev)
+        else:
+            promotion = (head, base) in {(dev, staging), (staging, main)}
+            backmerge = head_kind in {(main, staging), (main, dev), (staging, dev)}
+        flujo = promotion or backmerge
+        if (head, base) == (dev, main) and gitflow:
+            graves.append(f"#{n} takes {dev} straight to {main}, with no release branch: what lands was never accepted.\n"
+                          f"       → close it, and cut one:  make promote TO=staging VERSION=x.y.z")
+        elif (head, base) == (dev, main):
             graves.append(f"#{n} promotes {dev} straight to {main}, skipping {staging}: what lands was never accepted "
                           f"there.\n       → fix it with:  gh pr edit {n} --base {staging}  (then make promote TO=main)")
-        elif (head, base) in promotions:
+        elif promotion:
             m, oid = TESTED.search(pr.get("body") or ""), pr.get("headRefOid") or ""
             to = "staging" if base == staging else "main"
             if not m:
@@ -102,7 +112,7 @@ def flow_checks(prs, st, graves, avisos, notas):
             else:
                 notas.append(f"#{n} promotion {head} → {base}, head = tested SHA {m.group(1)[:7]}: merge it with a merge "
                              f"commit. — {titulo}")
-        elif head_kind in backmerges:
+        elif backmerge:
             what = "drift fix" if head_kind == (staging, dev) else "back-merge"
             notas.append(f"#{n} {what} {head} → {base}: merge it with a merge commit. — {titulo}")
             continue  # «behind» is the point of a back-merge: dev is ahead of main by its unpromoted work
@@ -110,6 +120,10 @@ def flow_checks(prs, st, graves, avisos, notas):
             if base != main:
                 graves.append(f"#{n} is a hotfix on `{base}`: a hotfix starts from {main} and goes to {main} "
                               f"(then make backmerge).\n       → fix it with:  gh pr edit {n} --base {main}")
+        elif on_release:
+            if head.startswith(("feature/", "feat/")):
+                graves.append(f"#{n} is a feature on `{base}`: a release branch takes only fixes and docs, no new features.\n"
+                              f"       → fix it with:  gh pr edit {n} --base {dev}")
         elif base in (staging, main):
             graves.append(f"#{n} is a change PR on `{base}`, which skips the flow: changes go to `{dev}` and reach "
                           f"{base} by promotion (make promote).\n       → fix it with:  gh pr edit {n} --base {dev}")
@@ -198,9 +212,9 @@ def main():
 
     # Collisions: two open PRs touching the same file.
     por_archivo = defaultdict(list)
-    etapas = {flujo["dev"], flujo["staging"], flujo["main"]} if flujo else set()
+    etapas = {b for b in (flujo["dev"], flujo["staging"], flujo["main"]) if b} if flujo else set()
     for pr in prs:
-        if pr["headRefName"] in etapas or pr["headRefName"].startswith("backmerge/") and etapas:
+        if pr["headRefName"] in etapas or pr["headRefName"].startswith(("backmerge/", "release/")) and etapas:
             continue  # a promotion or back-merge carries the changes' files by design: not a collision between sessions
         for f in pr.get("files") or []:
             ruta = f.get("path") if isinstance(f, dict) else f
