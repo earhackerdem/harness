@@ -202,6 +202,9 @@ printf '\n--- AC4 body (as the fake gh received it) ---\n%s\n---\n' "$B"
 ghreset
 expect "AC4 a hostile name is written literally" 0 promote --to main --accepted-by 'x `$(id)`' --dry-run -- '`\$(id)`'
 has "$(bf promote --to main --accepted-by 'x `$(id)`' --dry-run)" 'uid=' && no "AC4 … and nothing executed" || ok "AC4 … and nothing executed"
+# found by the review: the make recipe interpolated the value into the shell line, so backticks ran and a quote broke out
+(cd "$R" && make -s promote TO=main ACCEPTED_BY="x \`touch $T/pwned-bt\` \"; touch $T/pwned-q; echo \"" VERSION="\`touch $T/pwned-v\`" DRY_RUN=1 >/dev/null 2>&1)
+[ ! -e "$T/pwned-bt" ] && [ ! -e "$T/pwned-q" ] && [ ! -e "$T/pwned-v" ] && ok "AC4 make promote passes ACCEPTED_BY and VERSION as data, never as shell" || no "AC4 make promote passes ACCEPTED_BY and VERSION as data, never as shell"
 merge_on_origin shop main stage
 git -C "$W" checkout -q 20.0; git -C "$W" pull -q --ff-only 2>/dev/null
 printf '# fragments (one per change)\n' > "$W/changelog.d/README.md"; git -C "$W" commit -qam "docs: changelog README"; git -C "$W" push -q origin 20.0 2>/dev/null
