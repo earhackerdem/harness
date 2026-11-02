@@ -38,6 +38,7 @@ Commands: none — the change is scripts and text; there is no system to start.
 | AC1.7 | permission | `.claude/settings.json` and `harness.json` before and after `economy` + `default` | byte-identical; `git status --porcelain` empty | pending | validation/check.txt |
 | AC1.8 | dependency | `ANTHROPIC_MODEL=opus`, `DISABLE_TELEMETRY=1`, `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` set | one `warning:` line naming each of the four variables | pending | validation/check.txt |
 | AC1.9 | happy | bare `make model-profile` after `economy` | prints `model: sonnet` and `advisorModel: opus` | pending | validation/check.txt |
+| AC1.10 | permission | `economy` with `.claude/` not writable (found trying to break it beyond the table) | exit 2 with a message, no `Traceback`, the file byte-identical | pending | validation/check.txt |
 Not applicable: interruption — one read and one write of a small file, and running it again gives the same file (AC1.4).
 
 ### AC2 — Documented with the numbers and with what nobody knows yet

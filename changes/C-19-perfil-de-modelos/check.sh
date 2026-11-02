@@ -75,7 +75,10 @@ t "AC1.5 broken JSON exits 2, file untouched"   "[ '$rc' = 2 ] && cmp -s '$L' '$
 hasnt "AC1.5 … with no traceback"               "$out" "Traceback"
 printf '[]\n' > "$L"; out=$(mp economy); rc=$?
 t "AC1.5 a JSON that is not an object exits 2"  "[ '$rc' = 2 ] && [ \"\$(cat '$L')\" = '[]' ]"
-printf '{"permissions": {"allow": ["Bash(ls)"]}}\n' > "$L"
+printf '{"permissions": {"allow": ["Bash(ls)"]}}\n' > "$L"; cp "$L" "$T/local.ok"
+chmod 500 "$P/.claude"; out=$(mp economy); rc=$?; chmod 700 "$P/.claude"
+t "AC1.10 an unwritable .claude/: exit 2, file untouched" "[ '$rc' = 2 ] && cmp -s '$L' '$T/local.ok'"
+hasnt "AC1.10 … with no traceback"              "$out" "Traceback"
 git -C "$P" worktree add -q -b improve/x "$T/.wt-proj-x" main
 out=$(MP_CWD="$T/.wt-proj-x" mp economy); rc=$?
 t "AC1.6 from a worktree: the main checkout's file" "[ '$rc' = 0 ] && [ \"\$(key '$L' model)\" = '\"sonnet\"' ]"
@@ -260,8 +263,9 @@ t "AC7.1 AGENTS.md map: docs models"                     "grep -E '^docs/' '$R/A
 t "AC7.1 CLAUDE.md § Agents: browser-runner"             "gq '$R/CLAUDE.md' 'browser-runner'"
 t "AC7.1 docs/epe-cycle.md: docs/models.md"              "gq '$R/docs/epe-cycle.md' 'docs/models.md'"
 t "AC7.1 make help lists model-profile"                  "make -s -C '$R' help 2>/dev/null | grep -q model-profile"
-t "AC7.2 VERSION 0.4.8"                                  "[ \"\$(cat '$R/VERSION')\" = 0.4.8 ]"
-t "AC7.2 harness.json 0.4.8"                             "grep -q '\"harness_version\": \"0.4.8\"' '$R/harness.json'"
+# ≥ 0.4.8, not equal: C-20 and C-21 bump it after this one
+t "AC7.2 VERSION ≥ 0.4.8"                                "python3 -c 'import sys;v=tuple(map(int,open(sys.argv[1]).read().split(\".\")));sys.exit(v<(0,4,8))' '$R/VERSION'"
+t "AC7.2 harness.json ≥ 0.4.8"                           "python3 -c 'import json,sys;v=tuple(map(int,json.load(open(sys.argv[1]))[\"harness_version\"].split(\".\")));sys.exit(v<(0,4,8))' '$R/harness.json'"
 t "AC7.3 changelog fragment"                             "[ -f '$R/changelog.d/2026-11-02-model-profile.md' ]"
 t "AC7.3 meta-improvement applied"                       "grep -lx 'status: applied' '$R'/memory/meta-improvements/2026-11-02-*.md | grep -q ."
 t "AC7.4 skills-check passes"                            "python3 '$R/scripts/skills-check.py'"
