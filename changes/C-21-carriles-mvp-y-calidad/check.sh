@@ -496,6 +496,45 @@ t "C8 docs cite the page that says it (Lovable TanStack, Bolt Figma)" "grep -q '
 out=$(cd "$T/s-mvp" && TO=quality make -s track 2>&1); has "O1 a TO exported by the shell does not switch: status" "$out" "Track: mvp"
 ES="$T/rv-es"; mkdir -p "$ES/product"; printf '# PRD — e\n## 3. Requisitos no funcionales\n| ID | A | M | P | S |\n|---|---|---|---|---|\n| NFR-001 | usabilidad | a → b → c | M | x |\n## 4. Épicas\n### E1 — v\n- US-01 Como cajero, quiero vender, para bajar el stock.\n  - AC1 — V: Dado stock 10, Cuando vende 2, Entonces ve 8.\n' > "$ES/product/prd.md"
 (cd "$ES" && python3 "$DP" >/dev/null 2>&1); has "O2 a Spanish NFR heading is read" "$(cat "$ES/product/design-prompt.md" 2>/dev/null)" "NFR-001"
-t "AC7 the scripts compile"                  "python3 -m py_compile '$TR' '$DP' '$R/.claude/hooks/_track.py'"
+# merged with C-20 (main at 0.4.9): the switch against the real flow. No push: the remote is a bare clone, updated by fetch
+F2="$T/m-flow"; proj "$F2" '{"track": "mvp", "tests": ["tests/"]}'; python3 "$TR" --root "$F2" set --to mvp >/dev/null 2>&1
+change "$F2" C-01-alta mvp; gitc "$F2" add -A; gitc "$F2" commit -qm base2
+out=$(cd "$F2" && make -s track TO=quality APPROVED_BY="Ana López" 2>&1); rc=$?
+[ "$rc" = 0 ] && ok "M1 the switch runs" || no "M1 the switch runs (rc $rc: $out)"
+gitc "$F2" add -A; gitc "$F2" commit -qm switch; git -C "$F2" branch dev main; git -C "$F2" branch staging main
+git clone -q --bare "$F2" "$T/m-flow.git" 2>/dev/null; git -C "$F2" remote add origin "$T/m-flow.git"; git -C "$F2" fetch -q origin; git -C "$F2" switch -q dev
+out=$(cd "$F2" && make -s flow 2>&1); rc=$?
+[ "$rc" = 0 ] && has "M1 what the switch writes is valid for make flow" "$out" "dev → staging → main" || no "M1 make flow (rc $rc: $out)"
+syncdev() { gitc "$F2" add -A; gitc "$F2" commit -qm "$1"; git -C "$T/m-flow.git" fetch -q "$F2" "+dev:dev"; git -C "$F2" fetch -q origin; }
+happy "$F2" C-01-alta; syncdev "feat: alta"
+out=$(cd "$F2" && make -s promote TO=staging DRY_RUN=1 2>&1); rc=$?
+[ "$rc" != 0 ] && has "M2 no checks yet: make promote asks for them" "$out" "branch_flow.checks is not set" || no "M2 promote without checks (rc $rc: $out)"
+setjson "$F2" 'd["branch_flow"]["checks"]=["true"]'; syncdev "chore: checks"
+out=$(cd "$F2" && make -s promote TO=staging DRY_RUN=1 2>&1); rc=$?
+[ "$rc" = 0 ] && has "M3 checks declared: the dry run opens dev → staging" "$out" "would open dev → staging" || no "M3 promote dry run (rc $rc: $out)"
+has "M3 … and its body says what the MVP change deferred" "$out" "deferred (track mvp"
+printf '| Change | Criteria | Owed | Status |\n|---|---|---|---|\n| changes/C-01-alta | AC1 | x | paid by C-09 |\n' > "$F2/product/debt.md"; syncdev "chore: paid"
+out=$(cd "$F2" && make -s promote TO=staging DRY_RUN=1 2>&1); rc=$?
+[ "$rc" != 0 ] && has "M4 the debt marked paid with no break cases: the promotion refuses" "$out" "C-01-alta" || no "M4 paid debt still promotes (rc $rc: $out)"
+C2="$T/m-coll"; proj "$C2" '{"track": "mvp"}'; python3 "$TR" --root "$C2" set --to mvp >/dev/null 2>&1
+git -C "$C2" update-ref refs/remotes/origin/dev HEAD; git -C "$C2" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/dev; cp "$C2/harness.json" "$T/m-coll.json"
+out=$(cd "$C2" && make -s track TO=quality APPROVED_BY="Ana" 2>&1); rc=$?
+[ "$rc" = 1 ] && has "M5 a default branch called dev is not a valid flow: refused" "$out" "more than one stage" || no "M5 collision (rc $rc: $out)"
+t "M5 … and nothing written" "cmp -s '$T/m-coll.json' '$C2/harness.json' && ! grep -q 'quality' '$C2/product/track.md'"
+setjson "$Q" 'd["branch_flow"]={"dev":"dev","staging":"dev","main":"main","checks":[]}'
+out=$(cd "$Q" && python3 "$TR" check 2>&1); rc=$?
+[ "$rc" = 1 ] && has "M6 track-check uses the flow's own validator" "$out" "more than one stage" || no "M6 validator (rc $rc: $out)"
+setjson "$Q" 'd["branch_flow"]={"dev":"dev","staging":"staging","main":"main","checks":[]}'
+for f in "$R/docs/tracks.md" "$K/track/SKILL.md" "$R/changes/C-21-carriles-mvp-y-calidad/story.md" "$R/changes/C-21-carriles-mvp-y-calidad/evidence.md"; do
+  t "M7 no stale «C-20 not merged»: ${f#$R/}" "! grep -qE 'until C-20 is merged|C-20 is not in|need PR #14' '$f'"
+done
+for w in "make flow" "make promote TO=staging"; do t "M7 docs/tracks.md says what runs now: $w" "grep -qF '$w' '$R/docs/tracks.md'"; t "M7 the track skill too: $w" "grep -qF '$w' '$K/track/SKILL.md'"; done
+for f in "$R/changes/C-21-carriles-mvp-y-calidad/story.md" "$R"/memory/decisions/D19-*.md; do
+  t "M8 Saúl's decision, literal and dated: ${f#$R/}" "grep -q 'MVP con pruebas de caso feliz' '$f' && grep -q '2026-11-02' '$f'"
+done
+for f in "$R/changes/C-21-carriles-mvp-y-calidad/evidence.md" "$R/memory/journal/2026-11-02-tracks-mvp-quality.md" "$R/changes/C-21-carriles-mvp-y-calidad/exploration.md"; do
+  t "M9 C-10, C-12 and C-13 are not called red: ${f#$R/}" "! grep -qE 'C-10.*(WRONG|red)|already red' '$f'"
+done
+t "AC7 the scripts compile"                "python3 -m py_compile '$TR' '$DP' '$R/.claude/hooks/_track.py'"
 t "AC7 epe-new.sh bash -n, no sed -i"          "bash -n '$R/scripts/epe-new.sh' && ! grep -q 'sed -i' '$R/scripts/epe-new.sh'"
 exit $fail
