@@ -8,6 +8,13 @@ content block of a message); the last tool and the last text; the result (turns,
 each permission denial (a forbidden command the child tried); the session id (for `claude -p --resume <id>`); a warning if the checkout ended on another branch or dirty.
 --final adds the child's final message (its delivery contract); --session prints only the session id. Exit 1 if the child
 does not exist.
+
+One run (a launch or a resume) can hold several `result` events: a notification that wakes the child after its report gets a
+reply of its own. Measured on odoo-harness's transcripts (C-19, 2026-11-01, Claude Code 2.1.303): `num_turns` and
+`duration_ms` are per result, so the run's are summed; `total_cost_usd` is the session's cumulative total, repeated by every
+result and carried over a `--resume`, so the run's cost is its last total minus the last total before it (summing gave
+«85 to 105 USD» for children that cost ~25). --final prints the last result that reads like a report (more than 3 lines and
+more than 1 turn), then the later short replies.
 """
 import collections
 import json
@@ -42,6 +49,18 @@ def label(tool):
     return ("%s %s" % (tool.get("name"), str(what).replace("\n", " ")[:120])).strip()
 
 
+def short(result):
+    """A reply, not a report: 3 lines or fewer, or a single turn."""
+    return len((result.get("result") or "").strip().splitlines()) <= 3 or (result.get("num_turns") or 0) <= 1
+
+
+def cost(result):
+    try:
+        return float(result.get("total_cost_usd") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     final = "--final" in sys.argv[1:]
@@ -58,12 +77,20 @@ def main():
     m = meta(stem + ".meta")
 
     seen, usage, tools = set(), collections.Counter(), collections.Counter()
-    last_text, last_tool, result, session = "", "", None, ""
+    last_text, last_tool, results, session = "", "", [], ""
     try:  # after a resume, only this run: the previous run's result is still earlier in the same file
         offset = 0 if only_session else int(m.get("offset") or 0)
     except ValueError:
         offset = 0
+    prior = None  # the last result before this run: its cumulative cost is where this run's started
     with open(path, "rb") as f:
+        for raw in f.read(offset).splitlines() if offset else []:
+            try:
+                ev = json.loads(raw.decode("utf-8", "replace"))
+            except ValueError:
+                continue
+            if isinstance(ev, dict) and ev.get("type") == "result":
+                prior = ev
         f.seek(offset)
         for raw in f:
             try:
@@ -88,7 +115,8 @@ def main():
                         tools[c.get("name")] += 1
                         last_tool = label(c)
             elif ev.get("type") == "result":
-                result = ev
+                results.append(ev)
+    result = results[-1] if results else None
 
     if only_session:  # for `orchestrate.sh resume`
         print(session)
@@ -106,13 +134,18 @@ def main():
     print("last tool: %s" % (last_tool or "none"))
     print("last text: %s" % (last_text.replace("\n", " ")[-400:] or "none"))
     if result:
-        print("RESULT: %s%s · %s turns · %.1f min · %.2f USD" % (
-            result.get("subtype"), " (is_error)" if result.get("is_error") else "", result.get("num_turns"),
-            (result.get("duration_ms") or 0) / 60000.0, result.get("total_cost_usd") or 0))
-        for d in result.get("permission_denials") or []:
-            inp = d.get("tool_input") or {}
-            what = inp.get("command") or inp.get("file_path") or ""
-            print("denied: %s %s" % (d.get("tool_name"), str(what).replace("\n", " ")[:160]))
+        total = cost(result)
+        # a total below the previous one means the counter restarted: the run's own total is then its cost
+        run_cost = total - cost(prior) if prior is not None and cost(prior) <= total else total
+        print("RESULT: %s%s · %s turns · %.1f min · %.2f USD%s" % (
+            result.get("subtype"), " (is_error)" if result.get("is_error") else "",
+            sum(r.get("num_turns") or 0 for r in results), sum(r.get("duration_ms") or 0 for r in results) / 60000.0,
+            run_cost, " this run (%.2f USD the session in total)" % total if prior is not None else ""))
+        for r in results:
+            for d in r.get("permission_denials") or []:
+                inp = d.get("tool_input") or {}
+                what = inp.get("command") or inp.get("file_path") or ""
+                print("denied: %s %s" % (d.get("tool_name"), str(what).replace("\n", " ")[:160]))
     elif "rc" in m:
         print("ended without a result event (rc %s): read the first lines of %s.err" % (m["rc"], stem))
     elif m.get("pid") and not alive(m["pid"]):
@@ -133,8 +166,17 @@ def main():
     if err:
         print("stderr: %d lines (first: %s)" % (len(err), err[0][:160]))
     if final and result:
+        reports = [i for i, r in enumerate(results) if not short(r)]
+        first = reports[-1] if reports else len(results) - 1
+        if not reports:
+            print("⚠️ no result of this run looks like a report (all ≤ 3 lines or 1 turn): the child may have ended its turn "
+                  "waiting; resume it with a follow-up that asks for the delivery contract")
         print("")
-        print(result.get("result") or "")
+        print(results[first].get("result") or "")
+        for r in results[first + 1:]:
+            print("")
+            print("--- later reply (%s turn(s)):" % (r.get("num_turns") or 0))
+            print(r.get("result") or "")
     return 0
 
 
