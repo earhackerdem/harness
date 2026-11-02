@@ -1,0 +1,218 @@
+ok     AC1 status exits 0 (mvp)
+ok     AC1 names the lane (mvp)
+ok     AC1 mvp: red before green deferred
+ok     AC1 mvp: break categories deferred
+ok     AC1 mvp: … the happy case stays
+ok     AC1 mvp: branch flow off
+ok     AC1 mvp: NFR budget recorded
+ok     AC1 status exits 0 (quality)
+ok     AC1 names the lane (quality)
+ok     AC1 quality: red before green on
+ok     AC1 quality: break categories required
+ok     AC1 quality: branch flow expected
+ok     AC1 quality: NFR budget proven
+ok     AC1 make track prints the same
+ok     AC1 no track: everything as before
+ok     AC1 no harness.json: no lane
+ok     AC1 track "rapido" → exit 1 naming the lanes
+ok     AC1 track 3 → exit 1 naming the lanes
+ok     AC1 track "" → exit 1 naming the lanes
+ok     AC1 «MVP » is read as mvp
+ok     AC1 harness.json not JSON → exit 1 naming it
+ok     AC1 … without a traceback
+ok     AC2 mvp: tdd-check exits 0
+ok     AC2 … with the SKIPPED line
+ok     AC2 … naming product/debt.md
+ok     AC2 mvp: happy-only validation is ready
+ok     AC2 … listing the deferred categories
+ok     AC2 … boundary among them
+ok     AC2 … invalid among them
+ok     AC2 … zero-many among them
+ok     AC2 … interruption among them
+ok     AC2 … permission among them
+ok     AC2 … dependency among them
+ok     AC2 … the ready line says so
+ok     AC2 STAGE=cases in mvp: written, categories deferred
+ok     AC2 quality: tdd-check refuses as today
+ok     AC2 quality: validation NOT ready
+ok     AC2 … naming the categories
+ok     AC2 mvp, story without **Track:** → not relaxed
+ok     AC2 … the gate says how to stamp it
+ok     AC2 quality + open MVP debt row → relaxed
+ok     AC2 … once paid, not relaxed
+ok     AC2 epe-new stamps mvp
+ok     AC2 … right under **Triage:**
+ok     AC2 epe-new stamps quality
+ok     AC2 epe-new without a lane: no line
+ok     AC2 epe-new STORY= copy stamped too
+ok     AC2 SessionStart names the lane
+ok     AC2 … what it defers
+ok     AC2 … and the MVP gate command
+ok     AC2 … with a profile too
+ok     AC2 … and the person
+ok     AC2 without _track.py the hook still prints the person
+ok     AC2 no lane: no lane line
+ok     AC3 incomplete quality → exit 1
+ok     AC3 … names branch_flow
+ok     AC3 … as C-20's
+ok     AC3 … names harness.json → tests
+ok     AC3 … names the technical brief
+ok     AC3 … names US-02 without a criterion
+ok     AC3 complete quality → ready
+ok     AC3 … the Spanish criterion (Dado/Cuando/Entonces) counted
+ok     AC3 branch_flow without checks → declare them
+ok     AC3 checks: [] declares none, accepted
+ok     AC3 branch_flow not an object is named
+ok     AC3 a criterion without Then is named
+ok     AC3 open debt is a warning, listed
+ok     AC3 mvp without a mock is named
+ok     AC3 … nor a design prompt
+ok     AC3 mvp does not ask for tests
+ok     AC3 mvp does not ask for branch_flow
+ok     AC3 mvp with PRD, mock and prompt → ready
+ok     AC3 a design prompt older than the PRD is stale
+ok     AC4 no APPROVED_BY → refused
+ok     AC4 … harness.json unchanged
+ok     AC4 APPROVED_BY only exported by the shell → refused
+ok     AC4 APPROVED_BY=«» → refused
+ok     AC4 APPROVED_BY=«  » → refused
+ok     AC4 … still unchanged
+ok     AC4 with APPROVED_BY on the command line → switched
+ok     AC4 harness.json → track is quality
+ok     AC4 branch_flow added, no checks
+ok     AC4 the ledger row
+ok     AC4 debt lists C-01-alta
+ok     AC4 debt lists C-02-baja
+ok     AC4 debt skips a quality change
+ok     AC4 … both open
+ok     AC4 the output names the next steps (branches, checks)
+ok     AC4 twice → already quality
+ok     AC4 … nothing written
+ok     AC4 quality → mvp refused
+ok     AC4 TO=fast refused
+ok     AC4 … nothing written by either
+ok     AC4 an existing branch_flow is kept
+ok     AC4 NO_FLOW → no branch_flow
+ok     AC4 … and the reason in the ledger
+ok     AC4 a hand edit → track-check names the mismatch
+ok     AC4 … and the session line warns
+ok     AC4 … the switch still asks for APPROVED_BY
+ok     AC4 a hostile name is written verbatim
+ok     AC4 … and nothing ran
+ok     AC4 a switch in a worktree leaves the main checkout alone
+ok     AC4 … and writes the worktree's harness.json and ledger
+ok     AC4 … status there reads the worktree's lane
+ok     AC4 first lane, no ledger, no git → exit 0
+ok     AC4 … ledger created with none → mvp
+ok     AC4 … «no commit» outside a repo
+ok     AC5 design-prompt exits 0
+ok     AC5 names US-01
+ok     AC5 names US-02
+ok     AC5 names US-03
+ok     AC5 criterion verbatim: AC1 — Venta simple
+ok     AC5 criterion verbatim: AC2 — Sin stock
+ok     AC5 criterion verbatim: AC1 — Precio
+ok     AC5 criterion verbatim: AC1 — Cierre
+ok     AC5 the roles (cajero)
+ok     AC5 the roles (encargada)
+ok     AC5 usability NFR in
+ok     AC5 accessibility NFR in
+ok     AC5 reliability NFR out
+ok     AC5 mock data only
+ok     AC5 a badge per actionable element
+ok     AC5 … with the criterion id
+ok     AC5 the mock does not choose the production stack
+ok     AC5 a note for Claude Artifacts
+ok     AC5 a note for v0
+ok     AC5 a note for Lovable
+ok     AC5 a note for Bolt
+ok     AC5 a note for Figma Make
+ok     AC5 a note for Google Stitch
+ok     AC5 one fenced prompt
+ok     AC5 two runs, the same bytes
+ok     AC5 make design-prompt writes it
+ok     AC5 a story with no criterion named on stderr
+ok     AC5 … generated with a marker
+ok     AC5 no roles file: roles from «As a …» (cajero)
+ok     AC5 … (encargada, from «As an»)
+ok     AC5 … (cliente, from «Como …, quiero»)
+ok     AC5 no PRD → exit 2
+ok     AC5 PRD without stories → exit 1
+ok     AC5 a fence inside a criterion does not break the prompt's (4 backticks)
+ok     AC5 --prd and --out
+ok     AC5 a CRLF PRD: same stories, no carriage return in the prompt
+ok     AC6 track skill exists
+ok     AC6 skills-check passes for it
+ok     AC6 symlink in .claude/skills
+ok     AC6 the track skill names: mvp
+ok     AC6 the track skill names: quality
+ok     AC6 the track skill names: make design-prompt
+ok     AC6 the track skill names: Claude Artifact
+ok     AC6 the track skill names: product/prototipos/
+ok     AC6 the track skill names: APPROVED_BY
+ok     AC6 the track skill names: never delegated
+ok     AC6 the track skill names: product/debt.md
+ok     AC6 the track skill names: branch_flow
+ok     AC6 the track skill names: make track-check
+ok     AC6 the track skill names: boring
+ok     AC6 the track skill names: /product-tech-brief
+ok     AC6 the track skill names: /product-prd
+ok     AC6 the track skill names: /product-discovery
+ok     AC6 triage output has a Track: line
+ok     AC6 triage asks MVP or Quality
+ok     AC6 PRD template: criteria under a story
+ok     AC6 product-prd: criteria in the PRD
+ok     AC6 tech brief: innovation tokens
+ok     AC6 tech brief: versions at a dated source
+ok     AC6 tech brief: the team's stack still first
+ok     AC6 discovery: Claude Artifact + make design-prompt
+ok     AC6 epe-2-plan: the mvp lane
+ok     AC6 epe-3-execute: the mvp lane
+ok     AC6 epe-autopilot: the MVP gate is never delegated
+ok     AC6 no stack named as a default: .agents/skills/product-prd/template.md
+ok     AC6 no stack named as a default: .agents/skills/product-tech-brief/template.md
+ok     AC6 no stack named as a default: .agents/skills/epe-0-new/templates/development/story.md
+ok     AC6 no stack named as a default: .agents/skills/track/SKILL.md
+ok     AC6 no stack named as a default: docs/tracks.md
+ok     AC6 nothing of Odoo in scripts/track.py
+ok     AC6 nothing of Odoo in scripts/design-prompt.py
+ok     AC6 nothing of Odoo in .claude/hooks/_track.py
+ok     AC6 nothing of Odoo in .agents/skills/track/SKILL.md
+ok     AC6 nothing of Odoo in docs/tracks.md
+ok     AC7 AGENTS.md skill table
+ok     AC7 AGENTS.md product layer
+ok     AC7 AGENTS.md map (harness.json line)
+ok     AC7 skills README
+ok     AC7 docs/tracks.md
+ok     AC7 docs/epe-cycle.md
+ok     AC7 Makefile recipe track
+ok     AC7 Makefile recipe track-check
+ok     AC7 Makefile recipe design-prompt
+ok     AC7 _config.py key list
+ok     AC7 CLAUDE.md hooks table: profile.py says the lane
+ok     AC7 hint fires: quiero un MVP rápido
+ok     AC7 hint fires: ¿qué carril usamos?
+ok     AC7 hint fires: switch the project to the quality track
+ok     AC7 hint silent: revisa el PR 12
+ok     AC7 hint silent: fix a typo in the README
+ok     AC7 hint silent: track the bug in the log
+ok     AC7 research cites github.com/bmad-code-org/BMAD-METHOD
+ok     AC7 research cites mcfunley.com/choose-boring-technology
+ok     AC7 research cites boringtechnology.club
+ok     AC7 research cites v0.app/docs
+ok     AC7 research cites docs.lovable.dev
+ok     AC7 research cites support.bolt.new
+ok     AC7 research cites help.figma.com
+ok     AC7 research cites github.com/google-labs-code
+ok     AC7 research cites code.claude.com/docs/en/artifacts
+ok     AC7 research cites [VERIFIED]
+ok     AC7 research cites [OPINION]
+ok     AC7 research cites 2026-11-02
+ok     AC7 D19
+ok     AC7 D10 and D11 point to D19
+ok     AC7 VERSION ≥ 0.5.0
+ok     AC7 harness.json ≥ 0.5.0
+ok     AC7 changelog fragment
+ok     AC7 meta-improvement applied
+ok     AC7 the scripts compile
+ok     AC7 epe-new.sh bash -n, no sed -i

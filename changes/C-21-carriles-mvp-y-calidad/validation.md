@@ -27,11 +27,11 @@ Commands: none — the lane is three python3 scripts and two gates; there is no 
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC1.1 | happy | `track.py status` with `"track": "mvp"` and with `"track": "quality"` | `red before green (make tdd-check): deferred` in mvp, `: on` in quality; the break categories, `branch_flow` and the NFR budget rows each with their state; exit 0 | pending | |
-| AC1.2 | zero-many | no `track` key; no `harness.json` at all | «no lane: everything as before 0.5.0», exit 0 | pending | |
-| AC1.3 | invalid | `"track": "rapido"`; `"track": 3`; `"track": ""` | names `track` and the two lanes «mvp» and «quality», exit 1 | pending | |
-| AC1.4 | boundary | `"track": "MVP "` (capitals, trailing space) | read as `mvp` | pending | |
-| AC1.5 | dependency | `harness.json` that is not JSON | exit 1 naming `harness.json`, no traceback | pending | |
+| AC1.1 | happy | `track.py status` with `"track": "mvp"` and with `"track": "quality"` | `red before green (make tdd-check): deferred` in mvp, `: on` in quality; the break categories, `branch_flow` and the NFR budget rows each with their state; exit 0 | PASS | validation/check.txt |
+| AC1.2 | zero-many | no `track` key; no `harness.json` at all | «no lane: everything as before 0.5.0», exit 0 | PASS | validation/check.txt |
+| AC1.3 | invalid | `"track": "rapido"`; `"track": 3`; `"track": ""` | names `track` and the two lanes «mvp» and «quality», exit 1 | PASS | validation/check.txt |
+| AC1.4 | boundary | `"track": "MVP "` (capitals, trailing space) | read as `mvp` | PASS | validation/check.txt |
+| AC1.5 | dependency | `harness.json` that is not JSON | exit 1 naming `harness.json`, no traceback | PASS | validation/check.txt |
 Not applicable: interruption — a read-only one-shot command; permission — no roles: it reads a file the person owns.
 
 ### AC2 — MVP relaxes the test gates out loud, per change
@@ -40,13 +40,13 @@ Not applicable: interruption — a read-only one-shot command; permission — no
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC2.1 | happy | an mvp project, active change stamped mvp, no `test:` commit: `make tdd-check`; its `validation.md` with only happy cases: `make validation-check` | exit 0 with `tdd-check: SKIPPED (track mvp)` naming `product/debt.md`; «ready for the human» and `deferred (track mvp)` naming the six categories | pending | |
-| AC2.2 | permission | the same change in a quality project (no debt row) | tdd-check exit 1 «no `test:` commit»; validation «NOT ready» naming the six | pending | |
-| AC2.3 | invalid | an mvp project, a story with no `**Track:**` line | not relaxed; the gate says how to stamp it (`**Track:** mvp`) | pending | |
-| AC2.4 | boundary | a quality project, story stamped mvp, its `product/debt.md` row `open`; then `paid by C-09` | relaxed while open («MVP debt»); not relaxed once paid | pending | |
-| AC2.5 | zero-many | `make epe-new` in an mvp, a quality and a no-lane project; with `STORY=` | `**Track:** mvp — …` under `**Triage:**`; `**Track:** quality — …`; no line; the copied story stamped too | pending | |
-| AC2.6 | dependency | the SessionStart profile hook in an mvp project, with and without `profile.env`; `_track.py` missing | a line naming «Track mvp», what is deferred and `make track TO=quality`; without the module, the hook still prints the person | pending | |
-| AC2.7 | interruption | `STAGE=cases` on the happy-only validation in mvp | «cases written», the categories deferred | pending | |
+| AC2.1 | happy | an mvp project, active change stamped mvp, no `test:` commit: `make tdd-check`; its `validation.md` with only happy cases: `make validation-check` | exit 0 with `tdd-check: SKIPPED (track mvp)` naming `product/debt.md`; «ready for the human» and `deferred (track mvp)` naming the six categories | PASS | validation/check.txt |
+| AC2.2 | permission | the same change in a quality project (no debt row) | tdd-check exit 1 «no `test:` commit»; validation «NOT ready» naming the six | PASS | validation/check.txt |
+| AC2.3 | invalid | an mvp project, a story with no `**Track:**` line | not relaxed; the gate says how to stamp it (`**Track:** mvp`) | PASS | validation/check.txt |
+| AC2.4 | boundary | a quality project, story stamped mvp, its `product/debt.md` row `open`; then `paid by C-09` | relaxed while open («MVP debt»); not relaxed once paid | PASS | validation/check.txt |
+| AC2.5 | zero-many | `make epe-new` in an mvp, a quality and a no-lane project; with `STORY=` | `**Track:** mvp — …` under `**Triage:**`; `**Track:** quality — …`; no line; the copied story stamped too | PASS | validation/check.txt |
+| AC2.6 | dependency | the SessionStart profile hook in an mvp project, with and without `profile.env`; `_track.py` missing | a line naming «Track mvp», what is deferred and `make track TO=quality`; without the module, the hook still prints the person | PASS | validation/check.txt |
+| AC2.7 | interruption | `STAGE=cases` on the happy-only validation in mvp | «cases written», the categories deferred | PASS | validation/check.txt |
 
 ### AC3 — Quality asks for what it promises
 1. Read the `ok     AC3` lines of `validation/check.txt`.
@@ -54,12 +54,12 @@ Not applicable: interruption — a read-only one-shot command; permission — no
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC3.1 | happy | quality with `branch_flow` (+ `checks`), `tests`, an NFR budget row, every story with Given/When/Then | `make track-check` exit 0, «ready» | pending | |
-| AC3.2 | zero-many | quality with no `branch_flow`, `tests: []`, no technical brief, US-02 without criteria | exit 1 naming the four, `branch_flow` as C-20's | pending | |
-| AC3.3 | boundary | `branch_flow` without `checks`; `checks: []`; a criterion with Given and When but no Then | «declare its checks»; `[]` accepted (declares none); the incomplete criterion named | pending | |
-| AC3.4 | invalid | `branch_flow: "dev"` (not an object); the PRD's criteria in Spanish (Dado/Cuando/Entonces) | «branch_flow must be an object»; the Spanish criterion counted (exit 0 when the rest is ready) | pending | |
-| AC3.5 | state | quality with two open debt rows | exit 0 when the rest is ready, «⚠ 2 MVP debt row(s) open» | pending | |
-| AC3.6 | dependency | mvp readiness: no mock; then a mock and a design prompt older than the PRD | «no mock in product/prototipos/»; «stale: run make design-prompt» | pending | |
+| AC3.1 | happy | quality with `branch_flow` (+ `checks`), `tests`, an NFR budget row, every story with Given/When/Then | `make track-check` exit 0, «ready» | PASS | validation/check.txt |
+| AC3.2 | zero-many | quality with no `branch_flow`, `tests: []`, no technical brief, US-02 without criteria | exit 1 naming the four, `branch_flow` as C-20's | PASS | validation/check.txt |
+| AC3.3 | boundary | `branch_flow` without `checks`; `checks: []`; a criterion with Given and When but no Then | «declare its checks»; `[]` accepted (declares none); the incomplete criterion named | PASS | validation/check.txt |
+| AC3.4 | invalid | `branch_flow: "dev"` (not an object); the PRD's criteria in Spanish (Dado/Cuando/Entonces) | «branch_flow must be an object»; the Spanish criterion counted (exit 0 when the rest is ready) | PASS | validation/check.txt |
+| AC3.5 | state | quality with two open debt rows | exit 0 when the rest is ready, «⚠ 2 MVP debt row(s) open» | PASS | validation/check.txt |
+| AC3.6 | dependency | mvp readiness: no mock; then a mock and a design prompt older than the PRD | «no mock in product/prototipos/»; «stale: run make design-prompt» | PASS | validation/check.txt |
 Not applicable: interruption — read-only; permission — no roles: it reads the person's own files.
 
 ### AC4 — The switch is explicit, human, and recorded
@@ -68,15 +68,15 @@ Not applicable: interruption — read-only; permission — no roles: it reads th
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC4.1 | happy | an mvp project with two stamped changes: `make track TO=quality APPROVED_BY="Ana López"` | track `quality`; `branch_flow` with `dev`, `staging`, `main`, no `checks`; a ledger row with «mvp», «quality», «Ana López» and HEAD's sha7; debt rows for both changes, `open` | pending | |
-| AC4.2 | permission | `make track TO=quality` with no `APPROVED_BY`; with `APPROVED_BY` only exported by the shell | exit 1, «MVP approved» is a person's gate; `harness.json` unchanged | pending | |
-| AC4.3 | invalid | `TO=mvp` from quality; `TO=fast` | refused, exit 1, nothing written | pending | |
-| AC4.4 | interruption | `TO=quality` twice; a `branch_flow` that already exists; `NO_FLOW="no staging server"` | the second says «already quality», nothing written; the existing flow kept; no flow and the reason in the ledger | pending | |
-| AC4.5 | state | hand edit of `harness.json` to quality while the ledger says mvp; then `make track TO=quality` without a name | `make track-check` exit 1 naming the mismatch, the session line warns; the switch still asks for `APPROVED_BY` | pending | |
-| AC4.6 | hostile-string | a name with a backtick command, double quotes and `$HOME` in `APPROVED_BY` | the name verbatim in the ledger, the backtick command never run (no file it would create) | pending | |
-| AC4.7 | zero-many | first lane of a project with no ledger: `TO=mvp` | ledger created, its row «none» → «mvp», exit 0 | pending | |
-| AC4.8 | boundary | `APPROVED_BY=""` and `APPROVED_BY="  "` on the command line | refused like no name, exit 1 | pending | |
-Not applicable: dependency — no service: git is used only to read HEAD (no git: «no commit» written instead, AC4.7 runs outside a repo too).
+| AC4.1 | happy | an mvp project with two stamped changes: `make track TO=quality APPROVED_BY="Ana López"` | track `quality`; `branch_flow` with `dev`, `staging`, `main`, no `checks`; a ledger row with «mvp», «quality», «Ana López» and HEAD's sha7; debt rows for both changes, `open` | PASS | validation/check.txt |
+| AC4.2 | permission | `make track TO=quality` with no `APPROVED_BY`; with `APPROVED_BY` only exported by the shell | exit 1, «MVP approved» is a person's gate; `harness.json` unchanged | PASS | validation/check.txt |
+| AC4.3 | invalid | `TO=mvp` from quality; `TO=fast` | refused, exit 1, nothing written | PASS | validation/check.txt |
+| AC4.4 | interruption | `TO=quality` twice; a `branch_flow` that already exists; `NO_FLOW="no staging server"` | the second says «already quality», nothing written; the existing flow kept; no flow and the reason in the ledger | PASS | validation/check.txt |
+| AC4.5 | state | hand edit of `harness.json` to quality while the ledger says mvp; then `make track TO=quality` without a name | `make track-check` exit 1 naming the mismatch, the session line warns; the switch still asks for `APPROVED_BY` | PASS | validation/check.txt |
+| AC4.6 | hostile-string | a name with a backtick command, double quotes and `$HOME` in `APPROVED_BY` | the name verbatim in the ledger, the backtick command never run (no file it would create) | PASS | validation/check.txt |
+| AC4.7 | zero-many | first lane of a project with no ledger: `TO=mvp` | ledger created, its row «none» → «mvp», exit 0 | PASS | validation/check.txt |
+| AC4.8 | boundary | `APPROVED_BY=""` and `APPROVED_BY="  "` on the command line | refused like no name, exit 1 | PASS | validation/check.txt |
+| AC4.9 | dependency | the switch run inside a git worktree on its own branch (found by the agent's pass beyond the table) | the main checkout's `harness.json` unchanged; the worktree's `harness.json` says `"quality"` and its ledger has the row | FIXED 14782c2 (red 8180dce) | validation/check.txt |
 
 ### AC5 — The design prompt is generated from the PRD
 1. Run `make design-prompt PRD=changes/C-21-carriles-mvp-y-calidad/validation/prd-ejemplo.md` and open `product/design-prompt.md`
@@ -85,12 +85,13 @@ Not applicable: dependency — no service: git is used only to read HEAD (no git
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC5.1 | happy | the fixture PRD (2 epics, US-01..US-03 with criteria, usability, accessibility and reliability NFRs) and `roles-permisos.md` | one fenced prompt with every `US-0n` and every criterion verbatim, the roles, the usability and accessibility NFRs, not the reliability one, «mock data only», badges with criterion ids, «does not choose the production stack»; a note for each of the six tools | pending | |
-| AC5.2 | boundary | run twice | the same bytes (`cmp`) | pending | |
-| AC5.3 | invalid | US-02 without criteria | named on stderr, still generated with «(no acceptance criteria yet)» | pending | |
-| AC5.4 | zero-many | no PRD; a PRD with no stories | exit 2; exit 1 | pending | |
-| AC5.5 | dependency | no `roles-permisos.md` | roles taken from the «As a …» of each story | pending | |
-| AC5.6 | hostile-string | a criterion with a three-backtick fence inside | the prompt's own fence is 4 backticks, longer than any inside | pending | |
+| AC5.1 | happy | the fixture PRD (2 epics, US-01..US-03 with criteria, usability, accessibility and reliability NFRs) and `roles-permisos.md` | one fenced prompt with every `US-0n` and every criterion verbatim, the roles, the usability and accessibility NFRs, not the reliability one, «mock data only», badges with criterion ids, «does not choose the production stack»; a note for each of the six tools | PASS | validation/check.txt |
+| AC5.2 | boundary | run twice | the same bytes (`cmp`) | PASS | validation/check.txt |
+| AC5.3 | invalid | US-02 without criteria | named on stderr, still generated with «(no acceptance criteria yet)» | PASS | validation/check.txt |
+| AC5.4 | zero-many | no PRD; a PRD with no stories | exit 2; exit 1 | PASS | validation/check.txt |
+| AC5.5 | dependency | no `roles-permisos.md` | roles taken from the «As a …» of each story | PASS | validation/check.txt |
+| AC5.6 | hostile-string | a criterion with a three-backtick fence inside | the prompt's own fence is 4 backticks, longer than any inside | PASS | validation/check.txt |
+| AC5.7 | invalid | the PRD saved with Windows line endings (CRLF), found by the agent's pass beyond the table | `US-03` in the prompt and no carriage return in it | PASS | validation/check.txt |
 Not applicable: interruption — a one-shot write, and running it again gives the same bytes (AC5.2); permission — no roles: it reads
 the person's PRD and writes next to it.
 
@@ -100,8 +101,8 @@ the person's PRD and writes next to it.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC6.1 | happy | greps over `track`, `triage`, `product-*`, `epe-2-plan`, `epe-3-execute`, `epe-autopilot` and the PRD/tech-brief templates | each says what the criterion lists; `skills-check` passes; symlink | pending | |
-| AC6.2 | invalid | grep for stack names over the new and changed templates | only inside «e.g.» lists or tool notes | pending | |
+| AC6.1 | happy | greps over `track`, `triage`, `product-*`, `epe-2-plan`, `epe-3-execute`, `epe-autopilot` and the PRD/tech-brief templates | each says what the criterion lists; `skills-check` passes; symlink | PASS | validation/check.txt |
+| AC6.2 | invalid | grep for stack names over the new and changed templates | only inside «e.g.» lists or tool notes | PASS | validation/check.txt |
 Not applicable: boundary — instructions, no input; zero-many — instructions, no input; interruption — instructions, nothing runs;
 permission — instructions, no roles; dependency — instructions, AC1-AC5 run what they describe.
 
@@ -111,8 +112,8 @@ permission — instructions, no roles; dependency — instructions, AC1-AC5 run 
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC7.1 | happy | greps over AGENTS.md, skills README, docs, Makefile, `_config.py`, research, D19, VERSION, changelog, meta-improvement | each present; 0.5.0 | pending | |
-| AC7.2 | invalid | the hint over «revisa el PR 12» and «fix a typo in the README» | the hint does not fire (exit «0 matches») | pending | |
-| AC7.3 | boundary | the hint over «quiero un MVP rápido», «¿qué carril usamos?», «switch the project to the quality track» | the hint fires (`track`) | pending | |
+| AC7.1 | happy | greps over AGENTS.md, skills README, docs, Makefile, `_config.py`, research, D19, VERSION, changelog, meta-improvement | each present; 0.5.0 | PASS | validation/check.txt |
+| AC7.2 | invalid | the hint over «revisa el PR 12» and «fix a typo in the README» | the hint does not fire (exit «0 matches») | PASS | validation/check.txt |
+| AC7.3 | boundary | the hint over «quiero un MVP rápido», «¿qué carril usamos?», «switch the project to the quality track» | the hint fires (`track`) | PASS | validation/check.txt |
 Not applicable: zero-many — documentation, no input; interruption — documentation, nothing runs; permission — documentation, no
 roles; dependency — documentation, the hint is a regex AC7.2-AC7.3 run.
