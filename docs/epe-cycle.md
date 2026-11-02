@@ -46,6 +46,11 @@ gate and fixer, archives, and reports the assumptions to veto. Step 7 and the me
 worktree, with a forbidden list taken from `harness.json`. It waits with a heartbeat (every wait returns within 15 min:
 FINISHED, STALLED or HEARTBEAT), reads progress as a few lines, and verifies each PR before reporting.
 
+**Three long-lived branches** (`harness.json → branch_flow`): the change PR of step 4 goes to the dev branch, and the
+work reaches staging and main by promotion PRs, each with its gate (`make promote`, `/promote`): suites and the agent-run
+validation before staging, a person's acceptance and the changelog before main. Hotfix from main, back down by
+`make backmerge`. Detail: [branch-flow.md](branch-flow.md).
+
 ## Guardrails (they don't depend on anyone remembering)
 - `supervised` profile (`make profile`): without an approved plan, `code` isn't edited; push to protected branches,
   force and merge are blocked. `autonomous` profile: the same ones warn.

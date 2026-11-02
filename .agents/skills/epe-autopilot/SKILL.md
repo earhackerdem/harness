@@ -21,16 +21,18 @@ merged into their bases, not into `main`), so step 0 now checks it.
 | the review gate: confirm / reject / defer each finding | delete data the person did not point at; create repos or resources outside the repo |
 | be the fixer of what was confirmed (`/epe-5-apply`) | contradict `memory/decisions/` or a `memory/closed/` verdict silently |
 | answer its own open questions with the least risky option | push to a third-party or public repo the project rules do not already authorize |
+| open the change PR against the dev branch (`branch_flow`) | accept a change in staging (`make promote TO=main ACCEPTED_BY=…` takes a person's word, `/promote`) |
 
 **Stop and ask** only when: the next step is irreversible outside the PR; two readings of the request lead to
 materially different products; a decision or closed verdict would have to change; credentials or a paid resource are
 needed. Anything else: decide, write the assumption in `story.md § Notes`, keep going.
 
 ## Procedure
-0. **Preflight.** Clean tree (if not yours, stop). `git fetch`; check the PRs the person says were merged actually
-   reached the default branch (`git merge-base --is-ancestor <head> origin/main`): a PR merged into another PR's
-   branch does not. If something is stranded, open the PR that lands it first and say so. Branch from the default
-   branch (or from the stranded branch, with the PR **based on the default branch**, never stacked).
+0. **Preflight.** Clean tree (if not yours, stop). `git fetch`; the base is `python3 scripts/branch-flow.py base --ref`
+   (the dev branch under `harness.json → branch_flow`, `main` for a `hotfix/*`, the default branch otherwise). Check
+   the PRs the person says were merged actually reached it (`git merge-base --is-ancestor <head> <base>`): a PR merged
+   into another PR's branch does not. If something is stranded, open the PR that lands it first and say so. Branch
+   from the base (or from the stranded branch, with the PR **based on the base**, never stacked).
 1. **Triage** (`/triage`): the lowest rung that fits. "nothing" → edit, verify, PR, report; no ceremony.
 2. **Story** (`/epe-0-new`): criteria in Given/When/Then with concrete data **measured now**, not remembered; a
    `§ Notes` list "Assumptions by delegation" (each one: what was decided and why the other option lost).

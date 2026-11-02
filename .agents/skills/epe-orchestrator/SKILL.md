@@ -38,7 +38,9 @@ The main session spent a few thousand tokens per child: the brief, the progress 
 1. **Where each child runs.** Put one child in the main checkout: the one that needs its local resources (Docker,
    ports, data that git ignores). Every other child gets its own worktree:
    `bash scripts/orchestrate.sh worktree <slug> <type>/<slug> [--link <ignored path>]...`. That creates `../.wt-<repo>-<slug>`.
-   The leading «.» keeps it out of listings of the projects folder. The branch is new, cut from the default branch.
+   The leading «.» keeps it out of listings of the projects folder. The branch is new, cut from
+   `python3 scripts/branch-flow.py base --ref` (the dev branch under `harness.json → branch_flow`, the default branch
+   otherwise), and the child's PR targets the same base.
    - A worktree has nothing that git ignores: no `.env`, no `.claude/profile.env`, no data folders. The script
      symlinks `.env` and the profile, plus each `--link`, from the main checkout. A `dir/` pattern in `.gitignore`
      does not ignore a symlink to a directory, so the script adds `/<path>` to `info/exclude` whenever

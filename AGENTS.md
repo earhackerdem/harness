@@ -99,7 +99,9 @@ is not permission to refuse or to moralize.
   PR body faithful if the scope changes (`gh pr edit`); don't stack PRs (if the base isn't deleted on merge, GitHub
   doesn't retarget the one on top); `make check-prs` before merging. Selective staging: never `git add -A` with
   someone else's work in the tree (there's a hook). Straight to `main` only for trivial things and memory entries,
-  announcing it.
+  announcing it. With `harness.json → branch_flow` (dev → staging → main) the change PR goes to dev
+  (`python3 scripts/branch-flow.py base`) and each promotion is its own PR with its gate (`make promote`, `/promote`,
+  `docs/branch-flow.md`); a person's acceptance in staging is never delegated.
 - **Memory in the repo, not in your head**, one file per record so parallel branches never conflict on it:
   decisions → `memory/decisions/D<n>-slug.md` (`make decision-next`); verified facts → `memory/research/<topic>.md`;
   work → `memory/journal/YYYY-MM-DD-slug.md` (the Stop hook reminds you); half-formed ideas →
@@ -134,10 +136,10 @@ and do the improvement upstream and bring it in before the next phase or story. 
 
 ## Repo map
 ```
-harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter)
+harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter), branch_flow (dev → staging → main)
 AGENTS.md             these rules (single source) · CLAUDE.md, .cursor/, .github/, .agents/rules/: per-IDE bridges (docs/ides.md)
-Makefile              recipes: doctor · profile · epe-new · epe-status · tdd-check · validation-check · orchestrate · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board
-.agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-orchestrator · epe-memory · session-retro · produce-content · product-* · codebase-context
+Makefile              recipes: doctor · profile · epe-new · epe-status · tdd-check · validation-check · orchestrate · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board · flow · promote · hotfix · backmerge
+.agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-orchestrator · epe-memory · session-retro · produce-content · product-* · codebase-context · promote
 .claude/skills/       only symlinks to .agents/skills/* (make skills-link)
 .claude/hooks/        profile · session-guard · inbox · gate-plan · guard-tests · guard-commands · guard-git-add · guard-review-brief · lint · check-journal · memory-compaction · skill-nudge
 .claude/agents/       cold-reader (where a reader without context stumbles) · dod-checker (checklist against artifact) · tester · implementer (development tasks, see epe-3-execute)
@@ -158,6 +160,7 @@ scripts/              what the Makefile runs
 | writing content for an audience (content flavor) | `produce-content` (inside explore and execute) |
 | one request taken all the way to a reviewed PR, the person delegating the gates ("don't stop") | `epe-autopilot` (merge stays human) |
 | several large requests, or a context already full: each one to a headless child that runs `epe-autopilot` | `epe-orchestrator` (`scripts/orchestrate.sh`; every wait has a 15-min heartbeat) |
+| promoting dev → staging → main, a hotfix, a back-merge (`harness.json → branch_flow`) | `promote` (`make flow · promote · hotfix · backmerge`) |
 | reviewing a PR or a finished piece | `epe-4-review` → `epe-5-apply` |
 | closing a session, compacting, change of belief | `epe-memory` |
 | retro on how the work went | `session-retro` |

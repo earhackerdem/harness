@@ -12,7 +12,8 @@ argument-hint: [change path; defaults to .epe/active] [phase N to run a single p
 - Load every skill listed in `harness.json → phase_skills.execute` (the project's domain skills: dev loop, how to
   run and verify in this stack, house rules). Their recipes replace the generic "run the suite" below.
 - Git anchor: `git status` and `git log --oneline -5`. If there is someone else's WIP, do not touch or commit it.
-  Create `feat|fix|docs/<slug>` from the agreed base branch (if unclear, ask).
+  Create `feat|fix|docs/<slug>` from the base `python3 scripts/branch-flow.py base --ref` prints: the dev branch under
+  `harness.json → branch_flow` (`main` for a `hotfix/*`), the default branch otherwise (if unclear, ask).
 
 **Read once.** `story.md`, `plan.md`, `tasks.md` and the Interface contract are read at the start; per task you
 re-read nothing but the ticket's lines. `product/` and `memory/` were digested by the plan; do not re-open them
@@ -116,8 +117,9 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
   under each criterion with every result filled, and `make validation-check` → ready.
 - `memory/journal/YYYY-MM-DD-<slug>.md`: who → intent → what was done → verification (numbers) → debt. Attribute
   by name and role from the profile.
-- PR with `gh pr create` using `.github/pull_request_template.md`. Push your branch **only if asked**. If the PR
-  already exists and the scope changed, `gh pr edit --body`.
+- PR with `gh pr create --base "$(python3 scripts/branch-flow.py base)"` using `.github/pull_request_template.md`:
+  under `branch_flow` a change PR goes to dev, never to staging or main (those arrive by promotion, `/promote`). Push
+  your branch **only if asked**. If the PR already exists and the scope changed, `gh pr edit --body`.
 
 ## Forbidden in this phase
 - Merging, deploying, pushing to protected branches, `--force`, deleting others' branches. `guard-commands.py`
