@@ -193,7 +193,10 @@ only, as before.
 | AC11.1 | happy | `tag` after a release merged, no `VERSION`, a fragment with `· 2.1.0 ·` | annotated `v2.1.0` on origin at `origin/main`, message holds the fragment (revised: no version from a release branch) | pending | validation/check.txt |
 | AC11.2 | state | `tag` again; `tag --version 2.1.0` after new commits | exit 0 «nothing to tag»; exit 1 «exists» | pending | validation/check.txt |
 | AC11.3 | invalid | `--version nope`; no version anywhere | exit 1 `nope`; exit 1 `VERSION=` | pending | validation/check.txt |
-| AC11.4 | boundary | a `VERSION` file with `2.2.0`; then both a `· 3.0.0 ·` and a `· 3.1.0 ·` | `v2.2.0`; `v3.1.0` (revised: the fragment's own case is AC11.1) | pending | validation/check.txt |
+| AC11.4 | boundary | a `VERSION` file with `2.2.0`; then `5.0.0` in the file with both a `· 3.0.0 ·` and a `· 3.1.0 ·` | `v2.2.0`; `v3.1.0` (revised: the fragment's own case is AC11.1) | pending | validation/check.txt |
+| AC11.8 | boundary | `VERSION=` over a fragment; a fragment below the last tag; `· 11.0.0-rc1 ·`; `· 11.0.0 ·` beside it (found by the last pass) | `v10.5.0`; exit 1 `VERSION=`; `v11.0.0-rc1`; `v11.0.0` | pending | validation/check.txt |
+| AC11.9 | state | a floating `v1` at main's tip; a tag only on this machine; a failing local pre-push hook (found by the last pass) | still `v11.0.0`; exit 1 «only on this machine»; `v12.0.0` on origin | pending | validation/check.txt |
+| AC11.10 | hostile-string | a fragment line starting with `#`; `VERSION=7.7.7` exported in the shell (found by the last pass) | the line stays in the message; no `v7.7.7` | pending | validation/check.txt |
 | AC11.5 | zero-many | `--dry-run`; no `branch_flow` | prints `v…`, no tag on origin; exit 2 «no branch_flow» | pending | validation/check.txt |
 | AC11.6 | dependency | origin rejects the push (a read-only remote) | exit 1, and no local tag left behind | pending | validation/check.txt |
 | AC11.7 | happy | `status` with commits on `main` since the tag | names the tag and the count, `make tag`, and that note alone keeps exit 0 | pending | validation/check.txt |

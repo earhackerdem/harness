@@ -80,8 +80,8 @@ toma el flujo de main, staging y dev, y toma lo mejor de GitFlow».
 `release/*` as a stage and its gates are gone). Given `{"dev": "20.0", "staging": "stage", "main": "main"}`, When `make flow` runs,
 Then it names `20.0 → stage → main`; `base` prints `20.0` on `feature/x`, on `fix/y` and on `release/1.4.0`, and `main` on `hotfix/z`.
 Given a Gitflow shape, `{"model": "gitflow", "dev": "develop", "main": "main"}`, Then `make flow` exits 2 naming `branch_flow.staging`.
-A push to `release/1.4.0` is not blocked unless the project lists it, `orchestrate.sh deny` has no `release/*`, and pushes of
-`feature/x`, `fix/y` and `hotfix/z` pass.
+With `protected_branches: ["main"]`, a push to `release/1.4.0` is not blocked (the default list does hold `release`, as it did before
+C-20), `orchestrate.sh deny` has no `release/*`, and pushes of `feature/x`, `fix/y` and `hotfix/z` pass.
 
 **AC10 — The hotfix's back-merge is mandatory** (revised: AC10 was the release branch as the staging stage; what remains of it is
 Gitflow's hotfix). Given a hotfix merged into `origin/main` that `stage` and `20.0` lack, When `make promote TO=staging` or
@@ -111,8 +111,11 @@ AGENTS.md and `epe-3-execute` name `feature/`; no client name of any project any
   with behaviour (its base is main). A change PR with another prefix still passes `check-prs`: `feat/`, `docs/` and `improve/`
   are in use.
 - **Left out of Gitflow, with the reason in the doc:** `release/*`, `support/*`, the `git-flow` extension.
-- History is not rewritten: the `gitflow` model is in the branch's commits (f93f428) and leaves in its own; a squash on merge would
-  hide it, a merge commit would keep it. Either is fine.
+- History is not rewritten: the `gitflow` model is in the branch's commits (f93f428) and leaves in its own.
+- **Escalated to Saúl Pérez, not decided here:** the commit c6d66a2 on this public branch holds, in a memory note, a folder name from a
+  client-repos directory; 4715ea2 took it out of the tree, so no diff shows it, but `git log -p` does. Removing it needs a force
+  push (never delegated) or a squash on merge plus GitHub purging the PR's refs. A plain merge commit would carry it into `main`'s
+  history.
 
 **Assumptions by delegation** (Saúl Pérez, author, via `/epe-autopilot` from a headless orchestrator):
 - **Promote the exact tested branch, not a copy.** The promotion PR's head is the stage branch itself (`20.0 → stage`,
