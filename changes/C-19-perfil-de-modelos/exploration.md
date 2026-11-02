@@ -22,8 +22,8 @@ Date: 2026-11-02 · Base branch: `main` (b50fd61, 0.4.7) · Explored by: Claude 
 | AC7 | 🟡 Partial | AGENTS.md map `:143` (agents), `:147` (docs), CLAUDE.md § Agents, Makefile help | one line each, version, changelog, meta-improvement |
 
 ## 3. Measured now (empirical before documentary)
-**odoo-harness's real transcripts** (`/Users/sehnhack/projects/dicconsultores/odoo-harness/.harness/orchestrate/`, read
-2026-11-02 with a throwaway python one-liner, `result` events only):
+**odoo-harness's real transcripts** (`odoo-harness/.harness/orchestrate/`, ignored by git there, read 2026-11-02 with a
+throwaway python one-liner, `result` events only):
 
 | Child | Run | Results (turns · min · `total_cost_usd` · lines of `result`) |
 |---|---|---|

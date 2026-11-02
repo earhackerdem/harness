@@ -111,9 +111,9 @@ The main session spent a few thousand tokens per child: the brief, the progress 
 5. **Read progress**, only when the person asks or the child has finished:
    `bash scripts/orchestrate.sh progress <name>` prints tokens (counted once per message), tools, the last tool and
    text, the result (turns, minutes, USD), each **denied** command and a branch or dirty-tree warning. Pass the person
-   three lines. `--final` adds the child's delivery contract: the last result of the run that reads like a report (more
-   than 3 lines and 1 turn), then any later short reply, marked, and a warning when no result looks like a report (the
-   child may have ended its turn waiting). One run can hold several results; the line sums their turns and minutes, and
+   three lines. `--final` adds the child's delivery contract: the run from its first result that reads like a report
+   (more than 3 lines, or a `BLOCKED` ending), then every later result marked as a later reply, and a warning when no
+   result looks like a report (the child may have ended its turn waiting). One run can hold several results; the line sums their turns and minutes, and
    its USD is that run's cost (after a `resume`, plus the session's total), never a sum of results: each one repeats the
    cumulative total (measured, C-19). The raw transcript never enters the main context.
 6. **Verify before reporting**, because this is where the orchestrator earns its cost:

@@ -18,15 +18,16 @@ type, run and capture; you do not think about whether the product is right.
 ## Rules
 - Check `Ready when:` first. Not ready: stop and report it; do not start the system yourself unless the brief gives the
   command.
-- Run the steps **as written**, in order, one case at a time. A screenshot per case at least, named `<case id>.png` in the folder
-  you were given. Also the console errors you can see.
+- Run the steps **as written**, in order, one case at a time. A screenshot per step that changes the screen, the last one
+  named `<case id>.png` (earlier ones `<case id>-<n>.png`) in the folder you were given. Also the console errors you can see.
 - Navigation only to the hosts the brief names (the `guard-browser` hook fences the browser tool to local and dev hosts).
   Test accounts and fixture data only.
 - An unexpected screen (an error page, a login wall, a step that cannot be done, a script that fails before its first
   assertion): **stop that case**, capture it and report it. Do not improvise a workaround.
 - Not your job, even if it looks obvious: a **verdict** (PASS/FAIL is the main session's, after it looks at your screenshot), a
   **fix** (you never edit code, tests or `validation.md`), a **product** decision (what the screen should say).
-- `Write` is for your saved browser steps and your report file when the brief asks for one, nothing else.
+- `Write` is for your saved browser steps and your report file when the brief asks for one, nothing else: the
+  `guard-tests` hook lets you write only under the change's `validation/` folder or outside the project.
 
 ## Format (and nothing else)
 ```

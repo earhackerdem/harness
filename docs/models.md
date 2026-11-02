@@ -15,8 +15,14 @@ make model-profile                  # shows what that file says
   checkout's, which is the one Claude Code reads there. It never touches the committed `.claude/settings.json`: a project does not
   pick your model.
 - New sessions pick it up. `/status` shows which settings files loaded; `--model`, `ANTHROPIC_MODEL` and a managed setting still
-  win over the file, and the script warns when `ANTHROPIC_MODEL`, `DISABLE_TELEMETRY`, `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` or
-  `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is set.
+  win over the file. The script warns when something set in your shell undoes the profile: `ANTHROPIC_MODEL`; any of the
+  four variables that turn feature-flag fetching off, and with it the advisor (`DISABLE_TELEMETRY`, `DISABLE_GROWTHBOOK`,
+  `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`); `CLAUDE_CODE_DISABLE_ADVISOR_TOOL`; a third-party provider
+  (`CLAUDE_CODE_USE_BEDROCK`, `_VERTEX`, `_FOUNDRY`, `_ANTHROPIC_AWS`); and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`.
+- A model or advisor you set by hand in that file is never lost: `economy` refuses to replace it (exit 2) unless you pass
+  `FORCE=1`, and `default` removes only the values `economy` wrote.
+- `/advisor` and a `/model` choice saved as default write your **user settings** (`~/.claude/settings.json`), which the local
+  file outranks: after `economy`, `/advisor off` lasts for that session only. To leave the profile, `MODELS=default`.
 - Headless children (`/epe-orchestrator`) read the same file unless `ORCH_MODEL` / `ORCH_ADVISOR` say otherwise.
 
 ## What was measured (odoo-harness, 2026-11-01, n = 1 per arm)
@@ -28,10 +34,12 @@ The same client case (5 requirements, a replica instance, headless), once per co
 | B1 | Sonnet + Opus advisor + Haiku forced on every subagent | 6.32 USD (−68 %) | 51.8 M | 3 · 26 |
 | C1 | Opus + Haiku forced on every subagent | 9.04 USD (−54 %) | 78.5 M | 4 · 19 |
 
-- The cost fell to a third or a half; **the tokens did not** (C1 used 51 % more: Haiku took more turns for the same clicks). What
-  fell is the price per token.
-- **Both Haiku arms verified less** than A1 (3 and 4 scenarios against 7). That is why the profile does not force Haiku: review,
-  exploration and code need to reason, so they keep the main model.
+- The cost fell to a third or a half; **the tokens did not** (B1 the same as A1; C1 +52 %, while applying 12 steps against
+  A1's 18). What fell is the price per token.
+- **Both Haiku arms verified less** than A1 (3 and 4 scenarios against 7). B1 also changed the main model, so its drop cannot be
+  put on Haiku alone; C1 kept Opus and still dropped. [OPINION] That is reason enough not to force Haiku: review, exploration
+  and code need to reason, so they keep the main model.
+- B1 beat C1 on cost (6.32 vs 9.04 USD) and on applied steps (19 vs 12), not on scenarios (3 vs 4) or criteria covered.
 - n = 1 per arm. Agent runs vary a lot between runs: these are trends, not effect sizes.
 
 ## What nobody knows yet
@@ -48,8 +56,10 @@ The same client case (5 requirements, a replica instance, headless), once per co
   only for mains ranked at or below it, so never for Sonnet 5.5.
 - Subagents inherit the configured advisor and apply the same pairing check against their own model: a Haiku 5.5
   `browser-runner` may consult Opus too, which costs.
-- On a subscription, advisor usage counts against the plan's limits (`/usage` includes it). It is off when `DISABLE_TELEMETRY` is
-  set (it needs feature-flag fetching) and with `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`. Experimental, Anthropic API only.
+- On a subscription, advisor usage counts against the plan's limits (`/usage` includes it). It needs feature-flag fetching, so
+  it is off under `DISABLE_TELEMETRY`, `DISABLE_GROWTHBOOK`, `DO_NOT_TRACK` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, on a
+  third-party provider and in a Claude apps gateway session; `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` turns it off too.
+  Experimental, Anthropic API only.
 
 ## The clicks agent
 `browser-runner` (`.claude/agents/browser-runner.md`, `model: haiku`) runs browser or Playwright steps that are already written

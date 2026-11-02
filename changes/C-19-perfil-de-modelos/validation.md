@@ -58,7 +58,7 @@ Not applicable: interruption — one write through a temp file and a rename (a k
 | AC2.2 | boundary | grep for the unmeasured: «not measured» next to `browser-runner`, the Pro limit «not known» | both sentences present in `docs/models.md` | PASS | validation/check.txt |
 | AC2.3 | dependency | grep for each source URL (`/docs/en/advisor`, `/sub-agents`, `/settings-reference`, `/model-config`) with `2026-11-02` | each of the four URLs and `2026-11-02` present in the research note | PASS | validation/check.txt |
 | AC2.4 | invalid | grep the docs for a claim the sources contradict: «Haiku can't be an advisor» without the 4.5/5.5 nuance | absent; the Sonnet 5.5 pairing (Fable, Opus 5 or later, Sonnet 5.5) present | PASS | validation/check.txt |
-| AC2.5 | invalid | grep both docs for the advisor-off variables, a Haiku-can't-advise line without «4.5», «same clicks», `/advisor` vs user settings, an absolute `/Users/` path (found by the review) | `DISABLE_GROWTHBOOK`, `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` present; the three wrong lines absent; the `/advisor` line names «user settings» | pending | validation/check.txt |
+| AC2.5 | invalid | grep both docs for the advisor-off variables, a Haiku-can't-advise line without «4.5», «same clicks», `/advisor` vs user settings, an absolute home-folder path (found by the review) | `DISABLE_GROWTHBOOK`, `DO_NOT_TRACK`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` present; the three wrong lines absent; the `/advisor` line names «user settings» | pending | validation/check.txt |
 Not applicable: zero-many — two fixed documents; interruption — nothing runs; permission — public text in the repo.
 
 ### AC3 — A Haiku agent for clicks, and only for clicks

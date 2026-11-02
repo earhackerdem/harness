@@ -17,8 +17,11 @@ Claude Code's docs, read again on 2026-11-02.
   `browser-runner`), which is **not measured** yet.
 
 ### What the numbers say, and what they do not
-- **Fact:** the price per token falls, the tokens do not (B1 51.8 M vs A1 51.6 M; C1 +51 %: Haiku needs more turns for the same
-  clicks). Both Haiku arms verified less than A1. Sonnet + advisor beat Opus + Haiku in its only run.
+- **Fact:** the price per token falls, the tokens do not (B1 51.8 M vs A1 51.6 M; C1 78.5 M, +52 %, the source rounds it to
+  51 %, while applying 12 steps against A1's 18). Both Haiku arms verified less than A1 (B1 also changed the main model, so
+  its drop is not Haiku's alone). B1 beat C1 on cost and applied steps (19 vs 12), not on scenarios (3 vs 4) or ✅ (11 vs 13).
+- **[OPINION]** (the source's): Haiku needed more turns, and Opus spent more fixing what Haiku left half done. Subagent turns
+  were not measured.
 - **Fact:** how each model weighs against a Pro plan's limit is **not known**: the limits are shared between Claude and Claude
   Code and the help centre does not give a weight per model. If the limit tracks price, the saving on the plan is like the
   saving in USD; if it counted raw tokens, it would be zero or negative. Measured with `/usage` on a Pro account.
@@ -34,11 +37,14 @@ Claude Code's docs, read again on 2026-11-02.
   Opus 5 or later and Sonnet 5.5. «Haiku 4.5 can call the advisor but can't act as one»; Haiku 5.5 can advise only mains ranked
   at or below it, so never a Sonnet 5.5 main. «Subagents inherit the configured advisor and apply the same pairing check against
   their own model» (a Haiku 5.5 subagent may consult Opus too). On subscription plans «advisor usage counts toward your plan's
-  usage limits». It needs feature-flag fetching: off under `DISABLE_TELEMETRY`; `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` disables
-  it. Experimental, Anthropic API only (not Amazon Bedrock, Claude Platform on AWS, Google Cloud's Agent Platform or
+  usage limits». It needs feature-flag fetching, which is skipped under `DISABLE_GROWTHBOOK`, `DISABLE_TELEMETRY`,
+  `DO_NOT_TRACK` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, on a third-party provider (`CLAUDE_CODE_USE_BEDROCK`,
+  `_VERTEX`, `_FOUNDRY`, `_ANTHROPIC_AWS`) and in a Claude apps gateway session (env-vars, § Features that need feature-flag
+  fetching); `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` disables it. `/advisor` saves to `~/.claude/settings.json`, which a local
+  file outranks. Experimental, Anthropic API only (not Amazon Bedrock, Claude Platform on AWS, Google Cloud's Agent Platform or
   Microsoft Foundry).
-- **Source:** https://code.claude.com/docs/en/advisor and https://code.claude.com/docs/en/settings-reference (`advisorModel`) ·
-  consulted 2026-11-02
+- **Source:** https://code.claude.com/docs/en/advisor, https://code.claude.com/docs/en/settings-reference (`advisorModel`) and
+  https://code.claude.com/docs/en/env-vars · consulted 2026-11-02
 - **Confidence:** [VERIFIED]
 - **Re-check if:** the advisor leaves «experimental»; the pairing table changes with a new model.
 

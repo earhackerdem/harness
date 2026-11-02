@@ -13,8 +13,8 @@ One run (a launch or a resume) can hold several `result` events: a notification 
 reply of its own. Measured on odoo-harness's transcripts (C-19, 2026-11-01, Claude Code 2.1.303): `num_turns` and
 `duration_ms` are per result, so the run's are summed; `total_cost_usd` is the session's cumulative total, repeated by every
 result and carried over a `--resume`, so the run's cost is its last total minus the last total before it (summing gave
-«85 to 105 USD» for children that cost ~25). --final prints the last result that reads like a report (more than 3 lines and
-more than 1 turn), then the later short replies.
+«85 to 105 USD» for children that cost ~25). --final prints the run from its first result that reads like a report (more
+than 3 lines, or a BLOCKED ending), then every later result marked as a later reply.
 """
 import collections
 import json
@@ -50,8 +50,9 @@ def label(tool):
 
 
 def short(result):
-    """A reply, not a report: 3 lines or fewer, or a single turn."""
-    return len((result.get("result") or "").strip().splitlines()) <= 3 or (result.get("num_turns") or 0) <= 1
+    """A reply, not a report: 3 lines or fewer and not a BLOCKED ending (a report can take one turn after a resume)."""
+    text = (result.get("result") or "").strip()
+    return len(text.splitlines()) <= 3 and not text.startswith("BLOCKED")
 
 
 def cost(result):
@@ -166,11 +167,12 @@ def main():
     if err:
         print("stderr: %d lines (first: %s)" % (len(err), err[0][:160]))
     if final and result:
+        # from the FIRST result that reads like a report: a later one, short or long, never hides it
         reports = [i for i, r in enumerate(results) if not short(r)]
-        first = reports[-1] if reports else len(results) - 1
+        first = reports[0] if reports else len(results) - 1
         if not reports:
-            print("⚠️ no result of this run looks like a report (all ≤ 3 lines or 1 turn): the child may have ended its turn "
-                  "waiting; resume it with a follow-up that asks for the delivery contract")
+            print("⚠️ no result of this run looks like a report (all ≤ 3 lines, none BLOCKED): the child may have ended its "
+                  "turn waiting; resume it with a follow-up that asks for the delivery contract")
         print("")
         print(results[first].get("result") or "")
         for r in results[first + 1:]:

@@ -92,9 +92,11 @@ merge rewrites them). The summary counts `PASS`/`FIXED`/`ESCALATED` and names th
 - **The browser tool** (Claude in Chrome or the IDE's), when the project has no Playwright: the steps taken are saved under
   `validation/` with the screenshots. Navigation is fenced to local and dev hosts (`guard-browser.py`).
 - **Neither at hand**: those cases are `ESCALATED` with that reason, and the wrap-up says so.
-- **Who clicks**: either way, the clicks can go to the `browser-runner` agent (`.claude/agents/`, `model: haiku`). It runs the
-  steps already written and reports what it saw per case; the main session still looks at every screenshot and writes `Agent
-  result`. That Haiku only clicks is a guess not yet measured (docs/models.md).
+- **Who clicks**: in Claude Code, the clicks (a Playwright `Run:`, or Claude in Chrome's steps) can go to the `browser-runner`
+  agent (`.claude/agents/`, `model: haiku`); other IDEs have no agents, so their main session clicks. It runs the steps
+  already written and reports what it saw per case, writing only under `validation/` (`guard-tests.py`); the main session
+  still looks at every screenshot and writes `Agent result`. That Haiku only clicks is a guess not yet measured
+  (docs/models.md).
 
 ## What the gate proves, and what it cannot
 It proves that every criterion of the story has its cases, that each category was tried or excused with a reason, that every
