@@ -49,26 +49,20 @@ def classify_others(others, cwd):
             break
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from _config import base_refs, load
+        from _config import base_refs, load, merged_into
         cfg = load(cwd)
-    except Exception:
-        base_refs = cfg = None
+    except Exception:  # a forked _config.py without the C-20 helpers: everything LIVE
+        return others, []
     live, zombies = [], []
     for p, b in others:
         if not b or b == "(detached)":
             live.append((p, b))
             continue
         try:
-            target = ((base_refs(cfg, b, cwd) if cfg else None) or [base])[0]
-            if target is None:
-                live.append((p, b))
-                continue
-            # merged = reached the base through a merge: an ancestor that is not on the base's first-parent line (a fresh
-            # branch's tip is; scripts/worktrees.py `merged` says why the old «own commits» test never fired)
-            r = subprocess.run(["git", "merge-base", "--is-ancestor", b, target], cwd=cwd, capture_output=True, timeout=5)
-            tip = (git(["rev-parse", b], cwd) or "").strip()
-            line = (git(["rev-list", "--first-parent", target], cwd) or "").split()
-            (zombies if r.returncode == 0 and tip and tip not in line else live).append((p, b))
+            target = (base_refs(cfg, b, cwd) or [base])[0]
+            # merged = reached the base through a merge (the rule and why: _config.merged_into)
+            merged = target is not None and merged_into(b, target, lambda a: git(a, cwd), cfg)
+            (zombies if merged else live).append((p, b))
         except Exception:
             live.append((p, b))
     return live, zombies

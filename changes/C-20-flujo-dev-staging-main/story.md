@@ -80,16 +80,21 @@ check on `/bin/bash` 3.2 without network; AGENTS.md (git flow, map, skill table)
   `release` is in the default `protected_branches`, whose rule also blocks `release/…`); cherry-picking (what ships is not what was
   tested).
 - **Release notes live in the PR body**, built from the `changelog.d/` fragments the promotion brings; no file is committed to
-  `main` outside a PR. Rendering `CHANGELOG.md` stays where it is (`make changelog`, on main or in a release PR). Lost: a
+  `main` outside a PR. Under the flow, `CHANGELOG.md` is rendered in one PR to dev right before `promote TO=main` (the review:
+  main and staging take no commits of their own; `docs/memory.md`). Lost: a
   `releases/<version>.md` file (it needs a commit on the stage branch, i.e. another PR, before every promotion).
 - **Acceptance in staging is a person's word passed explicitly** (`ACCEPTED_BY=`), recorded in the PR with the tested SHA; the
   merge stays human. The harness cannot prove someone looked at staging; it proves the name and the SHA are written where the
   merger reads them. Never delegated, not even under `/epe-autopilot`.
 - **The three stage branches are protected**, development too: change PRs land on it, so a direct push skips the cycle the same
   way. They are added to `protected_branches` at load time, not copied into it.
-- **Hotfix back by PRs from `main`** (`main → stage`, `main → 20.0`), not from the hotfix branch: `main` is never deleted on merge,
-  a hotfix branch often is (GitHub's «delete branch on merge» would close the other two PRs). «Missing» counts non-merge commits,
-  so the merge commits a promotion leaves on `main` are not drift.
+- **Hotfix back by PRs from `main`'s SHA** (`main → stage`, `main → 20.0`), not from the hotfix branch: a hotfix branch is often
+  deleted on merge (GitHub's «delete branch on merge» would close the other PR). Each back-merge gets its own
+  `backmerge/<stage>-<sha7>` branch at main's SHA (the review: a PR whose head is `main` cannot take a conflict fix, main is
+  protected). «Missing» counts non-merge commits, so the merge commits a promotion leaves on `main` are not drift.
+- **Found by the review, declared:** one `branch_flow` describes one repo. odoo-harness keeps its client repos nested and
+  gitignored (`sh_repos/<client>/`, each with its own dev name); the recipes serve each one only with its own `harness.json`
+  (`memory/inbox/2026-11-02-branch-flow-for-nested-client-repos.md`). The recipes are GitHub-only (`gh`).
 - **Suites are the project's commands** (`branch_flow.checks`), run in the current checkout at the tested SHA: the project's
   environment (venv, Docker, `.env`) is there, not in a fresh worktree. An absent `checks` refuses; an explicit `[]` is declared in
   the PR. The validation is C-18's gate over each change folder the promotion brings.

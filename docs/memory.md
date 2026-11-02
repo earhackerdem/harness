@@ -31,7 +31,9 @@ reads git, so it catches what the shell wrote; an entry already broken on the ba
 `"lint": false` in `harness.json` turns off the check after each edit too; the one at the close stays.
 
 `CHANGELOG.md` is rendered on the main branch or in a release PR, never inside a change PR: two change PRs that both
-render it would conflict again.
+render it would conflict again. Under `harness.json → branch_flow` main and staging take no commits of their own: render
+it in one PR to dev right before `make promote TO=main`, whose body already carries the new fragments as release notes
+(docs/branch-flow.md).
 
 ## Coming from the single files
 Projects created before 0.4.0 have `memory/inbox.md`, `closed.md`, `decisions.md`, `research.md`,

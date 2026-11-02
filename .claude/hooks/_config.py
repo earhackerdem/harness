@@ -36,6 +36,7 @@ import fnmatch
 import functools
 import json
 import os
+import re
 import subprocess
 
 HARNESS = (".claude/", ".agents/", "scripts/", ".github/", ".cursor/")
@@ -98,6 +99,7 @@ def load(cwd):
 
 
 STAGES = ("dev", "staging", "main")
+BRANCH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")  # a safe subset of git check-ref-format --branch
 
 
 def flow_problems(raw):
@@ -111,7 +113,9 @@ def flow_problems(raw):
         v = raw.get(s)
         if not isinstance(v, str) or not v.strip():
             out.append(f"branch_flow.{s} must be a branch name (got {v!r})")
-    names = [raw.get(s) for s in STAGES if isinstance(raw.get(s), str) and raw.get(s).strip()]
+        elif not BRANCH.match(v.strip()) or ".." in v or v.strip().endswith((".lock", "/", ".")) or v.strip().startswith("origin/"):
+            out.append(f"branch_flow.{s}: {v!r} is not a branch name (no spaces, no leading «-», no «origin/»)")
+    names = [raw.get(s).strip() for s in STAGES if isinstance(raw.get(s), str) and raw.get(s).strip()]
     for n in sorted({n for n in names if names.count(n) > 1}):
         out.append(f"branch_flow: the branch {n!r} is more than one stage")
     if "checks" in raw and not (isinstance(raw["checks"], list) and all(isinstance(c, str) and c.strip() for c in raw["checks"])):
@@ -136,6 +140,33 @@ def change_base(cfg, branch):
     if not stages:
         return None
     return stages["main"] if (branch or "").startswith("hotfix/") else stages["dev"]
+
+
+def merged_into(branch, target, git, cfg=None):
+    """True only if `branch` reached `target` through a merge: an ancestor of it whose tip lies on no first-parent line
+    (the target's, nor any stage branch's under branch_flow). A freshly cut branch's tip is on such a line, a protected
+    or stage branch is never «merged», and any git failure means False: when in doubt, LIVE. `git(args)` returns stdout,
+    or None when git fails. Shared by scripts/worktrees.py and session-guard.py (C-20; the test before asked for «own
+    commits not in base» AND «ancestor of base», which never hold together, so nothing was ever a zombie)."""
+    cfg = cfg or {}
+    if branch in (cfg.get("protected_branches") or []):
+        return False
+    try:
+        if git(["merge-base", "--is-ancestor", branch, target]) is None:
+            return False
+        tip = (git(["rev-parse", branch]) or "").strip()
+        if not tip:
+            return False
+        stages = flow(cfg) if cfg else None
+        for ref in [target] + ([f"origin/{stages[s]}" for s in STAGES] if stages else []):
+            line = git(["rev-list", "--first-parent", ref])
+            if line is None and ref == target:
+                return False
+            if line and tip in line.split():
+                return False
+        return True
+    except Exception:
+        return False
 
 
 def base_refs(cfg, branch, cwd):

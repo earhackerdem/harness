@@ -34,7 +34,7 @@ def rules(cfg):
     base = [
         (re.compile(GIT + r"push\b.*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f[a-zA-Z]*\b|\s--mirror\b)"),
          "never force-push shared branches. If the branch is wrong, open another one."),
-        (re.compile(GIT + r"push\b[^\n]*(?:\s|:)(?:refs/heads/)?(" + protected + r")(?:/\S*)?(?=\s|$)"),
+        (re.compile(GIT + r"push\b[^\n]*(?:\s\+?|:)(?:refs/heads/)?(" + protected + r")(?:/\S*)?(?=\s|$)"),
          "no direct pushes to protected branches. Push your <type>/<slug> branch and open a PR."),
         (re.compile(r"\bgh\b[^\n]*\bpr\s+merge\b|\bgh\s+api\b[^\n]*(/pulls/\S*/merge\b|/merges\b)"),
          "merging is a human decision, never the agent's."),

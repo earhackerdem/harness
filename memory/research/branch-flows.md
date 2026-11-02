@@ -52,7 +52,8 @@ Every URL below was read on 2026-11-02. Quotes marked (curl) were read raw; the 
   https://marketplace.atlassian.com/apps/1211303/workzone-pullrequest-workflow ·
   https://marketplace.atlassian.com/apps/1217635/control-freak-commit-checks-and-jira-hooks-for-bitbucket · consulted 2026-11-02
 - **Confidence:** [VERIFIED] for what each page says; which app Saúl meant is [NOT VERIFIED] (Flowie or Data Center's cascade is
-  the likeliest).
+  the likeliest; Sourcetree's built-in Git-flow and the «Promote» action of Bitbucket's Deployments dashboard were not checked).
+  An open question for Saúl, asked in PR #14.
 
 ### The boring alternatives
 - **Fact (GitHub flow):** «a lightweight, branch-based workflow»: branch → PR → review → merge → delete. GitHub's merge methods:
@@ -87,7 +88,8 @@ Every URL below was read on 2026-11-02. Quotes marked (curl) were read raw; the 
 
 ### Odoo.sh (where the three branches of odoo-harness come from)
 - **Fact:** development branches run the unit tests on «new databases using demo data»; staging runs on «neutralized duplicates
-  of the production database»; in production «unit tests are not performed». «Merging a staging branch into the production
+  of the production database» (the page says unit tests run on development branches only, so neither staging nor production
+  runs them); in production «unit tests are not performed». «Merging a staging branch into the production
   branch only merges the source code. Any changes made to the staging database are not passed to the production database.»
 - **Source:** https://www.odoo.com/documentation/18.0/administration/odoo_sh/getting_started/branches.html (curl) · consulted
   2026-11-02 · **Confidence:** [VERIFIED]
@@ -98,8 +100,9 @@ Every URL below was read on 2026-11-02. Quotes marked (curl) were read raw; the 
   without it stays on GitHub flow.
 - Staging and main are treated as Fowler's maturity branches: nothing is committed on them; a promotion is a PR of the whole
   stage branch (Atlassian's «pull request going from the staging branch to the production branch»), merged with a merge commit so
-  the tested SHA is what lands (GitHub has no fast-forward PR), and a promotion behind its target is refused (Bitbucket's
-  «commits behind» check, as drift).
+  the tested tree is what lands (GitHub has no fast-forward PR; the merge commit's second parent is the tested SHA, and
+  `gh pr merge --match-head-commit <sha>` refuses a moved head: https://cli.github.com/manual/gh_pr_merge, read 2026-11-02),
+  and a promotion behind its target is refused (Bitbucket's «commits behind» check, as drift).
 - The gate before staging is the agent-run validation (C-18) plus the project's suites; the gate before main is a person's
   acceptance and the changelog (Bitbucket's approvals, GitHub's required reviewers, without assuming a paid plan enforces them).
 - Hotfix the Gitflow/Atlassian way (from main, back down by PRs from main), checked by the drift report rather than automated

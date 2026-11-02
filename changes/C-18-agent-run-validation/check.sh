@@ -374,6 +374,6 @@ for w in '## Setup' 'boundary' 'invalid' 'zero-many' 'interruption' 'permission'
   t "AC6 docs/validation.md says: $w"                    "grep -q -- '$w' '$D'"
 done
 t "AC6 research note, verified 2026-11-01, with primary sources" "grep -q 'verified 2026-11-01' '$RS' && grep -q 'playwright.dev/docs/intro' '$RS' && grep -q 'arxiv.org/abs/2607.05139' '$RS'"
-# ≥ 0.4.7, not equal: the next change that bumps the version must not break this check (C-20 at 0.4.9)
-t "AC6 version ≥ 0.4.7 in VERSION and harness.json"     "python3 -c 'import json,sys;t=lambda s:tuple(map(int,s.strip().split(\".\")));sys.exit(t(open(sys.argv[1]).read())<(0,4,7) or t(json.load(open(sys.argv[2]))[\"harness_version\"])<(0,4,7))' '$R/VERSION' '$R/harness.json'"
+# ≥ 0.4.7, not equal: the next change that bumps the version must not break this check (C-19 bumped it to 0.4.8)
+t "AC6 version ≥ 0.4.7 in VERSION and harness.json"     "python3 -c 'import json,sys;v=lambda s:tuple(map(int,s.strip().split(\".\")));sys.exit(v(open(sys.argv[1]).read())<(0,4,7) or v(json.load(open(sys.argv[2]))[\"harness_version\"])<(0,4,7))' '$R/VERSION' '$R/harness.json'"
 exit $fail

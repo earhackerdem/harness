@@ -16,7 +16,12 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _config import base_refs, is_code, is_harness, load, relative  # noqa: E402
+from _config import is_code, is_harness, load, relative  # noqa: E402
+try:
+    from _config import base_refs  # noqa: E402
+except Exception:  # a project's forked _config.py without it: measure against main, as before C-20
+    def base_refs(*_args):
+        return None
 from _memory import entry_kind, file_problems  # noqa: E402
 
 JOURNAL = re.compile(r"(^|/)memory/journal/[^/]+\.md$")

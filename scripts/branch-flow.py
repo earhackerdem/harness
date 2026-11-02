@@ -6,8 +6,9 @@ so the SHA tested is the SHA shipped: merge it with a merge commit, never squash
 back down by PRs from main (main → staging, main → dev). Gates: to staging, every change folder the promotion brings passes the
 validation gate (C-18, `scripts/validation-check.py`) and every `branch_flow.checks` command passes in this checkout at the tested
 SHA; to main, a person's acceptance in staging (`--accepted-by`) and at least one new `changelog.d/` fragment, whose text becomes
-the release notes. It opens PRs with `gh`; it never pushes, merges or deploys. Without `branch_flow`, `base` prints the default
-branch and the rest exit 2. Docs: docs/branch-flow.md.
+the release notes. The gate is read from `harness.json` as committed at the tested SHA. It opens PRs with `gh` (GitHub); the only
+push it makes is a back-merge's own `backmerge/<stage>-<sha7>` branch; it never merges or deploys. Without `branch_flow`, `base`
+prints the default branch that exists (nothing, exit 1, when none does) and the rest exit 2. Docs: docs/branch-flow.md.
 
 Usage:
   branch-flow.py base [--branch B] [--ref] [--flow-only]   base of a change PR: dev (main for hotfix/*); without a flow, the
@@ -23,6 +24,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,8 +35,10 @@ import _config  # noqa: E402
 
 REMOTE = "origin"
 SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
-MERGE_NOTE = ("Merge it with a **merge commit**, never squash or rebase: the SHA tested is the SHA that lands, and a squash leaves "
-              "a commit the earlier stage never gets (`make flow` reports it as drift).")
+MERGE_NOTE = ("Merge it with a **merge commit**, never squash or rebase: the tree tested is the tree that lands (the merge commit's "
+              "second parent is the tested SHA), and a squash leaves a commit the earlier stage never gets (`make flow` reports it "
+              "as drift).")
+NO_VALIDATION = re.compile(r"^\s*(?:[-*]\s*)?\**Validation:?\**:?\s*none\s*[—–-]+\s*\S", re.I | re.M)
 
 
 class Refused(Exception):
@@ -107,18 +111,70 @@ def commits(dst, src, limit=50):
 
 
 def changes_in(cfg, dst, src):
-    """Change folders (relative to the top) the range adds or modifies files in, `_archive/<slug>` included."""
-    base = (cfg.get("changes_dir") or "changes").strip("/")
-    rc, out = git("diff", "--name-only", "--no-renames", "--diff-filter=AM", f"{dst}...{src}", "--", base + "/")
-    found = []
-    for path in (out.splitlines() if rc == 0 else []):
+    """{change folder (relative to the top): gated} for the folders the range adds or modifies files in. A folder is gated
+    when the range brings it (any file added in it) or rewrites its validation.md; a typo in an old change is only
+    «touched», so a validation older than C-18 does not hold every promotion hostage. Archived folders count as their own
+    (`_archive/<slug>`, OpenSpec's `archive/<date>-<id>`)."""
+    base = os.path.normpath((cfg.get("changes_dir") or "changes").strip()).strip("/")
+    rc, out = git("-C", top(), "diff", "--name-status", "--no-renames", "--diff-filter=AM", f"{dst}...{src}", "--",
+                  f":(top){base}/")
+    found = {}
+    for line in (out.splitlines() if rc == 0 else []):
+        status, _, path = line.partition("\t")
         parts = path[len(base) + 1:].split("/")
         if len(parts) < 2:
             continue
-        rel = "/".join(parts[:2]) if parts[0] == "_archive" and len(parts) > 2 else parts[0]
-        if rel != "_archive" and f"{base}/{rel}" not in found:
-            found.append(f"{base}/{rel}")
+        depth = 2 if parts[0] in ("_archive", "archive") and len(parts) > 2 else 1
+        if depth == 1 and parts[0] in ("_archive", "archive"):
+            continue
+        folder = f"{base}/{'/'.join(parts[:depth])}"
+        gated = status.startswith("A") or "/".join(parts[depth:]) == "validation.md"
+        found[folder] = found.get(folder, False) or gated
     return found
+
+
+def flow_at(sha):
+    """harness.json → branch_flow and changes_dir as committed at `sha`: the gate is the one the tested code carries,
+    not whatever the main checkout's working tree says (another worktree, an uncommitted edit)."""
+    rc, text = git("show", f"{sha}:harness.json")
+    try:
+        cfg = json.loads(text) if rc == 0 else None
+    except ValueError:
+        cfg = None
+    if not isinstance(cfg, dict) or _config.flow(cfg) is None:
+        raise Refused(f"harness.json at {sha[:12]} has no valid branch_flow: the gate is read from the tested SHA "
+                      "(make flow there names the problem)", 2)
+    return cfg, _config.flow(cfg)
+
+
+def need_gh(dry_run):
+    if not dry_run and not shutil.which("gh"):
+        raise Refused("`gh` (GitHub CLI) not found: these recipes open PRs on GitHub. Run with DRY_RUN=1 and open the PR "
+                      "by hand on another host")
+
+
+def delete_on_merge_warning():
+    """GitHub's «Automatically delete head branches» would delete the stage branch a promotion PR merges from."""
+    try:
+        r = subprocess.run(["gh", "repo", "view", "--json", "deleteBranchOnMerge"], capture_output=True, text=True,
+                           timeout=60)
+        if r.returncode == 0 and json.loads(r.stdout or "{}").get("deleteBranchOnMerge"):
+            return ("⚠ this repository deletes head branches on merge: merging this PR would delete the stage branch it comes "
+                    "from. Restrict deletions on the three branches (a ruleset) or turn that setting off first.")
+    except Exception:
+        pass
+    return ""
+
+
+def drift_fix(st, later, earlier):
+    """How to bring back what `later` has and `earlier` lacks."""
+    if later.endswith("/" + st["main"]):
+        return "make backmerge"
+    rc, out = git("rev-list", "--no-merges", "--count", f"{earlier}..{later}", "--not", f"{REMOTE}/{st['main']}")
+    if rc == 0 and out == "0":  # all of it came from main: a back-merge still on its way
+        return f"make backmerge (the commits came from {st['main']}: merge its open back-merge PR into {st['dev']})"
+    return (f"a promotion merged by squash or rebase, or a direct commit: bring it back with a PR {st['staging']} → "
+            f"{st['dev']} (merge commit)")
 
 
 def open_prs():
@@ -171,7 +227,12 @@ def cmd_base(a):
         if a.flow_only:
             return 1
         rc, head = git("symbolic-ref", "--quiet", "--short", f"refs/remotes/{REMOTE}/HEAD")
-        base = head[len(REMOTE) + 1:] if rc == 0 and head.startswith(REMOTE + "/") else "main"
+        if rc == 0 and head.startswith(REMOTE + "/"):
+            base = head[len(REMOTE) + 1:]
+        else:  # the default branch that exists, never a made-up one; nothing when there is none (gh then picks)
+            base = next((b for b in ("main", "master") if exists(f"{REMOTE}/{b}") or exists(b)), "")
+            if not base:
+                return 1
     if a.ref:
         base = next((r for r in (f"{REMOTE}/{base}", base) if exists(r)), base)
     print(base)
@@ -193,17 +254,16 @@ def cmd_status(_a):
         n = missing(later, earlier)
         if not n:
             continue
-        fix = ("make backmerge" if later == main else
-               f"a promotion merged by squash or rebase, or a direct commit: bring it back with a PR {st['staging']} → "
-               f"{st['dev']} (merge commit)")
+        fix = drift_fix(st, later, earlier)
         drift.append(f"  ✗ drift: {later[len(REMOTE) + 1:]} has {n} commit(s) missing from {earlier[len(REMOTE) + 1:]} → {fix}")
     print("\n".join(drift) if drift else "  ✓ nothing missing: every later stage's commits are in the earlier ones")
     return 1 if drift else 0
 
 
 def cmd_promote(a):
-    cfg, st = need_flow()
+    _cfg, st = need_flow()
     src_name, dst_name = (st["dev"], st["staging"]) if a.to == "staging" else (st["staging"], st["main"])
+    need_gh(a.dry_run)
     fetch(True)
     src, dst = remote(st, "dev" if a.to == "staging" else "staging", a.to)
     back = missing(dst, src)
@@ -211,8 +271,7 @@ def cmd_promote(a):
         if a.to == "main":
             raise Refused(f"{dst_name} has {back} commit(s) {src_name} lacks (a hotfix?): make backmerge first, then test "
                           f"{src_name} again — otherwise what lands on {dst_name} is not what was accepted")
-        raise Refused(f"{dst_name} has {back} commit(s) {src_name} lacks: a promotion merged by squash or rebase, or a direct "
-                      f"commit. Bring it back first with a PR {dst_name} → {src_name} (merge commit), then promote")
+        raise Refused(f"{dst_name} has {back} commit(s) {src_name} lacks. Fix: {drift_fix(st, dst, src)}; then promote")
     sha = git("rev-parse", src)[1]
     if not missing(src, dst):
         print(f"nothing to promote: {dst_name} already has every commit of {src_name}")
@@ -223,10 +282,13 @@ def cmd_promote(a):
         print(f"already open: {src_name} → {dst_name}: {pr.get('url') or '#' + str(pr.get('number'))} — its body records the "
               "tested SHA; if the head moved since, close it and promote again (make check-prs warns)")
         return 0
+    cfg, st_at = flow_at(sha)  # the gate the tested code carries (C-20 review)
     found = changes_in(cfg, dst, src)
-    gate = []
+    gate, warn = [], delete_on_merge_warning() if shutil.which("gh") else ""
+    if warn:
+        print(warn, file=sys.stderr)
     if a.to == "staging":
-        checks = st["checks"]
+        checks = st_at["checks"]
         if checks is None:
             raise Refused("harness.json → branch_flow.checks is not set: list the commands that run the suites before staging "
                           "(e.g. [\"make test\"]), or [] to declare there are none")
@@ -238,9 +300,23 @@ def cmd_promote(a):
             raise Refused("this checkout is not clean (tracked files modified): commit or stash them; the suites must run on "
                           "the tested SHA")
         root, bad = top(), []
-        for c in found:
+        for c, gated in found.items():
+            name = c.split("/", 1)[1] if "/" in c else c
+            if not gated:
+                gate.append(f"- `{name}` — touched, not brought by this promotion: its validation.md is unchanged, not re-run")
+                continue
             if not os.path.isfile(os.path.join(root, c, "validation.md")):
-                gate.append(f"- `{os.path.basename(c)}` — no validation.md (nothing to run)")
+                story = ""
+                for f in ("story.md", "proposal.md"):
+                    try:
+                        story += open(os.path.join(root, c, f), encoding="utf-8").read()
+                    except OSError:
+                        pass
+                if NO_VALIDATION.search(story):
+                    gate.append(f"- `{name}` — no validation.md: its story says «Validation: none — …»")
+                else:
+                    bad.append(f"  ✗ {c}: no validation.md — run the cases (C-18), or write «Validation: none — <reason>» "
+                               "in its story.md when there is nothing to run")
                 continue
             r = subprocess.run([sys.executable, os.path.join(HERE, "validation-check.py"), "--stage", "ready", c], cwd=root,
                                capture_output=True, text=True)
@@ -248,7 +324,7 @@ def cmd_promote(a):
             if r.returncode != 0:
                 bad.append(f"  ✗ {c}: {last or 'validation-check exit ' + str(r.returncode)}")
             else:
-                gate.append(f"- `{os.path.basename(c)}` — validation.md ready (`make validation-check`)")
+                gate.append(f"- `{name}` — validation.md ready (`make validation-check`)")
         if bad:
             raise Refused("the validation of a change this promotion brings is not ready (make validation-check CHANGE=…):\n"
                           + "\n".join(bad))
@@ -263,14 +339,15 @@ def cmd_promote(a):
             gate.append(f"- `{c}` → exit 0")
         title = f"promote: {src_name} → {dst_name} ({sha[:7]})"
         head_lines = [f"## Promotion: {src_name} → {dst_name}", "", f"Tested SHA: {sha}", "",
-                      f"Kind: promotion (`harness.json → branch_flow`). {MERGE_NOTE}", "",
-                      f"### Gate run by `make promote TO=staging` ({today()}, in this checkout at the tested SHA)"] + gate
+                      f"Kind: promotion (`harness.json → branch_flow`). {MERGE_NOTE}", "", merge_line(sha), "",
+                      f"### Gate run by `make promote TO=staging` ({today()}, in this checkout at the tested SHA; "
+                      "`branch_flow` read from harness.json at that SHA)"] + gate
     else:
         who = " ".join((a.accepted_by or "").split())
         if not who:
             raise Refused("only a person accepts in staging: once they have said so, pass ACCEPTED_BY=\"<their name>\". The agent "
                           "never accepts on their behalf, not even under /epe-autopilot")
-        rc, out = git("diff", "--name-only", "--diff-filter=A", f"{dst}...{src}", "--", "changelog.d/")
+        rc, out = git("-C", top(), "diff", "--name-only", "--diff-filter=A", f"{dst}...{src}", "--", ":(top)changelog.d/")
         frags = [p for p in (out.splitlines() if rc == 0 else [])
                  if p.endswith(".md") and not os.path.basename(p).startswith(("README", "_", "."))]
         if not frags:
@@ -283,10 +360,18 @@ def cmd_promote(a):
                       f"Tested SHA: {sha}", "",
                       f"Accepted in staging by {who}, at {sha[:12]} (recorded {today()} by `make promote TO=main`).",
                       ] + ([f"Version: {version}"] if version else []) + [
-                      "", f"Kind: release (`harness.json → branch_flow`). {MERGE_NOTE}", "", "### Release notes"] + notes
-    body = head_lines + ["", f"### Change folders ({len(found)})"] + ([f"- `{c}`" for c in found] or ["- none"]) + \
+                      "", f"Kind: release (`harness.json → branch_flow`). {MERGE_NOTE}", "", merge_line(sha), "",
+                      "### Release notes"] + notes
+    body = head_lines + ([f"", warn] if warn else []) + ["", f"### Change folders ({len(found)})"] + \
+        ([f"- `{c}`" for c in found] or ["- none"]) + \
         ["", f"### Commits ({missing(src, dst)}, merges left out)"] + [f"- {c}" for c in commits(dst, src)]
     return create_pr(dst_name, src_name, title, "\n".join(body) + "\n", a.dry_run)
+
+
+def merge_line(sha):
+    """The merge that cannot take an untested head: GitHub refuses it if the head moved past the tested SHA."""
+    return (f"Merge with: `gh pr merge <this PR> --merge --match-head-commit {sha}` — it refuses if the head moved since it was "
+            "tested (a change merged into the source branch meanwhile); then close this PR and run `make promote` again.")
 
 
 def cmd_hotfix(a):
@@ -312,23 +397,38 @@ def cmd_hotfix(a):
 
 def cmd_backmerge(a):
     _cfg, st = need_flow()
+    need_gh(a.dry_run)
     fetch(True)
     dev, staging, main = remote(st, "dev", "staging", "main")
-    prs, did = None, False
+    sha = git("rev-parse", main)[1]
+    prs, did, failed = None, False, []
     for name, ref in ((st["staging"], staging), (st["dev"], dev)):
         n = missing(main, ref)
         if not n:
             continue
         did = True
         prs = open_prs() if prs is None else prs
-        pr = find_pr(prs, st["main"], name)
+        pr = next((p for p in prs if p.get("baseRefName") == name and (
+            p.get("headRefName") == st["main"] or (p.get("headRefName") or "").startswith(f"backmerge/{name}-"))), None)
         if pr:
             print(f"already open: {st['main']} → {name}: {pr.get('url') or '#' + str(pr.get('number'))}")
             continue
+        # its own branch, at main's SHA: a conflict is resolved on it, never on main (protected); deleting it on merge
+        # closes nothing else (C-20 review)
+        head = f"backmerge/{name}-{sha[:7]}"
         body = [f"## Back-merge: {st['main']} → {name}", "",
-                f"{st['main']} has {n} commit(s) {name} lacks (a hotfix, usually). This brings them back so the next promotion "
-                f"does not undo them. {MERGE_NOTE}", "", "### Commits"] + [f"- {c}" for c in commits(ref, main)]
-        create_pr(name, st["main"], f"backmerge: {st['main']} → {name}", "\n".join(body) + "\n", a.dry_run)
+                f"`{head}` is {st['main']} at {sha[:12]}, which has {n} commit(s) {name} lacks (a hotfix, usually). This "
+                f"brings them back so the next promotion does not undo them. A conflict is resolved on `{head}`. "
+                f"{MERGE_NOTE}", "", "### Commits"] + [f"- {c}" for c in commits(ref, main)]
+        try:
+            if not a.dry_run and not exists(f"{REMOTE}/{head}"):
+                if git("push", "-q", REMOTE, f"{sha}:refs/heads/{head}")[0] != 0:
+                    raise Refused(f"git push {REMOTE} {sha[:12]}:refs/heads/{head} failed")
+            create_pr(name, head, f"backmerge: {st['main']} → {name}", "\n".join(body) + "\n", a.dry_run)
+        except Refused as e:  # one failure does not stop the other back-merge
+            failed.append(f"{st['main']} → {name}: {e}")
+    if failed:
+        raise Refused("\n".join(failed))
     if not did:
         print(f"nothing to do: {st['staging']} and {st['dev']} have every commit of {st['main']}")
     return 0

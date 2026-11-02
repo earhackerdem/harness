@@ -110,12 +110,13 @@ orchestrate: ## Headless children (/epe-orchestrator): make orchestrate CMD="den
 
 .PHONY: flow promote hotfix backmerge
 # TO, ACCEPTED_BY, VERSION and SLUG reach the script through the environment ("$$VAR"), never pasted into the shell line:
-# a name with a backtick or a quote is data (C-20 review)
+# a name with a backtick or a quote is data. ACCEPTED_BY and VERSION count only when given on make's command line, not
+# exported by the shell (an acceptance nobody gave for this promotion). A «$» in them is make syntax: write «$$» (C-20 review)
 flow: ## dev → staging → main (harness.json → branch_flow): what waits at each stage, and drift. docs/branch-flow.md
 	@python3 scripts/branch-flow.py status
 
 promote: ## Promotion PR with its gate: make promote TO=staging (suites + validation) | TO=main ACCEPTED_BY="<name>" [VERSION=…] [DRY_RUN=1]
-	@python3 scripts/branch-flow.py promote --to "$$TO" --accepted-by "$$ACCEPTED_BY" --version "$$VERSION" $(if $(DRY_RUN),--dry-run,)
+	@python3 scripts/branch-flow.py promote --to "$$TO" --accepted-by "$(if $(filter command line,$(origin ACCEPTED_BY)),$$ACCEPTED_BY)" --version "$(if $(filter command line,$(origin VERSION)),$$VERSION)" $(if $(DRY_RUN),--dry-run,)
 
 hotfix: ## Start a hotfix from main: make hotfix SLUG=fix-x (branch hotfix/<slug>, PR to main, then make backmerge)
 	@python3 scripts/branch-flow.py hotfix "$$SLUG"

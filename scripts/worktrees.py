@@ -84,13 +84,15 @@ def merged(branch, base):
 
     A freshly created branch is also an ancestor of main, so a bare `--is-ancestor` would mark it merged and the
     cleanup would remove the worktree of a session that just started; its tip IS a commit of main's line, so it stays
-    LIVE (and so does a fast-forward or a squash: when in doubt, LIVE). Until C-20 this asked for «own commits not in
-    base» AND «ancestor of base», which never hold together, so nothing was ever a zombie."""
-    r = subprocess.run(["git", "merge-base", "--is-ancestor", branch, base], capture_output=True)
-    if r.returncode != 0:
+    LIVE (and so does a fast-forward or a squash: when in doubt, LIVE). The rule lives in `_config.merged_into`, shared
+    with the SessionStart hook; until C-20 this asked for «own commits not in base» AND «ancestor of base», which never
+    hold together, so nothing was ever a zombie."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".claude", "hooks"))
+        import _config
+        return _config.merged_into(branch, base, lambda a: git(a), _config.load(os.getcwd()))
+    except Exception:
         return False
-    tip = (git(["rev-parse", branch]) or "").strip()
-    return bool(tip) and tip not in (git(["rev-list", "--first-parent", base]) or "").split()
 
 
 def dirty(path):

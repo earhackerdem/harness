@@ -95,13 +95,14 @@ is not permission to refuse or to moralize.
   date. Separate **[VERIFIED]** from **[OPINION/HYPE]**.
 - **Truly green** = zero failures, zero errors in the log and zero skipped tests, with the real numbers in
   `evidence.md`. Tests never call real services: mock.
-- **Git flow**: one task = one branch `feat|fix|docs|improve/<slug>`; **PR always, merge is always human**; keep the
+- **Git flow**: one task = one branch `feat|fix|docs|improve/<slug>` (`hotfix/<slug>` under `branch_flow`); **PR always, merge is always human**; keep the
   PR body faithful if the scope changes (`gh pr edit`); don't stack PRs (if the base isn't deleted on merge, GitHub
   doesn't retarget the one on top); `make check-prs` before merging. Selective staging: never `git add -A` with
   someone else's work in the tree (there's a hook). Straight to `main` only for trivial things and memory entries,
   announcing it. With `harness.json → branch_flow` (dev → staging → main) the change PR goes to dev
-  (`python3 scripts/branch-flow.py base`) and each promotion is its own PR with its gate (`make promote`, `/promote`,
-  `docs/branch-flow.md`); a person's acceptance in staging is never delegated.
+  (`python3 scripts/branch-flow.py base`), nothing goes straight to a stage branch, and each promotion is its own PR with its
+  gate (`make flow · promote · hotfix · backmerge`, `/promote`, `docs/branch-flow.md`); a person's acceptance in staging is
+  never delegated.
 - **Memory in the repo, not in your head**, one file per record so parallel branches never conflict on it:
   decisions → `memory/decisions/D<n>-slug.md` (`make decision-next`); verified facts → `memory/research/<topic>.md`;
   work → `memory/journal/YYYY-MM-DD-slug.md` (the Stop hook reminds you); half-formed ideas →
@@ -136,10 +137,10 @@ and do the improvement upstream and bring it in before the next phase or story. 
 
 ## Repo map
 ```
-harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter), branch_flow (dev → staging → main)
+harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter)
 AGENTS.md             these rules (single source) · CLAUDE.md, .cursor/, .github/, .agents/rules/: per-IDE bridges (docs/ides.md)
-Makefile              recipes: doctor · profile · epe-new · epe-status · tdd-check · validation-check · orchestrate · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board · flow · promote · hotfix · backmerge
-.agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-orchestrator · epe-memory · session-retro · produce-content · product-* · codebase-context · promote
+Makefile              recipes: doctor · profile · epe-new · epe-status · tdd-check · validation-check · orchestrate · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board
+.agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-orchestrator · epe-memory · session-retro · produce-content · product-* · codebase-context
 .claude/skills/       only symlinks to .agents/skills/* (make skills-link)
 .claude/hooks/        profile · session-guard · inbox · gate-plan · guard-tests · guard-commands · guard-git-add · guard-review-brief · lint · check-journal · memory-compaction · skill-nudge
 .claude/agents/       cold-reader (where a reader without context stumbles) · dod-checker (checklist against artifact) · tester · implementer (development tasks, see epe-3-execute)
