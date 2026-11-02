@@ -17,6 +17,7 @@
 | `epe-6-archive` | Archive | closes the change folder as the last commit of its PR (fallback: after a merge) |
 | `epe-autopilot` | 0 → Archive | the whole cycle for one request under a delegation the invocation grants: gates closed by the agent and written down, one review round, archive, report of assumptions; merge stays human |
 | `epe-orchestrator` | 0 → Archive, per child | the main session hands each request to a headless `claude -p` child running `epe-autopilot` (`scripts/orchestrate.sh`): forbidden list from `harness.json`, every wait back within 15 min (FINISHED · STALLED · HEARTBEAT), progress as a few lines, the PR verified before reporting |
+| `promote` | after the merge to dev | with `harness.json → branch_flow`: promotion PRs dev → staging (validation + suites) and staging → main (a person's acceptance + changelog as release notes), hotfix from main and back-merges (`scripts/branch-flow.py`) |
 | `epe-memory` | cross-cutting | sweeps memory (first what lies, then what is missing) |
 | `session-retro` | cross-cutting | measured retro over the transcript; "nothing to standardize" is a legitimate result |
 | `produce-content` | content flavor | content production core: primary sources, [VERIFIED]/[OPINION], citers, cold reader |

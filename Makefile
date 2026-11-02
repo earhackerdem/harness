@@ -13,6 +13,10 @@ doctor: ## Does everything check out? tools, harness.json, linked skills, hooks,
 profile: ## Your local profile (NAME, ROLE, PROFILE=supervised|autonomous) for the agent's hooks
 	@bash scripts/profile.sh
 
+.PHONY: model-profile
+model-profile: ## Optional, per machine: MODELS=economy (sonnet + opus advisor) | MODELS=default; bare shows it (docs/models.md)
+	@FORCE=$(FORCE) python3 scripts/model-profile.py $(or $(MODELS),show)
+
 skills-link: ## Regenerate the symlinks .claude/skills/<n> -> .agents/skills/<n> (Claude Code only reads .claude/skills/)
 	@bash scripts/skills-link.sh
 
@@ -121,6 +125,25 @@ worktrees-clean: ## Remove clean zombie worktrees
 .PHONY: orchestrate
 orchestrate: ## Headless children (/epe-orchestrator): make orchestrate CMD="deny | worktree … | launch … | wait | progress <name> | stop <name>"
 	@bash scripts/orchestrate.sh $(CMD)
+
+.PHONY: flow promote hotfix backmerge tag
+# TO, ACCEPTED_BY, VERSION and SLUG reach the script through the environment ("$$VAR"), never pasted into the shell line:
+# a name with a backtick or a quote is data. ACCEPTED_BY and VERSION count only when given on make's command line, not
+# exported by the shell (an acceptance nobody gave for this promotion). A «$» in them is make syntax: write «$$» (C-20 review)
+flow: ## dev → staging → main (harness.json → branch_flow): what waits at each stage, and drift. docs/branch-flow.md
+	@python3 scripts/branch-flow.py status
+
+promote: ## Promotion PR with its gate: make promote TO=staging (suites + validation) | TO=main ACCEPTED_BY="<name>" [VERSION=…] [DRY_RUN=1]
+	@python3 scripts/branch-flow.py promote --to "$$TO" --accepted-by "$(if $(filter command line,$(origin ACCEPTED_BY)),$$ACCEPTED_BY)" --version "$(if $(filter command line,$(origin VERSION)),$$VERSION)" $(if $(DRY_RUN),--dry-run,)
+
+hotfix: ## Start a hotfix from main: make hotfix SLUG=fix-x (branch hotfix/<slug>, PR to main, then make backmerge)
+	@python3 scripts/branch-flow.py hotfix "$$SLUG"
+
+backmerge: ## After a hotfix merged into main: PRs main → staging and main → dev for what they lack [DRY_RUN=1]
+	@python3 scripts/branch-flow.py backmerge $(if $(DRY_RUN),--dry-run,)
+
+tag: ## After a person merged a release: annotated vX.Y.Z on main, the new fragments as its message: make tag [VERSION=x.y.z] [DRY_RUN=1]
+	@python3 scripts/branch-flow.py tag --version "$(if $(filter command line,$(origin VERSION)),$$VERSION)" $(if $(DRY_RUN),--dry-run,)
 
 # Project-owned recipes (test, run, deploy…): put them in project.mk, which harness-update never touches.
 -include project.mk

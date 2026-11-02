@@ -42,6 +42,11 @@ APPROVED_BY=…`, recorded with its debt); `quality` runs every step below in fu
 7. **Validate**: whoever approves follows `validation.md` (now in the archived folder) and comments on the PR per
    criterion; small fixes go on top in the same PR. Then a human merges.
 
+**Three long-lived branches** (`harness.json → branch_flow`): the change PR of step 4 goes to the dev branch, and the
+work reaches staging and main by promotion PRs, each with its gate (`make promote`, `/promote`): suites and the agent-run
+validation before staging, a person's acceptance and the changelog before main. Hotfix from main, back down by
+`make backmerge`. Detail: [branch-flow.md](branch-flow.md).
+
 **All of it in one go** (`/epe-autopilot <request>`): invoking it delegates the gates of steps 2, 3 and 5 to the agent,
 which closes them, writes "by delegation of <name>" where the person would have written it, runs one review round as
 gate and fixer, archives, and reports the assumptions to veto. Step 7 and the merge stay with the person.
@@ -50,6 +55,9 @@ gate and fixer, archives, and reports the assumptions to veto. Step 7 and the me
 `claude -p` child that runs `/epe-autopilot` (`scripts/orchestrate.sh launch`), in the main checkout or its own
 worktree, with a forbidden list taken from `harness.json`. It waits with a heartbeat (every wait returns within 15 min:
 FINISHED, STALLED or HEARTBEAT), reads progress as a few lines, and verifies each PR before reporting.
+
+**Which model** runs all this is yours, not the project's: `make model-profile MODELS=economy` (Sonnet + Opus advisor, on this
+machine only), with the measured numbers and what is still unmeasured in docs/models.md.
 
 ## Guardrails (they don't depend on anyone remembering)
 - `supervised` profile (`make profile`): without an approved plan, `code` isn't edited; push to protected branches,

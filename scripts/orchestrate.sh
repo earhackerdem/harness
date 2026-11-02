@@ -3,7 +3,8 @@
 # progress as a few lines and never its raw transcript (skill: .agents/skills/epe-orchestrator). Born by hand in odoo-harness
 # (Saúl Pérez, 2026-11-01: two children in parallel, PRs #36 and #37); here generic. Subcommands:
 #   deny [<root>]                                  the forbidden list, one Claude Code deny rule per line, from <root>/harness.json
-#   worktree <slug> <branch> [--link <path>]...    ../.wt-<repo>-<slug> on a new <branch> from the default branch, with .env,
+#   worktree <slug> <branch> [--link <path>]...    ../.wt-<repo>-<slug> on a new <branch> from the default branch (dev under
+#                                                  harness.json → branch_flow, main for hotfix/*), with .env,
 #                                                  .claude/profile.env and each --link symlinked from the main checkout
 #   launch <cwd> <brief.md> <name>                 starts the child DETACHED in <cwd>, then waits like `wait <name>`
 #   wait [<name>...]                               exits within 15 min with ONE line: FINISHED <n> · STALLED <n> · HEARTBEAT
@@ -16,7 +17,7 @@
 # command that EXITS, and dies with one the tool KILLS at its timeout; hence the cap below the timeout.
 # Environment: ORCH_DIR (where <name>.jsonl/.err/.meta/.deny go; default .harness/orchestrate of the current dir),
 # ORCH_HEARTBEAT_S (900, never more), ORCH_STALL_S (1500: silent this long = stalled; set it above the child's longest
-# tool run, a suite writes nothing while it runs), ORCH_POLL_S (30), ORCH_MODEL (--model), ORCH_BUDGET_USD
+# tool run, a suite writes nothing while it runs), ORCH_POLL_S (30), ORCH_MODEL (--model), ORCH_ADVISOR (--advisor), ORCH_BUDGET_USD
 # (--max-budget-usd), ORCH_HOOKS_PROFILE (the child's hooks; default supervised: they block, not warn), ORCH_ALLOW_DIRTY=1,
 # ORCH_BASE (worktree base), ORCH_CLAUDE (the binary). Portable to bash 3.2 (macOS), Linux and WSL: the C-17 check greps out
 # the GNU-only and bash 4 constructs.
@@ -40,6 +41,10 @@ except Exception:
     cfg = {}
 cfg = cfg if isinstance(cfg, dict) else {}
 protected = [b.strip() for b in (cfg.get("protected_branches") or []) if isinstance(b, str) and b.strip()] or ["main"]
+flow = cfg.get("branch_flow")  # the three stage branches take no direct push either (C-20); _config.load does the same
+if isinstance(flow, dict):
+    protected += [flow[s].strip() for s in ("dev", "staging", "main")
+                  if isinstance(flow.get(s), str) and flow[s].strip() and flow[s].strip() not in protected]
 # `git merge *`, not `git merge*` (that would also deny `git merge-base`, which /epe-autopilot step 0 runs)
 git = ["merge *", "push --force*", "push -f *", "push * --force*", "push * -f", "push * -f *", "push * +*",
        "reset --hard *", "branch -D *", "branch --delete --force *"]
@@ -179,7 +184,9 @@ worktree() {
   root=$(main_root "$PWD")
   wt="$(dirname "$root")/.wt-$(basename "$root")-$slug"
   [ ! -e "$wt" ] || die "$wt exists: pick another slug, or remove it once merged (make worktrees)"
-  base=${ORCH_BASE:-$(git -C "$root" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)}
+  # under harness.json → branch_flow the branch is cut from dev (main for hotfix/*), C-20
+  base=${ORCH_BASE:-$(cd "$root" && python3 "$HERE/branch-flow.py" base --branch "$branch" --ref --flow-only 2>/dev/null || true)}
+  [ -n "$base" ] || base=$(git -C "$root" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)
   if [ -z "$base" ]; then
     for p in main master; do git -C "$root" rev-parse -q --verify "refs/heads/$p" >/dev/null && { base=$p; break; }; done
   fi
@@ -251,6 +258,7 @@ run_child() {  # _run <dir> <name> <prompt file> [claude args]: runs detached; e
   meta="$dir/$name.meta"; cwd=$(getm "$meta" cwd)
   while IFS= read -r r; do [ -n "$r" ] && rules+=("$r"); done < "$dir/$name.deny"
   [ -z "$(getm "$meta" model)" ] || extra+=(--model "$(getm "$meta" model)")
+  [ -z "$(getm "$meta" advisor)" ] || extra+=(--advisor "$(getm "$meta" advisor)")
   [ -z "$(getm "$meta" budget)" ] || extra+=(--max-budget-usd "$(getm "$meta" budget)")
   # --disallowedTools is variadic: it goes last. Deny rules hold in bypassPermissions; the hooks still run in -p.
   (cd "$cwd" && HARNESS_PROFILE="$(getm "$meta" hooks_profile)" "$(getm "$meta" claude)" -p "$(cat "$prompt")" "$@" \
@@ -277,9 +285,9 @@ launch() {
   lock "$dir" "$cwd" "$name"
   deny "$(main_root "$cwd")" > "$dir/$name.deny" 2> "$dir/$name.deny-notes"
   [ ! -s "$dir/$name.deny-notes" ] || cat "$dir/$name.deny-notes"
-  printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nbudget=%s\nclaude=%s\n' \
+  printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nadvisor=%s\nbudget=%s\nclaude=%s\n' \
     "$name" "$cwd" "$brief" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git -C "$cwd" branch --show-current)" \
-    "${ORCH_HOOKS_PROFILE:-supervised}" "${ORCH_MODEL:-}" "${ORCH_BUDGET_USD:-}" "$claude" > "$dir/$name.meta"
+    "${ORCH_HOOKS_PROFILE:-supervised}" "${ORCH_MODEL:-}" "${ORCH_ADVISOR:-}" "${ORCH_BUDGET_USD:-}" "$claude" > "$dir/$name.meta"
   : > "$dir/$name.jsonl"
   spawn "$dir" "$name" "$brief"
   echo "started child $name (pid $(getm "$dir/$name.meta" pid)) in $cwd"

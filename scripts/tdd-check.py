@@ -3,7 +3,8 @@
 touched since.
 
 Finds the newest commit whose subject starts with `test` (`test:` / `test(scope):`) on the current branch since
---since (default: the merge-base with the default branch, or the root commit) and checks that the `tests` paths of
+--since (default: the merge-base with the default branch — the dev branch under harness.json → branch_flow — or the
+root commit) and checks that the `tests` paths of
 harness.json (or --tests) have no diff between that commit and the working tree. What it cannot check: that the
 red run really failed; that is the orchestrator's job and its numbers go to evidence.md.
 
@@ -33,8 +34,19 @@ def git(root, *args):
     return r.returncode, r.stdout.strip()
 
 
+def flow_refs(root):
+    """Under harness.json → branch_flow the task started from dev (main for hotfix/*), C-20; [] without a flow."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".claude", "hooks"))
+        import _config
+        branch = git(root, "symbolic-ref", "--quiet", "--short", "HEAD")[1]
+        return _config.base_refs(_config.load(root), branch, root) or []
+    except Exception:
+        return []
+
+
 def default_since(root):
-    for base in ("main", "master"):
+    for base in (*flow_refs(root), "main", "master"):
         code, out = git(root, "merge-base", base, "HEAD")
         if code == 0 and out:
             _, head = git(root, "rev-parse", "HEAD")
