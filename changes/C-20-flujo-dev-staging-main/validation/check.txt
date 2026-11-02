@@ -1,0 +1,286 @@
+$ /bin/bash changes/C-20-flujo-dev-staging-main/check.sh .     # 2026-11-02, branch improve/C-20-flujo-dev-staging-main at 52af3d9 + skills, docs, version (macOS, bash 3.2.57, python 3.9.6)
+ok     AC1 no branch_flow: base prints main
+ok     AC1 no branch_flow: promote --to staging exits 2 saying so
+ok     AC1 no branch_flow: hotfix fix-a exits 2 saying so
+ok     AC1 no branch_flow: backmerge exits 2 saying so
+ok     AC1 no branch_flow: status exits 2 saying so
+ok     AC1 base --flow-only without branch_flow: nothing, exit 1
+ok     AC1 make flow on the mother (no branch_flow) says so
+ok     AC1 the fixture: base on feat/x prints 20.0
+ok     AC1 the fixture: base --branch hotfix/y prints main
+ok     AC1 base --ref prints the remote ref
+ok     AC1 status with a valid flow exits 0
+ok     AC1 broken flow (staging missing) → status exit 2 naming it
+ok     AC1 broken flow (a duplicate branch) → status exit 2 naming it
+ok     AC1 broken flow (a non-string) → status exit 2 naming it
+ok     AC1 broken flow (checks a string) → status exit 2 naming it
+ok     AC1 broken flow (not an object) → status exit 2 naming it
+ok     AC1 checks absent is still a valid config
+ok     AC1 a broken branch_flow: guard-commands still blocks a push to main
+ok     AC2 supervised blocks «git push origin 20.0»
+ok     AC2 supervised blocks «git push origin HEAD:stage»
+ok     AC2 supervised blocks «git push origin main»
+ok     AC2 supervised blocks «git push origin refs/heads/stage»
+ok     AC2 «git push -u origin feat/x» passes
+ok     AC2 «git push -u origin hotfix/y» passes
+ok     AC2 «git push origin feat/stage» passes
+ok     AC2 «git push origin 2000» passes
+ok     AC2 autonomous warns on «git push origin 20.0»
+ok     AC2 autonomous warns on «git push origin HEAD:stage»
+ok     AC2 orchestrate.sh deny lists 20.0 and stage
+ok     AC2 _config.load adds the stages to protected_branches
+ok     AC3 a change whose validation is not ready → exit 1 naming it
+ok     AC3 … and no PR opened
+ok     AC3 both ready, checks green → exit 0
+ok     AC3 gh pr create --base stage --head 20.0
+ok     AC3 body: Tested SHA, both changes, the check with its exit code
+
+--- AC3 body (as the fake gh received it) ---
+## Promotion: 20.0 → stage
+
+Tested SHA: 91f6ffca6b44e874737fa3539381e9ad5171359d
+
+Kind: promotion (`harness.json → branch_flow`). Merge it with a **merge commit**, never squash or rebase: the SHA tested is the SHA that lands, and a squash leaves a commit the earlier stage never gets (`make flow` reports it as drift).
+
+### Gate run by `make promote TO=staging` (2026-11-02, in this checkout at the tested SHA)
+- `C-1-a` — validation.md ready (`make validation-check`)
+- `C-2-b` — validation.md ready (`make validation-check`)
+- `test ! -f .fail-check` → exit 0
+
+### Change folders (2)
+- `changes/C-1-a`
+- `changes/C-2-b`
+
+### Commits (3, merges left out)
+- 91f6ffc docs: C-2-b validation run
+- 6fdb022 feat: C-2-b
+- cea96bf feat: C-1-a
+---
+ok     AC3 a failing check → exit 1 naming it
+ok     AC3 … and no PR opened
+ok     AC3 a checkout not at origin/20.0 → exit 1 with the fix
+ok     AC3 a modified tracked file → exit 1, not clean
+ok     AC3 an open 20.0 → stage PR → says so
+ok     AC3 … and opens no second one
+ok     AC3 --dry-run prints the body
+ok     AC3 … and opens nothing
+ok     AC3 checks absent → exit 1 asking for it
+ok     AC3 checks: [] → exit 0
+ok     AC3 … and the body says no suite is configured
+ok     AC3 nothing to promote (stage has all of 20.0) → exit 0, says so
+ok     AC3 … and opens nothing
+ok     AC4 without ACCEPTED_BY → exit 1
+ok     AC4 ACCEPTED_BY blank → exit 1
+ok     AC4 … and no PR opened
+ok     AC4 accepted + a fragment → exit 0
+ok     AC4 gh pr create --base main --head stage
+ok     AC4 body: notes, acceptance, Tested SHA, version, merge commit
+
+--- AC4 body (as the fake gh received it) ---
+## Release: stage → main — 1.4.0
+
+Tested SHA: 8451e332e7ba945acb892faebcf3078f9cba9e3d
+
+Accepted in staging by Ana Gómez, at 8451e332e7ba (recorded 2026-11-02 by `make promote TO=main`).
+Version: 1.4.0
+
+Kind: release (`harness.json → branch_flow`). Merge it with a **merge commit**, never squash or rebase: the SHA tested is the SHA that lands, and a squash leaves a commit the earlier stage never gets (`make flow` reports it as drift).
+
+### Release notes
+- 2026-11-02 · C-1-a · PR #1 · invoices show the VAT line
+
+### Change folders (2)
+- `changes/C-1-a`
+- `changes/C-2-b`
+
+### Commits (6, merges left out)
+- 1a5f979 chore: harness.json
+- 7fa0fd2 chore: harness.json
+- 4d41a21 chore: harness.json
+- 91f6ffc docs: C-2-b validation run
+- 6fdb022 feat: C-2-b
+- cea96bf feat: C-1-a
+---
+ok     AC4 a hostile name is written literally
+ok     AC4 … and nothing executed
+ok     AC4 no new fragment in main..stage → exit 1 naming changelog.d/
+ok     AC5 hotfix fix-iva → exit 0
+ok     AC5 hotfix/fix-iva at origin/main's SHA
+ok     AC5 … with no upstream
+ok     AC5 … and it is the current branch
+ok     AC5 base on hotfix/fix-iva prints main
+ok     AC5 hotfix with an existing name → exit 1
+ok     AC5 hotfix with a slug that is not one → exit 1
+ok     AC5 hotfix with a dirty tree → exit 1
+ok     AC5 … and no branch was created
+ok     AC4 main has a hotfix stage lacks → promote to main refuses, backmerge first
+ok     AC5 status after the hotfix → exit 1, 1 commit missing from stage and from 20.0
+ok     AC5 backmerge with main → stage already open → names it
+ok     AC5 … and opens only main → 20.0
+ok     AC5 backmerge → exit 0
+ok     AC5 backmerge opens main → stage and main → 20.0
+ok     AC5 both merged → status exit 0
+ok     AC5 backmerge again → nothing to do
+ok     AC5 … and opens nothing
+Automatic merge went well; stopped before committing as requested
+ok     AC5 a promotion merged by squash → status exit 1 naming stage → 20.0
+ok     AC3 drift between the pair → promote to staging refuses
+ok     AC6 a change PR on main → ✗ with gh pr edit --base 20.0
+ok     AC6 a hotfix on 20.0 → ✗ with gh pr edit --base main
+ok     AC6 both promotions named as promotions
+ok     AC6 only #5 warned: head moved past the tested SHA
+ok     AC6 behind measured against the PR's base (20.0)
+ok     AC6 the change PR on 20.0 is not flagged
+
+--- AC6 check-prs (fixture) ---
+Checked 5 open PR(s).
+
+  ✗ #2 is a change PR on `main`, which skips the flow: changes go to `20.0` and reach main by promotion (make promote).
+       → fix it with:  gh pr edit 2 --base 20.0
+  ✗ #3 is a hotfix on `20.0`: a hotfix starts from main and goes to main (then make backmerge).
+       → fix it with:  gh pr edit 3 --base main
+  ⚠ #1 is 1 commit(s) behind 20.0: what you see is not what gets merged. — a
+  ⚠ #4 is 1 commit(s) behind stage: what you see is not what gets merged. — p1
+  ⚠ #5 promotion stage → main: its head moved past the tested SHA (tested 5030f5f, head 65c31a9): what would merge is not what was tested. Close it and run make promote TO=main again. — p2
+  ⚠ drift: stage has 1 commit(s) missing from 20.0 → a promotion merged by squash or rebase, or a direct commit: bring it back with a PR stage → 20.0 (merge commit)
+  · #4 promotion 20.0 → stage, head = tested SHA 5f60b85: merge it with a merge commit. — p1
+
+This check looks at branch STATE and file overlaps, not PR CONTENT: two PRs touching the same file does not mean they contradict each other.
+---
+ok     AC6 a promotion PR without Tested SHA → ⚠
+ok     AC6 no branch_flow → today's output (behind main, no stage words)
+ok     AC6 gh missing → exit 0, skipped
+ok     AC7 orchestrate.sh worktree cuts feat/w from 20.0
+ok     AC7 tdd-check's default --since is the merge-base with 20.0
+ok     AC7 check-journal's touched entries: only this branch's
+ok     AC7 worktrees: a branch merged into 20.0 only is a ZOMBIE
+ok     AC7 session-guard: the same branch is a zombie
+ok     AC7 no branch_flow: a branch merged into main is a ZOMBIE, a fresh one is not (the old test never fired)
+ok     AC7 no branch_flow: tdd-check's --since is the merge-base with main, as today
+ok     AC7 epe-3-execute/SKILL.md names branch-flow.py base
+ok     AC7 epe-autopilot/SKILL.md names branch-flow.py base
+ok     AC7 epe-orchestrator/SKILL.md names branch-flow.py base
+ok     AC7 epe-orchestrator/brief.md names branch-flow.py base
+ok     AC7 install-hooks.sh asks branch-flow.py for the base
+ok     AC7 the promote skill exists, linked, with its gates
+ok     AC7 promote: acceptance never delegated, merge commit
+ok     AC7 epe-autopilot's never column names the acceptance in staging
+ok     AC8 docs/branch-flow.md: config, PR kinds, merge commit, hotfix, backmerge, adoption
+ok     AC8 research: each source with its URL and date
+ok     AC8 branch-flow.py: stdlib only, python 3.8 grammar
+ok     AC8 the check runs on /bin/bash (3.2 on macOS)
+ok     AC8 AGENTS.md: git flow and skill table name the flow (the map lines are shared: closed/)
+ok     AC8 skills README lists promote
+ok     AC8 docs/epe-cycle.md names the flow
+ok     AC8 _config.py documents branch_flow
+ok     AC8 version ≥ 0.4.9 in VERSION and harness.json
+ok     AC8 a changelog fragment for the flow
+ok     AC8 the meta-improvement, applied
+ok     AC8 the Makefile has flow, promote, hotfix, backmerge
+
+C-20: every case passes (0 WRONG)
+
+$ /bin/bash changes/C-20-flujo-dev-staging-main/check.sh .     # 2026-11-02, after the review (c6d66a2): 143 ok, 0 WRONG
+# every line above still passes (one renamed: AC8 AGENTS.md); the lines the review added (red at b799765: 27 WRONG; the make
+# recipe's own red at 63e8929):
+ok     AC1 broken flow (a duplicate with a trailing space) → status exit 2 naming it
+ok     AC1 broken flow (a name that is no branch) → status exit 2 naming it
+ok     AC4 make promote passes ACCEPTED_BY and VERSION as data, never as shell
+ok     R  the back-merge heads are branches of their own, at origin/main, on origin
+ok     R  half back-merged → status points at make backmerge, not at a squash
+ok     R  a typo in an old change folder does not block the promotion; it is listed as touched
+ok     R  a new change folder without validation.md blocks the promotion
+ok     R  … unless its story says «Validation: none — <reason>»
+ok     R  run from a subfolder, the gate still sees the change folders
+ok     R  changes_dir spelled ./changes/ → the same gate
+ok     R  the suites come from harness.json at the tested SHA, not from the main checkout's working tree
+ok     R  without gh, promote says so before running any suite
+ok     R  the body names the one merge command that cannot merge an untested head
+ok     R  «delete branch on merge» on the remote → promote warns (it would delete the stage branch)
+ok     R  make promote TO=staging DRY_RUN=1 reaches the script
+ok     R  an ACCEPTED_BY exported in the shell is not an acceptance
+ok     R  a VERSION exported in the shell is not the release version
+ok     R  make hotfix SLUG=… creates the branch
+ok     R  make backmerge DRY_RUN=1 reaches the script
+ok     R  make flow reaches the script
+ok     R  a force push by +refspec to a stage is blocked
+ok     R  openspec: an archived change is gated as its own folder, not as archive/
+ok     R  after a back-merge, a worktree on main and a branch fresh from main stay LIVE
+ok     R  … and session-guard agrees
+ok     R  a first-parent walk that fails means LIVE, not ZOMBIE
+ok     R  no branch_flow and no main: base is the branch that exists (master), not a made-up main
+ok     R  check-prs: dev → main skips staging → ✗ with --base stage
+ok     R  check-prs: stage → dev is the drift fix, not a change PR
+ok     R  check-prs: a back-merge is not «behind» because dev is ahead of main
+ok     R  check-prs: a promotion carrying a file is not a «collision» with the change that brought it
+
+C-20: every case passes (0 WRONG)
+
+$ /bin/bash changes/C-20-flujo-dev-staging-main/check.sh .     # 2026-11-02, after Saúl Pérez's decision (629a0ad): 202 ok, 0 WRONG
+# every line above still passes (the AC8 Makefile line now also names tag; the bodies above now also carry «Merge with: gh pr merge …
+# --match-head-commit <sha>»). Red: 9 WRONG at 7ddf79f, 9 WRONG at f6a00c0. The lines added:
+ok     AC9 status names the one flow
+ok     AC9 base on feature/x prints the dev branch
+ok     AC9 base --branch fix/y prints the dev branch
+ok     AC9 base --branch hotfix/z prints main
+ok     AC9 base --branch release/1.4.0 is an ordinary branch: the dev branch
+ok     AC1 broken flow (no staging branch, a Gitflow shape) → status exit 2 naming it
+ok     AC9 the flow has no model
+ok     AC9 no gitflow model left in the code
+ok     AC9 release/* is no stage: protected only if the project lists it
+ok     AC9 orchestrate.sh deny has no release/*
+ok     AC9 «git push -u origin feature/x» passes
+ok     AC9 «git push -u origin fix/y» passes
+ok     AC9 «git push -u origin hotfix/z» passes
+ok     AC10 hotfix fix-a
+ok     AC10 main has a hotfix nobody got → promote TO=staging refuses
+ok     AC10 … and promote TO=main refuses
+ok     AC10 … and no PR opened
+ok     AC10 back-merged to staging only → still refused, naming the dev branch
+ok     AC10 … and promote TO=main too, though staging has it
+ok     AC10 … and still no PR opened
+ok     AC10 promote: a VERSION that is no version → exit 1
+ok     AC10 backmerge then opens only the missing one
+ok     AC10 … main → 20.0
+ok     AC10 back-merged to both → the promotion runs
+ok     AC11 tag --dry-run prints it
+ok     AC11 … and creates nothing
+ok     AC11 the version comes from the changelog fragment
+ok     AC11 v2.1.0 is annotated, on origin
+ok     AC11 … at origin/main's SHA
+ok     AC11 … with the new fragments as its message
+ok     AC11 tag again → nothing to tag
+ok     AC11 --version nope → exit 1
+ok     AC11 status notes the commits on main since the tag, exit 0
+ok     AC11 tag --version of an existing tag → exit 1
+ok     AC11 no version anywhere → exit 1 asking for it
+ok     AC11 no fragment names one → the VERSION file
+ok     AC11 two versions in the fragments → the highest, over an untagged file
+ok     AC11 the remote rejects the tag → exit 1, with git's own reason
+ok     AC11 … and no local tag left behind
+ok     AC11 VERSION= beats the fragments
+ok     AC11 a fragment and a file below the last tag are no candidates → asks
+ok     AC11 a prerelease in a fragment stays a prerelease
+ok     AC11 the final version beats its prerelease
+ok     AC11 a floating tag (v1) is not the last version
+ok     AC11 a local pre-push hook does not hold a tag back
+ok     AC11 … and v12.0.0 is on origin
+ok     AC11 a tag only on this machine is not «nothing to tag» → says so
+ok     AC11 a tag from a fragment
+ok     AC11 a fragment line starting with # stays in the message
+ok     AC11 no branch_flow: tag exits 2 saying so
+ok     AC11 make tag VERSION=… DRY_RUN=1 reaches the script
+ok     AC11 a VERSION exported in the shell is not the tag
+ok     AC12 the doc: the one flow, what it took from Gitflow and what not
+ok     AC12 the doc offers no model
+ok     AC12 the doc warns about linear history and says where a fragment's version goes
+ok     AC12 the skill has make tag and no model
+ok     AC12 research: the page, the plugin and Saúl's decision, dated
+ok     AC12 AGENTS.md and epe-3-execute name feature/
+ok     AC12 AGENTS.md and epe-3-execute offer no gitflow model
+
+C-20: every case passes (0 WRONG)
+
+$ (real pass in the mother, no branch_flow) python3 scripts/branch-flow.py base → main · base --ref → origin/main ·
+  make flow → «✗ no branch_flow in harness.json …», exit 2 · make check-prs → «✓ nothing to flag» (1 open PR) ·
+  scripts/worktrees.py → «Comparison base: origin/main», 2 LIVE, 0 zombies
