@@ -18,7 +18,8 @@ Under `harness.json → branch_flow` (C-20) each PR is one of four kinds: a prom
 back-merge (main → staging or dev), a hotfix (`hotfix/*`, which goes to main) or a change (which goes to dev). A change on
 staging or main, or a hotfix anywhere but main, skips the flow (✗); a promotion whose head moved past the `Tested SHA:` its
 body records ships what nobody tested (⚠); «behind» is measured against each PR's base; and the drift between stages
-(`make flow`) is listed.
+(`make flow`) is listed. Under `"model": "gitflow"` the promotion is release/<version> → main, a release branch takes fixes
+and docs by PR but not features (✗), and develop → main skips the release (✗).
 
 Usage:  python3 scripts/check-prs.py   ·   make check-prs
 """

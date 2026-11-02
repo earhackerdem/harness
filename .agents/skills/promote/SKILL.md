@@ -11,6 +11,18 @@ change PR goes to the default branch and this skill has nothing to do. The recip
 `DRY_RUN=1` prints the body to open by hand. The why, the configuration and how a project adopts it:
 [docs/branch-flow.md](../../../docs/branch-flow.md).
 
+**Two models.** `make flow` names yours. `environments` (the default) has a permanent staging branch; the table and steps
+below describe it. Under `"model": "gitflow"` staging is a short-lived `release/<version>`:
+- change branches are `feature/<slug>`, PR to `develop`;
+- **to staging** is `make promote TO=staging VERSION=x.y.z`: the same gate, then `release/x.y.z` cut at the tested SHA, with no PR
+  (nothing merges yet) and one release open at a time;
+- a fix in staging is `fix/<slug>` from the release, PR to it; features wait for the next one;
+- **to main** runs from a checkout at the release: acceptance, notes and the gate again, because fixes landed on it;
+- `make backmerge` then brings the release's fixes to `develop` (and a hotfix to `develop` and any open release).
+
+**After a person merges to main, in both models:** `make backmerge` if `make flow` asks for it, then `make tag [VERSION=x.y.z]`
+(an annotated `vX.Y.Z` on main, the new fragments as its message). A hotfix is tagged too.
+
 ## The four PRs, and who opens each
 | PR | Opened by | Gate before it is opened | Merged by |
 |---|---|---|---|

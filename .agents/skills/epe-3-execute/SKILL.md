@@ -13,7 +13,8 @@ argument-hint: [change path; defaults to .epe/active] [phase N to run a single p
   run and verify in this stack, house rules). Their recipes replace the generic "run the suite" below.
 - Git anchor: `git status` and `git log --oneline -5`. If there is someone else's WIP, do not touch or commit it.
   Create `feat|fix|docs/<slug>` from the base `python3 scripts/branch-flow.py base --ref` prints: the dev branch under
-  `harness.json → branch_flow`, the default branch otherwise (if it prints nothing or is unclear, ask). A production fix
+  `harness.json → branch_flow` (`feature/<slug>` under its `gitflow` model), the default branch otherwise (if it prints
+  nothing or is unclear, ask). A production fix
   under the flow starts with `make hotfix SLUG=<slug>` instead (`hotfix/<slug>` from main, PR to main).
 
 **Read once.** `story.md`, `plan.md`, `tasks.md` and the Interface contract are read at the start; per task you

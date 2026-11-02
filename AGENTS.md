@@ -95,13 +95,13 @@ is not permission to refuse or to moralize.
   date. Separate **[VERIFIED]** from **[OPINION/HYPE]**.
 - **Truly green** = zero failures, zero errors in the log and zero skipped tests, with the real numbers in
   `evidence.md`. Tests never call real services: mock.
-- **Git flow**: one task = one branch `feat|fix|docs|improve/<slug>` (`hotfix/<slug>` under `branch_flow`); **PR always, merge is always human**; keep the
+- **Git flow**: one task = one branch `feat|fix|docs|improve/<slug>` (`hotfix/<slug>` under `branch_flow`, `feature/<slug>` under its `gitflow` model); **PR always, merge is always human**; keep the
   PR body faithful if the scope changes (`gh pr edit`); don't stack PRs (if the base isn't deleted on merge, GitHub
   doesn't retarget the one on top); `make check-prs` before merging. Selective staging: never `git add -A` with
   someone else's work in the tree (there's a hook). Straight to `main` only for trivial things and memory entries,
   announcing it. With `harness.json → branch_flow` (dev → staging → main) the change PR goes to dev
   (`python3 scripts/branch-flow.py base`), nothing goes straight to a stage branch, and each promotion is its own PR with its
-  gate (`make flow · promote · hotfix · backmerge`, `/promote`, `docs/branch-flow.md`); a person's acceptance in staging is
+  gate (`make flow · promote · hotfix · backmerge · tag`, `/promote`, `docs/branch-flow.md`); a person's acceptance in staging is
   never delegated.
 - **Memory in the repo, not in your head**, one file per record so parallel branches never conflict on it:
   decisions → `memory/decisions/D<n>-slug.md` (`make decision-next`); verified facts → `memory/research/<topic>.md`;
@@ -161,7 +161,7 @@ scripts/              what the Makefile runs
 | writing content for an audience (content flavor) | `produce-content` (inside explore and execute) |
 | one request taken all the way to a reviewed PR, the person delegating the gates ("don't stop") | `epe-autopilot` (merge stays human) |
 | several large requests, or a context already full: each one to a headless child that runs `epe-autopilot` | `epe-orchestrator` (`scripts/orchestrate.sh`; every wait has a 15-min heartbeat) |
-| promoting dev → staging → main, a hotfix, a back-merge (`harness.json → branch_flow`) | `promote` (`make flow · promote · hotfix · backmerge`) |
+| promoting dev → staging → main, a release, a hotfix, a back-merge, a version tag (`harness.json → branch_flow`) | `promote` (`make flow · promote · hotfix · backmerge · tag`) |
 | reviewing a PR or a finished piece | `epe-4-review` → `epe-5-apply` |
 | closing a session, compacting, change of belief | `epe-memory` |
 | retro on how the work went | `session-retro` |

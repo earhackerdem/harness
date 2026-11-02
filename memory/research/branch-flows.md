@@ -42,7 +42,31 @@ Every URL below was read on 2026-11-02. Quotes marked (curl) were read raw; the 
 - **Source:** https://jira.atlassian.com/browse/BCLOUD-14286 (search snippet only) · consulted 2026-11-02 · **Confidence:**
   [NOT VERIFIED]
 
-### The «plugin» (Atlassian Marketplace)
+### The Gitflow tutorial: what Saúl Pérez meant
+Saúl Pérez, 2026-11-02: «Me refería a esto: https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow». Read raw
+with curl on 2026-11-02; WebFetch only returned the site's navigation.
+- **Fact:** the page opens: «Gitflow is a legacy Git workflow … Gitflow has fallen in popularity in favor of trunk-based workflows,
+  which are now considered best practices for modern continuous software development and DevOps practices. Gitflow also can be
+  challenging to use with CI/CD. This post details Gitflow for historical purposes.» It closes: «The workflow is great for a
+  release-based software workflow.»
+- **Fact:** «The main branch stores the official release history, and the develop branch serves as an integration branch for
+  features. It's also convenient to tag all commits in the main branch with a version number.» Features branch off `develop`, and
+  «Features should never interact directly with main».
+- **Fact:** a release branch forks off `develop` when it «has acquired enough features for a release»; «no new features can be
+  added after this point—only bug fixes, documentation generation, and other release-oriented tasks should go in this branch.
+  Once it's ready to ship, the release branch gets merged into main and tagged with a version number. In addition, it should be
+  merged back into develop». Then «the release branch will be deleted», and «If your organization stresses code review, this
+  would be an ideal place for a pull request».
+- **Fact:** a hotfix is «based on main instead of develop»; «it should be merged into both main and develop (or the current release
+  branch), and main should be tagged with an updated version number».
+- **Fact:** `git flow init` asks for the two branch names, the prefixes `feature/`, `release/`, `hotfix/`, `support/` and a «Version tag
+  prefix». The page gives no procedure for `support/`.
+- **Source:** https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow · consulted 2026-11-02 · **Confidence:**
+  [VERIFIED]
+- **The plugin:** the page uses «the git-flow extension library» throughout (`git flow release start`, `git flow release finish`).
+  That is most likely the «plugin» Saúl mentioned, not a Marketplace app. **Confidence:** [OPINION] until he confirms.
+
+### Marketplace apps (searched before Saúl pointed at the tutorial)
 - **Fact:** No Marketplace app found that runs a whole dev → staging → main promotion flow. The closest: **Flowie** (Saxea,
   v1.3.5-AC, 2025-11-18, Cloud), «Advanced merge cascade support, with cascaded visibility using Flowie linked pull requests and
   labels»; **Workzone: PullRequest Workflow** (Izymes), automatic reviewers by branch or file and «block a manual merge based on
@@ -51,9 +75,7 @@ Every URL below was read on 2026-11-02. Quotes marked (curl) were read raw; the 
 - **Source:** https://marketplace.atlassian.com/apps/1231101/flowie ·
   https://marketplace.atlassian.com/apps/1211303/workzone-pullrequest-workflow ·
   https://marketplace.atlassian.com/apps/1217635/control-freak-commit-checks-and-jira-hooks-for-bitbucket · consulted 2026-11-02
-- **Confidence:** [VERIFIED] for what each page says; which app Saúl meant is [NOT VERIFIED] (Flowie or Data Center's cascade is
-  the likeliest; Sourcetree's built-in Git-flow and the «Promote» action of Bitbucket's Deployments dashboard were not checked).
-  An open question for Saúl, asked in PR #14.
+- **Confidence:** [VERIFIED] for what each page says. None of them is what the harness follows.
 
 ### The boring alternatives
 - **Fact (GitHub flow):** «a lightweight, branch-based workflow»: branch → PR → review → merge → delete. GitHub's merge methods:
@@ -95,9 +117,12 @@ Every URL below was read on 2026-11-02. Quotes marked (curl) were read raw; the 
   2026-11-02 · **Confidence:** [VERIFIED]
 
 ### What the harness took, and why ([OPINION], C-20)
+- Two models, because one does not serve both. Gitflow's stage is short-lived; Odoo.sh's is permanent. Scheduled releases get
+  `gitflow`, which follows the tutorial (release branch, tag, back-merge) except where a person's merge replaces the extension's
+  local `finish`. A platform or contract with a permanent staging branch gets `environments`.
 - Projects that already have three long-lived branches (Odoo.sh-style, or a client contract) keep them; every source above
-  prefers fewer branches, so the harness does not push a three-branch flow on anyone: `branch_flow` is opt-in, and a project
-  without it stays on GitHub flow.
+  prefers fewer branches, so the harness does not push either model on anyone: `branch_flow` is opt-in, and a project
+  without it stays on GitHub flow. Atlassian's own «legacy» warning is quoted in the doc.
 - Staging and main are treated as Fowler's maturity branches: nothing is committed on them; a promotion is a PR of the whole
   stage branch (Atlassian's «pull request going from the staging branch to the production branch»), merged with a merge commit so
   the tested tree is what lands (GitHub has no fast-forward PR; the merge commit's second parent is the tested SHA, and
