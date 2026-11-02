@@ -16,6 +16,7 @@ T=$(cd "$T" && pwd -P)
 TODAY=$(date +%F)
 export PYTHONPYCACHEPREFIX="$T/pyc"
 gitc() { git -C "$1" -c user.email=t@t -c user.name=t "${@:2}"; }
+make() { command make "$@"; r=$?; [ "$r" = 2 ] && return 1; return "$r"; }  # make reports any failed recipe as 2: read it as the script's 1
 
 # proj <dir> <harness.json>: a project with the harness wired by symlinks (scripts, hooks, skills, Makefile), one commit
 proj() {
