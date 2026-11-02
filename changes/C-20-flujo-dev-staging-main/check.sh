@@ -415,147 +415,66 @@ has "$cp" '✗ #7 ' && has "$cp" 'gh pr edit 7 --base stage' && ok "R  check-prs
 ! has "$cp" '#9 is .* behind' && ok "R  check-prs: a back-merge is not «behind» because dev is ahead of main" || no "R  check-prs: a back-merge is not «behind» ($cp)"
 ! has "$cp" 'a\.txt → ' && ok "R  check-prs: a promotion carrying a file is not a «collision» with the change that brought it" || no "R  check-prs: no collision with a promotion ($cp)"
 
-# ---------------------------------------------------------------- G — AC9, AC10: model gitflow (develop, main, release/* as the staging stage)
-GF='{"changes_dir": "changes", "protected_branches": ["main"], "branch_flow": {"model": "gitflow", "dev": "develop", "main": "main", "checks": ["test ! -f .fail-check"]}}'
-mkgf() {  # mkgf <name>: $T/<name>.git (bare origin) + $T/<name> (clone) with main and develop
-  local W0="$T/$1"
-  git init -q --bare "$T/$1.git"; git clone -q "$T/$1.git" "$W0" 2>/dev/null
-  printf '%s\n' "$GF" > "$W0/harness.json"; mkdir -p "$W0/changelog.d"; printf '# fragments\n' > "$W0/changelog.d/README.md"
-  printf '.fail-check\n' > "$W0/.gitignore"
-  git -C "$W0" add -A; git -C "$W0" commit -qm init; git -C "$W0" push -q origin main 2>/dev/null
-  git -C "$W0" branch develop; git -C "$W0" push -q origin develop 2>/dev/null
-}
-rels() { git --git-dir="$T/$1.git" for-each-ref --format='%(refname:short)' 'refs/heads/release/*'; }  # release branches on origin
-oref() { git --git-dir="$T/$1.git" rev-parse "$2"; }                                                    # a ref on origin
-W="$T/gf"; mkgf gf; git -C "$W" checkout -q develop
-expect "AC9 gitflow: status exits 0 naming develop → release/* → main" 0 status -- 'develop → release/\* → main'
-git -C "$W" checkout -q -b feature/x
-expect "AC9 gitflow: base on feature/x prints develop" 0 base -- '^0|develop$'
-expect "AC9 gitflow: base --branch hotfix/y prints main" 0 base --branch hotfix/y -- '^0|main$'
-expect "AC9 gitflow: base --branch release/1.4.0 prints main" 0 base --branch release/1.4.0 -- '^0|main$'
-git -C "$W" checkout -q develop; git -C "$W" branch -q -D feature/x
-broken "an unknown model" '{"model": "trunk", "dev": "d", "staging": "s", "main": "m"}' 'branch_flow\.model must'
-broken "staging under gitflow" '{"model": "gitflow", "dev": "d", "staging": "s", "main": "m"}' 'branch_flow\.staging does not apply'
-broken "no staging under environments" '{"model": "environments", "dev": "d", "main": "m"}' 'branch_flow\.staging must'
+# ---------------------------------------------------------------- AC9 — one flow (Saúl Pérez, 2026-11-02: main, staging and dev, the best of Gitflow)
+W="$T/one"; mkrepo one; git -C "$W" checkout -q -b feature/x
+expect "AC9 status names the one flow" 0 status -- '20\.0 → stage → main'
+expect "AC9 base on feature/x prints the dev branch" 0 base -- '^0|20\.0$'
+expect "AC9 base --branch fix/y prints the dev branch" 0 base --branch fix/y -- '^0|20\.0$'
+expect "AC9 base --branch hotfix/z prints main" 0 base --branch hotfix/z -- '^0|main$'
+expect "AC9 base --branch release/1.4.0 is an ordinary branch: the dev branch" 0 base --branch release/1.4.0 -- '^0|20\.0$'
+git -C "$W" checkout -q main
+broken "no staging branch, a Gitflow shape" '{"model": "gitflow", "dev": "develop", "main": "main"}' 'branch_flow\.staging must'
 git -C "$W" checkout -q -- harness.json
-t "AC9 no model key is environments" "python3 -c 'import sys; sys.path.insert(0, \"$R/.claude/hooks\"); import _config; sys.exit(0 if _config.flow({\"branch_flow\": {\"dev\": \"d\", \"staging\": \"s\", \"main\": \"m\"}})[\"model\"] == \"environments\" else 1)'"
-for c in "git push origin develop" "git push origin main" "git push origin release/1.4.0"; do
-  o=$(gc supervised "$c" "$W"); has "$o" 'BLOCKED' && ok "AC9 gitflow: supervised blocks «${c}»" || no "AC9 gitflow: supervised blocks «${c}» ($o)"
-done
-o=$(gc supervised "git push -u origin feature/x" "$W"); has "$o" 'BLOCKED' && no "AC9 gitflow: a push of feature/x passes ($o)" || ok "AC9 gitflow: a push of feature/x passes"
+t "AC9 the flow has no model" "python3 -c 'import sys; sys.path.insert(0, \"$R/.claude/hooks\"); import _config; sys.exit(0 if set(_config.flow({\"branch_flow\": {\"dev\": \"d\", \"staging\": \"s\", \"main\": \"m\"}})) == {\"dev\", \"staging\", \"main\", \"checks\"} else 1)'"
+t "AC9 no gitflow model left in the code" "! grep -il 'gitflow\|release/' '$R/.claude/hooks/_config.py' '$BF' '$R/scripts/check-prs.py' '$R/scripts/orchestrate.sh'"
+o=$(gc supervised "git push origin release/1.4.0" "$W"); has "$o" 'BLOCKED' && no "AC9 release/* is no stage: protected only if the project lists it ($o)" || ok "AC9 release/* is no stage: protected only if the project lists it"
 d=$(bash "$R/scripts/orchestrate.sh" deny "$W" 2>/dev/null)
-has "$d" 'git push \* develop' && has "$d" 'git push \* release/\*' && ok "AC9 orchestrate.sh deny lists develop and release/*" || no "AC9 orchestrate.sh deny lists develop and release/* ($d)"
-change "$W" C-1-a PASS; printf -- '- 2026-11-02 · C-1-a · PR #1 · invoices show the VAT line\n' > "$W/changelog.d/2026-11-02-c-1-a.md"
-git -C "$W" add -A; git -C "$W" commit -qm "feat: C-1-a"
-change "$W" C-2-b pending; git -C "$W" add -A; git -C "$W" commit -qm "feat: C-2-b"; git -C "$W" push -q origin develop 2>/dev/null
+has "$d" 'release/\*' && no "AC9 orchestrate.sh deny has no release/*" || ok "AC9 orchestrate.sh deny has no release/*"
+for c in "git push -u origin feature/x" "git push -u origin fix/y" "git push -u origin hotfix/z"; do
+  o=$(gc supervised "$c" "$W"); has "$o" 'BLOCKED' && no "AC9 «${c}» passes ($o)" || ok "AC9 «${c}» passes"
+done
+# ---------------------------------------------------------------- AC10 — the hotfix's back-merge is mandatory
+W="$T/hb"; mkrepo hb; git -C "$W" checkout -q 20.0
+sync_w() { git -C "$W" fetch -q origin; git -C "$W" merge -q --ff-only "origin/$(git -C "$W" symbolic-ref --short HEAD)"; }
+printf 'a\n' > "$W/a.txt"; git -C "$W" add a.txt; git -C "$W" commit -qm "feat: a"; git -C "$W" push -q origin 20.0 2>/dev/null
+expect "AC10 hotfix fix-a" 0 hotfix fix-a -- 'hotfix/fix-a'
+printf 'h\n' > "$W/h.txt"; git -C "$W" add h.txt; git -C "$W" commit -qm "fix: h"; git -C "$W" push -q origin hotfix/fix-a 2>/dev/null
+merge_on_origin hb main hotfix/fix-a; git -C "$W" checkout -q 20.0
 ghreset
-expect "AC10 a pending validation → exit 1 naming it" 1 promote --to staging --version 1.4.0 -- 'C-2-b'
-sed 's/| pending |/| PASS |/' "$W/changes/C-2-b/validation.md" > "$T/v.md" && cp "$T/v.md" "$W/changes/C-2-b/validation.md"
-git -C "$W" commit -qam "docs: C-2-b run"; git -C "$W" push -q origin develop 2>/dev/null
-: > "$W/.fail-check"
-expect "AC10 a failing check → exit 1 naming it" 1 promote --to staging --version 1.4.0 -- 'test ! -f .fail-check'
-rm -f "$W/.fail-check"
-expect "AC10 no VERSION → exit 1" 1 promote --to staging -- 'VERSION'
-expect "AC10 a VERSION that is no version → exit 1" 1 promote --to staging --version 1.4 -- '1\.4'
-[ -z "$(rels gf)" ] && ok "AC10 … and no release branch was created" || no "AC10 … and no release branch was created ($(rels gf))"
-expect "AC10 --dry-run cuts nothing" 0 promote --to staging --version 1.4.0 --dry-run -- 'release/1\.4\.0'
-[ -z "$(rels gf)" ] && ok "AC10 … and no release branch (dry run)" || no "AC10 … and no release branch (dry run) ($(rels gf))"
+expect "AC10 main has a hotfix nobody got → promote TO=staging refuses" 1 promote --to staging --dry-run -- 'make backmerge'
+expect "AC10 … and promote TO=main refuses" 1 promote --to main --accepted-by "Ana Gómez" --dry-run -- 'make backmerge'
+[ "$(creates)" = 0 ] && ok "AC10 … and no PR opened" || no "AC10 … and no PR opened"
+merge_on_origin hb stage main; git -C "$W" checkout -q 20.0
+expect "AC10 back-merged to staging only → still refused, naming the dev branch" 1 promote --to staging --dry-run -- 'make backmerge' '20\.0'
 ghreset
-expect "AC10 gate green → exit 0" 0 promote --to staging --version 1.4.0 -- 'release/1\.4\.0' 'running: test ! -f .fail-check'
-[ "$(oref gf refs/heads/release/1.4.0)" = "$(oref gf refs/heads/develop)" ] && ok "AC10 release/1.4.0 on origin at develop's SHA" || no "AC10 release/1.4.0 on origin at develop's SHA"
-[ "$(creates)" = 0 ] && ok "AC10 … and no PR opened: nothing merges at this step" || no "AC10 … and no PR opened"
-expect "AC10 a release already open → exit 1" 1 promote --to staging --version 1.5.0 -- 'is open'
-expect "AC9 gitflow: status names the open release" 0 status -- 'release/1\.4\.0' 'make promote TO=main'
-git -C "$W" fetch -q origin; git -C "$W" checkout -q -b release/1.4.0 origin/release/1.4.0
-printf 'fix\n' > "$W/fix.txt"; git -C "$W" add fix.txt; git -C "$W" commit -qm "fix: last-minute"; git -C "$W" push -q origin release/1.4.0 2>/dev/null
-RSHA=$(git -C "$W" rev-parse HEAD)
-ghreset
-expect "AC10 to main without ACCEPTED_BY → exit 1" 1 promote --to main -- 'only a person'
-: > "$W/.fail-check"
-expect "AC10 to main re-runs the gate at the release's head: a failing check → exit 1" 1 promote --to main --accepted-by "Ana Gómez" -- 'check failed'
-rm -f "$W/.fail-check"; git -C "$W" checkout -q develop
-expect "AC10 to main from a checkout not at the release's head → exit 1" 1 promote --to main --accepted-by "Ana Gómez" -- 'git switch' "$RSHA"
-git -C "$W" checkout -q release/1.4.0
-[ "$(creates)" = 0 ] && ok "AC10 … and no PR opened yet" || no "AC10 … and no PR opened yet"
-expect "AC10 accepted, gate green → exit 0" 0 promote --to main --accepted-by "Ana Gómez" -- 'pull/'
-has "$(cat "$T/gh/log")" 'pr create.*--base main.*--head release/1\.4\.0' && ok "AC10 gh pr create --base main --head release/1.4.0" || no "AC10 gh pr create --base main --head release/1.4.0 ($(cat "$T/gh/log"))"
-B=$(lastbody)
-has "$B" 'invoices show the VAT line' && has "$B" 'Accepted in staging by Ana Gómez' && has "$B" "Tested SHA: $RSHA" && has "$B" 'Version: 1\.4\.0' && has "$B" 'test ! -f .fail-check.*exit 0' && has "$B" 'match-head-commit' \
-  && ok "AC10 body: notes, acceptance, Tested SHA, version, gate, merge command" || { no "AC10 body: notes, acceptance, Tested SHA, version, gate, merge command"; printf '%s\n' "$B" | sed 's/^/         /'; }
-printf '\n--- G body (as the fake gh received it) ---\n%s\n---\n' "$B"
-merge_on_origin gf main release/1.4.0; git -C "$W" checkout -q develop
-expect "AC10 merged, the fix not on develop → status exit 1, make backmerge" 1 status -- 'main.*1.*develop' 'make backmerge'
-expect "AC10 a merged release branch still alive is named, not treated as open" 1 status -- 'release/1\.4\.0.*merged'
-ghreset
-expect "AC10 no release open → promote to main says how to start one" 1 promote --to main --accepted-by "Ana Gómez" -- 'make promote TO=staging'
-ghreset
-expect "AC10 backmerge → exit 0" 0 backmerge -- 'pull/'
-[ "$(creates)" = 1 ] && has "$(cat "$T/gh/log")" 'pr create.*--base develop.*--head backmerge/develop-' && ok "AC10 backmerge opens backmerge/develop-<sha7> → develop" || no "AC10 backmerge opens backmerge/develop-<sha7> → develop ($(cat "$T/gh/log"))"
-# ---------------------------------------------------------------- T — AC11: make tag (first pass, on the gitflow release just merged)
-ghreset
-expect "AC11 tag --dry-run prints it" 0 tag --dry-run -- 'v1\.4\.0'
-git --git-dir="$T/gf.git" rev-parse -q --verify refs/tags/v1.4.0 >/dev/null && no "AC11 … and creates nothing" || ok "AC11 … and creates nothing"
-expect "AC11 tag after a merged release: the version comes from release/1.4.0" 0 tag -- 'v1\.4\.0'
-[ "$(git --git-dir="$T/gf.git" cat-file -t refs/tags/v1.4.0 2>/dev/null)" = tag ] && ok "AC11 v1.4.0 is annotated, on origin" || no "AC11 v1.4.0 is annotated, on origin"
-[ "$(oref gf 'v1.4.0^{commit}')" = "$(oref gf refs/heads/main)" ] && ok "AC11 … at origin/main's SHA" || no "AC11 … at origin/main's SHA"
-has "$(git --git-dir="$T/gf.git" for-each-ref --format='%(contents)' refs/tags/v1.4.0)" 'invoices show the VAT line' && ok "AC11 … with the new fragments as its message" || no "AC11 … with the new fragments as its message"
-expect "AC11 tag again → nothing to tag" 0 tag -- 'nothing to tag'
-expect "AC11 --version nope → exit 1" 1 tag --version nope -- 'nope'
-merge_on_origin gf develop main; git -C "$W" checkout -q develop; git -C "$W" merge -q --ff-only origin/develop
-expect "AC10 back-merged → status exit 0" 0 status -- 'nothing missing'
-ghreset
-expect "AC10 backmerge again → nothing to do" 0 backmerge -- 'nothing to do'
-# a hotfix while a release is open: the back-merge also goes to the release (the page: «(or the current release branch)»)
-change "$W" C-3-c PASS; printf -- '- 2026-11-02 · C-3-c · PR #3 · next\n' > "$W/changelog.d/2026-11-02-c-3-c.md"; git -C "$W" add -A; git -C "$W" commit -qm "feat: C-3-c"; git -C "$W" push -q origin develop 2>/dev/null
-expect "AC10 a second release" 0 promote --to staging --version 2.0.0 -- 'release/2\.0\.0'
-expect "AC5 gitflow: hotfix from main" 0 hotfix fix-b -- 'hotfix/fix-b'
-printf 'hot\n' > "$W/hot.txt"; git -C "$W" add hot.txt; git -C "$W" commit -qm "fix: hot"; git -C "$W" push -q origin hotfix/fix-b 2>/dev/null
-merge_on_origin gf main hotfix/fix-b; git -C "$W" checkout -q develop
-ghreset
-expect "AC10 hotfix with a release open → backmerge exit 0" 0 backmerge -- 'pull/'
-L=$(cat "$T/gh/log")
-[ "$(creates)" = 2 ] && has "$L" 'pr create.*--base develop' && has "$L" 'pr create.*--base release/2\.0\.0.*--head backmerge/release/2\.0\.0-' && ok "AC10 … to develop and to release/2.0.0" || no "AC10 … to develop and to release/2.0.0 ($L)"
-expect "AC11 tag --version of an existing tag → exit 1" 1 tag --version 1.4.0 -- 'exists'
-expect "AC11 no version anywhere (a hotfix, no fragment) → exit 1 asking for it" 1 tag -- 'VERSION='
-merge_on_origin gf develop main; merge_on_origin gf release/2.0.0 main; git -C "$W" checkout -q develop; git -C "$W" merge -q --ff-only origin/develop
-expect "AC11 status notes the commits on main since the tag, exit 0" 0 status -- 'since v1\.4\.0.*make tag'
-RSHA=$(oref gf refs/heads/release/2.0.0); DSHA=$(oref gf refs/heads/develop)
-cat > "$T/prsg.json" <<EOF
-[{"number": 1, "title": "rel", "baseRefName": "main", "headRefName": "release/2.0.0", "headRefOid": "$RSHA", "body": "Tested SHA: $RSHA", "files": [{"path": "a.txt"}]},
- {"number": 2, "title": "skip", "baseRefName": "main", "headRefName": "develop", "headRefOid": "$DSHA", "body": "", "files": []},
- {"number": 3, "title": "feat", "baseRefName": "release/2.0.0", "headRefName": "feature/x", "headRefOid": "x", "body": "", "files": []},
- {"number": 4, "title": "fix", "baseRefName": "release/2.0.0", "headRefName": "fix/y", "headRefOid": "x", "body": "", "files": [{"path": "a.txt"}]},
- {"number": 5, "title": "chg", "baseRefName": "develop", "headRefName": "feature/z", "headRefOid": "x", "body": "", "files": []}]
-EOF
-cp=$(cd "$W" && FAKE_PRS="$T/prsg.json" python3 "$R/scripts/check-prs.py" 2>&1)
-has "$cp" '#1 promotion release/2\.0\.0 → main' && ok "AC10 check-prs: release/2.0.0 → main is a promotion" || no "AC10 check-prs: release/2.0.0 → main is a promotion ($cp)"
-has "$cp" '✗ #2 ' && has "$cp" 'make promote TO=staging' && ok "AC10 check-prs: develop → main skips the release → ✗" || no "AC10 check-prs: develop → main skips the release → ✗ ($cp)"
-has "$cp" '✗ #3 ' && ok "AC10 check-prs: a feature on a release branch → ✗ (only fixes and docs)" || no "AC10 check-prs: a feature on a release branch → ✗ ($cp)"
-! has "$cp" '✗ #4 ' && ! has "$cp" '✗ #5 ' && ok "AC10 check-prs: a fix on the release and a feature on develop pass" || no "AC10 check-prs: a fix on the release and a feature on develop pass ($cp)"
-! has "$cp" 'a\.txt → ' && ok "AC10 check-prs: a release PR is not a «collision» with a fix on it" || no "AC10 check-prs: a release PR is not a «collision» ($cp)"
-W="$T/gf2"; mkgf gf2; git -C "$W" checkout -q main; printf 'h\n' > "$W/h.txt"; git -C "$W" add h.txt; git -C "$W" commit -qm "fix: on main"; git -C "$W" push -q origin main 2>/dev/null
-git -C "$W" checkout -q develop; printf 'd\n' > "$W/d.txt"; git -C "$W" add d.txt; git -C "$W" commit -qm "feat: d"; git -C "$W" push -q origin develop 2>/dev/null
-expect "AC10 main has a commit develop lacks → no release until back-merged" 1 promote --to staging --version 2.0.0 -- 'backmerge'
-[ -z "$(rels gf2)" ] && ok "AC10 … and no release branch" || no "AC10 … and no release branch"
-expect "AC10 nothing new on develop, gf2 aside: to main with no release says how to start one" 1 promote --to main --accepted-by X -- 'make promote TO=staging'
-merge_on_origin gf2 develop main; git -C "$W" checkout -q develop; git -C "$W" merge -q --ff-only origin/develop
-expect "AC10 back-merged: the release is cut" 0 promote --to staging --version 2.0.0 -- 'release/2\.0\.0'
-git --git-dir="$T/gf2.git" update-ref refs/heads/release/2.1.0 "$(oref gf2 refs/heads/develop)"
-git -C "$W" fetch -q origin; git -C "$W" checkout -q -b release/2.0.0 origin/release/2.0.0
-expect "AC10 two releases open and no VERSION → exit 1 naming both" 1 promote --to main --accepted-by X -- 'release/2\.0\.0' 'release/2\.1\.0'
-expect "AC10 VERSION picks one; no new fragment → exit 1" 1 promote --to main --accepted-by X --version 2.0.0 -- 'changelog\.d/'
-# ---------------------------------------------------------------- T — AC11: where the version comes from, environments model
+expect "AC10 backmerge then opens only the missing one" 0 backmerge -- 'pull/'
+[ "$(creates)" = 1 ] && has "$(cat "$T/gh/log")" 'pr create.*--base 20\.0.*--head backmerge/20\.0-' && ok "AC10 … main → 20.0" || no "AC10 … main → 20.0 ($(cat "$T/gh/log"))"
+merge_on_origin hb 20.0 main; git -C "$W" checkout -q 20.0; sync_w
+expect "AC10 back-merged to both → the promotion runs" 0 promote --to staging --dry-run -- 'Promotion: 20\.0 → stage'
+# ---------------------------------------------------------------- AC11 — the version tag on main
+oref() { git --git-dir="$T/$1.git" rev-parse "$2"; }  # a ref on origin
 W="$T/te"; mkrepo te; git -C "$W" checkout -q 20.0
 ship() {  # ship <file> <line>: a commit through 20.0 → stage → main, merged as a person would
   printf '%s\n' "$2" > "$W/$1"; git -C "$W" add "$1"; git -C "$W" commit -qm "ship $1"; git -C "$W" push -q origin 20.0 2>/dev/null
   merge_on_origin te stage 20.0; merge_on_origin te main stage; git -C "$W" checkout -q 20.0
 }
-ship changelog.d/2026-11-02-a.md '- 2026-11-02 · 2.1.0 · **a** · the first'
-expect "AC11 environments: the version comes from the fragment" 0 tag -- 'v2\.1\.0'
+ship changelog.d/2026-11-02-a.md '- 2026-11-02 · 2.1.0 · **a** · invoices show the VAT line'
+expect "AC11 tag --dry-run prints it" 0 tag --dry-run -- 'v2\.1\.0'
+git --git-dir="$T/te.git" rev-parse -q --verify refs/tags/v2.1.0 >/dev/null && no "AC11 … and creates nothing" || ok "AC11 … and creates nothing"
+expect "AC11 the version comes from the changelog fragment" 0 tag -- 'v2\.1\.0'
+[ "$(git --git-dir="$T/te.git" cat-file -t refs/tags/v2.1.0 2>/dev/null)" = tag ] && ok "AC11 v2.1.0 is annotated, on origin" || no "AC11 v2.1.0 is annotated, on origin"
+[ "$(oref te 'v2.1.0^{commit}')" = "$(oref te refs/heads/main)" ] && ok "AC11 … at origin/main's SHA" || no "AC11 … at origin/main's SHA"
+has "$(git --git-dir="$T/te.git" for-each-ref --format='%(contents)' refs/tags/v2.1.0)" 'invoices show the VAT line' && ok "AC11 … with the new fragments as its message" || no "AC11 … with the new fragments as its message"
+expect "AC11 tag again → nothing to tag" 0 tag -- 'nothing to tag'
+expect "AC11 --version nope → exit 1" 1 tag --version nope -- 'nope'
+ship z.txt z
+expect "AC11 status notes the commits on main since the tag, exit 0" 0 status -- 'since v2\.1\.0.*make tag'
+expect "AC11 tag --version of an existing tag → exit 1" 1 tag --version 2.1.0 -- 'exists'
+expect "AC11 no version anywhere → exit 1 asking for it" 1 tag -- 'VERSION='
 ship VERSION 2.2.0
-expect "AC11 environments: no fragment names one → the VERSION file" 0 tag -- 'v2\.2\.0'
+expect "AC11 no fragment names one → the VERSION file" 0 tag -- 'v2\.2\.0'
 ship changelog.d/2026-11-02-b.md '- 2026-11-02 · 3.0.0 · **b**'; ship changelog.d/2026-11-02-c.md '- 2026-11-02 · 3.1.0 · **c**'
-expect "AC11 environments: two versions in the fragments → the highest, over the file" 0 tag -- 'v3\.1\.0'
+expect "AC11 two versions in the fragments → the highest, over the file" 0 tag -- 'v3\.1\.0'
 ship changelog.d/2026-11-02-d.md '- 2026-11-02 · 9.9.9 · **d**'
 printf '#!/bin/sh\nexit 1\n' > "$T/te.git/hooks/pre-receive"; chmod +x "$T/te.git/hooks/pre-receive"
 expect "AC11 the remote rejects the tag → exit 1" 1 tag -- 'v9\.9\.9'
@@ -565,10 +484,12 @@ W="$T/plain"; expect "AC11 no branch_flow: tag exits 2 saying so" 2 tag -- 'no b
 W="$T/rev"; has "$(mk tag VERSION=7.7.7 DRY_RUN=1)" 'v7\.7\.7' && ok "AC11 make tag VERSION=… DRY_RUN=1 reaches the script" || no "AC11 make tag VERSION=… DRY_RUN=1 reaches the script"
 # ---------------------------------------------------------------- AC12 — written, with the choice explained
 DOC="$R/docs/branch-flow.md"
-t "AC12 the doc: both models, when to use each, the warning, what was left out" "( for k in '\"model\"' gitflow environments legacy 'make tag' 'support/' 'release/' 'feature/'; do grep -q -- \"\$k\" '$DOC' || exit 1; done )"
-t "AC12 the skill names both models and make tag" "grep -q gitflow '$K/promote/SKILL.md' && grep -q 'make tag' '$K/promote/SKILL.md'"
-t "AC12 research: the page, dated, and the plugin" "grep -q 'gitflow-workflow' '$R/memory/research/branch-flows.md' && grep -q 'git flow init' '$R/memory/research/branch-flows.md' && grep -q 'historical purposes' '$R/memory/research/branch-flows.md'"
+t "AC12 the doc: the one flow, what it took from Gitflow and what not" "( for k in 'What it takes from Gitflow' gitflow-workflow legacy 'make tag' 'support/' 'release/' 'feature/' 'hotfix/'; do grep -q -- \"\$k\" '$DOC' || exit 1; done )"
+t "AC12 the doc offers no model" "! grep -q '\"model\"' '$DOC'"
+t "AC12 the skill has make tag and no model" "grep -q 'make tag' '$K/promote/SKILL.md' && ! grep -qi 'model' '$K/promote/SKILL.md'"
+t "AC12 research: the page, the plugin and Saúl's decision, dated" "( for k in gitflow-workflow 'git flow init' 'historical purposes' 'toma lo mejor de GitFlow' 2026-11-02; do grep -q -- \"\$k\" '$R/memory/research/branch-flows.md' || exit 1; done )"
 t "AC12 AGENTS.md and epe-3-execute name feature/" "grep -q 'feature/' '$R/AGENTS.md' && grep -q 'feature/' '$K/epe-3-execute/SKILL.md'"
+t "AC12 AGENTS.md and epe-3-execute offer no gitflow model" "! grep -q 'gitflow. model' '$R/AGENTS.md' '$K/epe-3-execute/SKILL.md'"
 
 # ---------------------------------------------------------------- AC8 — written, portable, versioned
 DOC="$R/docs/branch-flow.md"; RES="$R/memory/research/branch-flows.md"
