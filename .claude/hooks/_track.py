@@ -77,7 +77,7 @@ def stamp(folder):
     try:
         with open(os.path.join(folder, "story.md"), encoding="utf-8-sig") as f:
             m = STAMP.search(f.read())
-    except OSError:
+    except (OSError, ValueError):  # missing, or not UTF-8: no stamp, so nothing is relaxed
         return None
     return m.group(1).lower() if m else None
 
@@ -102,10 +102,21 @@ def ledger(root):
                 c = cells(line)
                 if len(c) >= 3 and DATE.match(c[0]):
                     c += [""] * (6 - len(c))
-                    rows.append(dict(zip(("date", "from", "to", "by", "at", "note"), c[:6])))
-    except OSError:
+                    row = dict(zip(("date", "from", "to", "by", "at", "note"), c[:6]))
+                    row["from"], row["to"] = row["from"].lower(), row["to"].lower()
+                    rows.append(row)
+    except (OSError, ValueError):
         pass
     return rows
+
+
+def recorded(root):
+    """The lane product/track.md's last row switched to: a lane, «none», «unknown» for any other cell, None with no ledger."""
+    rows = ledger(root)
+    if not rows:
+        return None
+    to = rows[-1]["to"]
+    return to if to in LANES + ("none",) else "unknown"
 
 
 def debt(root):
@@ -117,28 +128,41 @@ def debt(root):
                 c = cells(line)
                 if len(c) >= 4 and c[0] and not set(c[0]) <= set("-: ") and c[0].lower() != "change":
                     out[os.path.basename(c[0].strip("`").rstrip("/"))] = c[-1].strip().lower()
-    except OSError:
+    except (OSError, ValueError):
         pass
     return out
 
 
-def relaxed(root, folder):
-    """(True, why) when the test gates are deferred for this change; (False, hint or '') otherwise."""
+def open_debt(root):
+    """Names of the changes whose product/debt.md row is open, sorted; a name that is not a plain folder name is «?»."""
+    return sorted(k if re.match(r"^[\w.-]+$", k) else "?" for k, v in debt(root).items() if v == "open")
+
+
+def relaxed(root, folder, debt_ok=True):
+    """(True, why) when the test gates are deferred for this change; (False, hint or '') otherwise. `debt_ok=False` (the
+    red-before-green gate, which judges this branch's commits) relaxes only while the project itself is mvp."""
+    base, here = os.path.realpath(root), os.path.realpath(folder)
+    if os.path.relpath(here, base).startswith(".."):
+        return False, ""  # a change outside this repo never relaxes its gates
     s = stamp(folder)
     current = lane(root)
+    name = os.path.basename(os.path.normpath(folder))
     if s != "mvp":
         if current == "mvp" and s is None:
             return False, ("this project is in the mvp lane but %s/story.md has no **Track:** mvp line: the test gates apply in "
                            "full. To defer them on purpose, add «**Track:** mvp — …» under its Triage: line (make epe-new does)"
-                           % os.path.basename(os.path.normpath(folder)))
+                           % name)
         return False, ""
+    last = recorded(root)
     if current == "mvp":
+        if last and last != "mvp":
+            return False, ("harness.json → track says mvp but product/track.md's last switch says %s: nothing is relaxed until "
+                           "they agree (back to mvp is a decision and a ledger row by hand, docs/tracks.md)" % last)
         return True, "track mvp: its story says **Track:** mvp"
-    status = debt(root).get(os.path.basename(os.path.normpath(folder)), "")
-    if status == "open":
+    if debt_ok and debt(root).get(name, "") == "open":
         return True, "MVP debt: its row in product/debt.md is open"
-    return False, ("its story says **Track:** mvp but the project is %s and product/debt.md has no open row for it: the test "
-                   "gates apply in full" % (current or "in no lane"))
+    return False, ("its story says **Track:** mvp but the project is %s%s: the test gates apply in full"
+                   % (current or "in no lane", "" if not debt_ok else " and product/debt.md has no open row for it"))
 
 
 def banner(root):
@@ -151,8 +175,7 @@ def banner(root):
     if bad:
         return "⚠️ " + bad
     current = lane_of(raw)
-    rows = ledger(root)
-    recorded = rows[-1]["to"] if rows else None
+    last = recorded(root)  # a lane name or «unknown»: a ledger cell never reaches the session context as written
     out = []
     if current == "mvp":
         out.append("🛤️ Track mvp (harness.json → track): red before green and validation's break categories are deferred, on "
@@ -160,10 +183,12 @@ def banner(root):
                    "human merge stay. Passing to quality is the MVP gate: a person runs `make track TO=quality "
                    "APPROVED_BY=\"<name>\"`, never an agent on its own.")
     elif current == "quality":
-        n = sum(1 for v in debt(root).values() if v == "open")
-        out.append("🛤️ Track quality (harness.json → track): nothing relaxed — red before green, the six break categories, "
-                   "branch_flow and the NFR budget." + (" %d MVP debt row(s) open in product/debt.md." % n if n else ""))
-    if current and recorded and recorded != current:
-        out.append("⚠️ harness.json → track is %s but product/track.md's last switch is %s: a lane switch goes through "
-                   "`make track TO=…` (`make track-check`)." % (current, recorded))
+        owed = open_debt(root)
+        out.append("🛤️ Track quality (harness.json → track): red before green, the six break categories, branch_flow and the "
+                   "NFR budget, in full." + (" MVP debt open in product/debt.md (%d): %s; those changes keep their deferred "
+                                            "validation until paid." % (len(owed), ", ".join(owed[:5]) + (" …" if len(owed) > 5 else ""))
+                                            if owed else ""))
+    if current and last and last != current:
+        out.append("⚠️ harness.json → track is %s but product/track.md's last switch is %s: nothing is relaxed until they "
+                   "agree; a lane switch goes through `make track TO=…` (`make track-check`)." % (current, last))
     return "\n".join(out)

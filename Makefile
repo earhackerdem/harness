@@ -71,10 +71,11 @@ product-init: ## Create the optional product/ folder (brief → PRD → technica
 
 .PHONY: track track-check design-prompt
 # TO, APPROVED_BY and NO_FLOW reach the script through the environment ("$$VAR"), never pasted into the shell line (C-20's
-# lesson). APPROVED_BY counts only when given on make's command line: «MVP approved» is a person's gate, and a name exported by
-# the shell is nobody's approval of this MVP. A «$» in it is make syntax: write «$$» (C-21)
+# lesson), and count only when given on make's command line: «MVP approved» is a person's gate, a name exported by the shell is
+# nobody's approval of this MVP, and an exported TO must not turn `make track` into a switch. A «$» in them is make syntax:
+# write «$$». A MAKEFLAGS exported by the shell also reads as the command line (memory/closed/, C-21 review) (C-21)
 track: ## The project's lane (harness.json → track: mvp | quality) and what it relaxes. Switch: make track TO=mvp | TO=quality APPROVED_BY="<name>" [NO_FLOW="<reason>"]
-	@if [ -z "$$TO" ]; then python3 scripts/track.py status; else python3 scripts/track.py set --to "$$TO" --approved-by "$(if $(filter command line,$(origin APPROVED_BY)),$$APPROVED_BY)" --no-flow "$$NO_FLOW"; fi
+	@to="$(if $(filter command line,$(origin TO)),$$TO)"; if [ -z "$$to" ]; then python3 scripts/track.py status; else python3 scripts/track.py set --to "$$to" --approved-by "$(if $(filter command line,$(origin APPROVED_BY)),$$APPROVED_BY)" --no-flow "$(if $(filter command line,$(origin NO_FLOW)),$$NO_FLOW)"; fi
 
 track-check: ## Is the project ready for its lane? mvp: PRD with criteria and NFRs, mock, fresh design prompt · quality: + NFR budget, tests, branch_flow
 	@python3 scripts/track.py check

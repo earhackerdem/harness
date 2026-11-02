@@ -47,7 +47,8 @@ needed. Anything else: decide, write the assumption in `story.md § Notes`, keep
    the assumptions to correct), journal, PR. Short progress lines to the person between phases.
 6. **Review** (`/epe-4-review`): ONE round calibrated by the diff; the agent is the gate. A second round only over files
    with confirmed medium/high findings, and only if the diff is large; never a third.
-7. **Apply** (`/epe-5-apply`): confirmed findings get a red test then the fix; rejected and deferred ones go to
+7. **Apply** (`/epe-5-apply`): confirmed findings get a red test then the fix (a change stamped `**Track:** mvp`
+   re-runs its happy case instead, and says so); rejected and deferred ones go to
    `memory/closed/` with the reason; FINDER / VALIDATOR / FIXER comments on the PR; the touched cases re-run and
    `make validation-check` → ready again.
 8. **Archive** (`/epe-6-archive`) as the last commit of the same PR; PR body says where `validation.md` lives.

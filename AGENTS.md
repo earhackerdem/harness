@@ -64,8 +64,8 @@ data behind it): the elicitation interview — data catalogs, attributes, relati
 simplification**, closed by a **navigable mock prototype** the stakeholder validates by clicking (its glossary is
 the source of names everywhere else; the matrix is inherited by every change like the NFR budget);
 **`brief.md`** (one page: problem, audience, measurable outcomes, constraints, out of scope);
-**`prd.md`** only when *more than one person must agree on what the product is, or more than one epic must not diverge*
-(technology-agnostic, `FR-###`/`NFR-###`, epics with their stories); **`technical-brief.md`**, which decides *with what*
+**`prd.md`** only when *more than one person must agree on what the product is, or more than one epic must not diverge*,
+or always, when the project picked a lane (below) (technology-agnostic, `FR-###`/`NFR-###`, epics with their stories); **`technical-brief.md`**, which decides *with what*
 and *how well*: it asks **first** whether a team exists and what stack it already uses (an existing stack wins), proposes
 candidates only otherwise, and fixes the **NFR budget** as measurable statements that every change's exploration
 inherits. Stack and platform choices land as ADRs in `memory/decisions/`. Stories carry an `Origin:` line. Existing

@@ -23,8 +23,8 @@ status: accepted
   - Both lanes start from a PRD with stories, Given/When/Then criteria under each one, and NFRs. The design prompt for any
     AI design tool is generated from that PRD (`make design-prompt`). `/product-tech-brief` counts innovation tokens and
     checks versions at a dated source.
-- **Why:** an MVP whose tests are skipped silently is the failure Saúl named («evitando flujo de testing», but «nunca a
-  escondidas»). A key alone would hide the relaxation from the PR. A stamp per change puts it in every diff, and the debt list
+- **Why:** Saúl asked for an MVP lane «evitando flujo de testing». The orchestrator's brief for C-21 added that the relaxation
+  must be explicit and visible, «nunca a escondidas». An MVP whose tests are skipped silently is the failure both rule out. A key alone would hide the relaxation from the PR. A stamp per change puts it in every diff, and the debt list
   turns «we'll add tests later» into rows someone must close. BMAD (v6.12, read 2026-11-02) has no prototype lane: it sizes
   planning, not testing. Its architect's «boring technology» and «verify the current version» are taken as-is
   (`memory/research/tracks.md`).

@@ -30,8 +30,8 @@ typo costs as much credibility as code without a story.
 | **codebase-context** | an existing codebase and `AGENTS.md` has no filled context block (`harness.json → code` empty, `make adopt` just ran) | `/codebase-context`, then one bounded change |
 
 5. Development flavor, rung **change** or above: add the **Execution hint** the plan will have to confirm:
-   `test→impl` if the change touches `code` and will have a test; `single` for config/docs; `parallel` never from
-   triage (it needs the plan's interface contract).
+   `test→impl` if the change touches `code` and will have a test; `single` for config/docs;
+   under track mvp always `single` (its red is deferred); `parallel` never from triage (it needs the plan's interface contract).
 6. At most **two** open questions, only if the rung depends on the answer. Otherwise assume and say so.
 7. **The lane** (`harness.json → track`, `/track`): with a lane, the `Track:` line repeats it (a change under mvp gets
    its test gates deferred out loud). Without one, and only at rung **brief** or **PRD**, one of the open questions is

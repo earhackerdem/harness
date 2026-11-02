@@ -60,11 +60,14 @@ def main():
     except OSError:
         pass
     if active and _track:  # the mvp lane defers red before green for a change stamped **Track:** mvp, out loud (C-21)
-        ok, why = _track.relaxed(_track.top(root), os.path.join(root, active))
+        # debt_ok=False: this gate judges this branch's commits, so an old change's open debt row never excuses them
+        ok, why = _track.relaxed(_track.top(root), os.path.join(root, active), debt_ok=False)
         if ok:
             print(f"tdd-check: SKIPPED (track mvp): red before green is deferred for {active} ({why}). It is debt, listed in "
                   "product/debt.md at the MVP gate (make track TO=quality APPROVED_BY=…); docs/tracks.md")
             return 0
+        if why:
+            print(f"tdd-check: · {why}")
     tests = a.tests
     if tests is None:
         try:

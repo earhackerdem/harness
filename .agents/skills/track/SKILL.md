@@ -35,8 +35,9 @@ Record it: `make track TO=mvp` or `make track TO=quality` (a ledger row in `prod
 1. `/product-discovery`: catalogs, states, processes, roles; closed by a navigable mock with mock data. The mock's HTML is
    committed in `product/prototipos/<slug>.html`. In Claude Code, offer to publish it as a **Claude Artifact** for the
    stakeholder to click (private by default; only if the person wants a link): the repo file stays the source of truth.
-2. `/product-prd`: the PRD with stories, a Given/When/Then criterion under each one (Dado/Cuando/Entonces also read), and
-   NFRs. In this lane write the PRD even for one person: it is the whole spec of the MVP.
+2. `/product-brief` (one page) if there is none, then `/product-prd`: the PRD with stories, a Given/When/Then criterion
+   under each one (Dado/Cuando/Entonces also read), and NFRs. In this lane write the PRD even for one person: it is the
+   whole spec of the MVP.
 3. `make design-prompt`: `product/design-prompt.md`, one tool-agnostic prompt generated from the PRD (every story and criterion
    verbatim, the roles, the UI NFRs, mock data only, a badge per element with its criterion id), and how to paste it in Claude
    Artifacts, v0, Lovable, Bolt, Figma Make or Google Stitch. The mock built from it replaces the discovery one; regenerate after
@@ -67,5 +68,10 @@ validation with the six break categories (C-18), change PRs to dev and promotion
 - Any stack. Nothing here assumes a language: the lane changes gates, the stack comes from `/product-tech-brief`.
 - A hand edit of `harness.json → track` is not a switch: `make track-check` and the session line name the mismatch with the
   ledger, and the switch still asks for `APPROVED_BY`.
-- quality → mvp is refused: relaxing a quality project is a decision in `memory/decisions/` and a hand edit with its why.
+- quality → mvp is refused by `make track`: relaxing a quality project is a decision in `memory/decisions/`, then a hand
+  edit of `harness.json` and a ledger row by hand in `product/track.md` (`| <date> | quality | mvp | <name> | <sha7> |
+  D<n> |`), in one reviewed PR. Until both agree, nothing is relaxed.
+- The command-line rule stops a name sitting in the environment, not an agent: a Bash call is a command line too. The real
+  guard is the rule above and a person reading the ledger row in the PR. A `MAKEFLAGS` exported by the shell also reads as
+  the command line (C-20's `ACCEPTED_BY` shares it).
 - With `engine: openspec` there is no `story.md` to stamp: the gates run in full (docs/tracks.md).

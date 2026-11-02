@@ -214,5 +214,39 @@ ok     AC7 VERSION ≥ 0.5.0
 ok     AC7 harness.json ≥ 0.5.0
 ok     AC7 changelog fragment
 ok     AC7 meta-improvement applied
+ok     R1 a story that is not UTF-8: no traceback (no lane)
+ok     R1 … the gate as before
+ok     R1 a debt.md that is not UTF-8: no traceback
+ok     R2 the empty PRD template is not a ready PRD
+ok     R2 … an NFR with no measure does not count
+ok     R3 a wrapped criterion is joined
+ok     R3 … and a wrapped story
+ok     R4 product-prd: the story copies criteria in the template's **AC1 — …** form
+ok     R5 tdd-check says how to stamp an unstamped story in an mvp project
+ok     R6 a prompt made with PRD= from an identical copy is not stale
+ok     R6 design-prompt run from product/ finds the repo's PRD
+ok     R7 a ledger with no final newline: the new row is its own
+ok     S1 quality: an old mvp change with open debt does not skip this branch's red
+ok     S1 an .epe/active outside the repo is never relaxed
+ok     S2 a ledger cell «MVP» still needs APPROVED_BY
+ok     S5 a name with no letter is refused («—»)
+ok     S5 a name with no letter is refused («​»)
+ok     S5 a name with no letter is refused («- -»)
+ok     S6 a carriage return in the name keeps the row whole
+ok     S7 a ledger cell never reaches the session context verbatim
+ok     C2 a hand edit quality → mvp relaxes nothing, and says why
+ok     C2 docs: going back to mvp is a decision and a ledger row by hand
+ok     C3 D19 quotes only Saúl's words as his («nunca a escondidas» is the orchestrator's brief)
+ok     C5 product-brief: with a lane the PRD is written
+ok     C5 AGENTS.md: prd.md always with a lane
+ok     C5 product-prd description names the lane
+ok     C5 the track skill sends to /product-brief first
+ok     C6 triage: a change under track mvp is single
+ok     C6 autopilot: apply in mvp
+ok     C7 open debt is listed by change, not only counted
+ok     C7 … the session line too
+ok     C8 docs cite the page that says it (Lovable TanStack, Bolt Figma)
+ok     O1 a TO exported by the shell does not switch: status
+ok     O2 a Spanish NFR heading is read
 ok     AC7 the scripts compile
 ok     AC7 epe-new.sh bash -n, no sed -i

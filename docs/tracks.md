@@ -54,8 +54,15 @@ For a project of any stack that wants to say, once and on the record, how fast a
 **Never delegated.** `APPROVED_BY` counts only on make's command line; a name exported by the shell is refused. An empty name is
 refused. No agent writes a name the person did not give for this approval, not even under `/epe-autopilot`; C-20's
 `ACCEPTED_BY` follows the same rule. A hand edit of `harness.json → track` is not a switch: `make track-check` and the session
-line name the mismatch with the ledger, and the switch still asks for the name. quality → mvp is refused: relaxing a quality
-project is a decision in `memory/decisions/` and a hand edit with its why.
+line name the mismatch with the ledger, nothing is relaxed while they disagree, and the switch still asks for the name.
+quality → mvp is refused by `make track`. Relaxing a quality project takes three things in one reviewed PR:
+- a decision in `memory/decisions/`;
+- a hand edit of `harness.json`;
+- a ledger row by hand in `product/track.md` (`| <date> | quality | mvp | <name> | <sha7> | D<n> |`).
+
+The command-line rule stops a name that sits in the environment, not an agent: a Bash call is a command line too. The real guard
+is the rule and a person reading the ledger row in the PR. A `MAKEFLAGS` exported by the shell also reads as the command line,
+and C-20's `ACCEPTED_BY` shares that limit.
 
 After the gate, each open debt row is paid by a quality change. That change writes the tests of the MVP change's criteria
 red → green, and the break categories of its `validation.md`. Then it sets the row to `paid by <change>`. Until then the
@@ -94,8 +101,8 @@ and URLs differ. All read 2026-11-02:
 |---|---|---|---|
 | Claude Artifacts | text; a design system in CLAUDE.md or a theme file | a single HTML page, no backend, scripts from a few CDNs, ≤ 16 MiB | https://code.claude.com/docs/en/artifacts |
 | v0 | text, screenshots, mockups, Figma designs, ZIP | Next.js, React, TypeScript, Tailwind CSS, shadcn/ui | https://v0.app/docs/faqs |
-| Lovable | text and up to 10 files per message (images, PDF, Office, `.fig`, code, MD, CSV, ZIP) | TanStack Start (the default since 2026-05-13) | https://docs.lovable.dev/features/projects/chat.md |
-| Bolt | text; images, PDF, TXT, CSV, MD, code; one Figma frame | any JavaScript framework, Node.js backend | https://support.bolt.new/building/upload-files.md |
+| Lovable | text and up to 10 files per message (images, PDF, Office, `.fig`, code, MD, CSV, ZIP) | TanStack Start (the default since 2026-05-13) | https://docs.lovable.dev/features/projects/chat.md · https://docs.lovable.dev/features/upgrade-to-tanstack-start.md |
+| Bolt | text; images, PDF, TXT, CSV, MD, code; one Figma frame | any JavaScript framework, Node.js backend | https://support.bolt.new/building/upload-files.md · https://support.bolt.new/integrations/figma.md |
 | Figma Make | text; frames or components, one per prompt; images; files; a URL; `guidelines.md` | React (`App.tsx`) | https://help.figma.com/hc/en-us/articles/31304412302231 |
 | Google Stitch | natural language; images, text or code as context; a design system from a URL | HTML per screen and DESIGN.md | https://blog.google/innovation-and-ai/models-and-research/google-labs/stitch-ai-ui-design/ |
 

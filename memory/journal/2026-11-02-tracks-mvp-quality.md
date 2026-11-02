@@ -9,8 +9,8 @@ Boring technology first, BMAD-style. An orchestrator delegated it to this headle
 C-19 and C-20.
 
 Claude (Opus 5.5) measured before designing. On `main`, an MVP change fails `make tdd-check` (no `test:` commit) and
-`make validation-check` (six ✗ per criterion). So the only way to go fast was to stop running the gates and say nothing, which
-is the hidden relaxation Saúl ruled out.
+`make validation-check` (six ✗ per criterion). So the only way to go fast was to stop running the gates and say nothing, the
+hidden relaxation the orchestrator's brief ruled out («nunca a escondidas»).
 
 Decided by delegation, his to veto (`story.md § Notes`):
 - **The relaxation is per change.** It needs a `**Track:** mvp` stamp in the story, so it shows in every PR. A project-wide key

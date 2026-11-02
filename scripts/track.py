@@ -60,7 +60,7 @@ def load(root):
 
 
 def esc(s):
-    return (s or "").replace("|", "\\|").replace("\n", " ").strip()
+    return re.sub(r"[\r\n\v\f\x85  ]+", " ", (s or "")).replace("|", "\\|").strip()
 
 
 def status(root):
@@ -99,16 +99,24 @@ def prd_problems(root):
     if not os.path.isfile(path):
         return ["no product/prd.md: the lane starts from a PRD with stories, criteria and NFRs (/product-prd)"]
     dp = design_prompt()
-    prd = dp.parse_prd(open(path, encoding="utf-8-sig").read())
+    try:
+        prd = dp.parse_prd(open(path, encoding="utf-8-sig").read())
+    except (OSError, ValueError) as e:
+        return ["product/prd.md cannot be read as UTF-8 text (%s)" % e]
     out = []
     if not dp.stories(prd):
         out.append("product/prd.md has no stories (lines «- US-01 As a …» under an epic)")
     for s in dp.stories(prd):
+        if dp.PLACEHOLDER.search(s["text"]):
+            out.append("product/prd.md: %s is still a template placeholder (%s)" % (s["id"], dp.PLACEHOLDER.search(s["text"]).group(0)))
         if not s["acs"]:
             out.append("product/prd.md: %s has no acceptance criterion (indented «- AC1 — <title>: Given …, When …, Then …»)"
                        % s["id"])
         for ac_id, text in s["acs"]:
-            if not dp.complete(text):
+            if dp.PLACEHOLDER.search(text):
+                out.append("product/prd.md: %s %s is still a template placeholder (%s)"
+                           % (s["id"], ac_id, dp.PLACEHOLDER.search(text).group(0)))
+            elif not dp.complete(text):
                 out.append("product/prd.md: %s %s is not Given/When/Then (Dado/Cuando/Entonces)" % (s["id"], ac_id))
     if not prd["nfrs"]:
         out.append("product/prd.md has no non-functional requirement (an NFR-### row)")
@@ -140,10 +148,16 @@ def check(root):
         prompt = os.path.join(root, "product", "design-prompt.md")
         if not os.path.isfile(prompt):
             problems.append("no product/design-prompt.md: run make design-prompt")
-        elif os.path.isfile(os.path.join(root, "product", "prd.md")):
-            text, _, _ = design_prompt().generate(root, os.path.join(root, "product", "prd.md"))
-            if text is not None and open(prompt, encoding="utf-8").read() != text:
-                problems.append("product/design-prompt.md is stale (the PRD changed since): run make design-prompt")
+        else:
+            dp = design_prompt()
+            written = dp.read(prompt) or ""
+            src = dp.source_of(written) or "product/prd.md"  # the PRD it was made from (`make design-prompt PRD=…`)
+            src_path = src if os.path.isabs(src) else os.path.join(root, src)
+            text, _, _ = dp.generate(root, src_path) if os.path.isfile(src_path) else (None, [], [])
+            if text is None:
+                problems.append("product/design-prompt.md was made from %s, which is gone: run make design-prompt" % src)
+            elif written != text:
+                problems.append("product/design-prompt.md is stale (%s changed since): run make design-prompt" % src)
     else:
         tb = os.path.join(root, "product", "technical-brief.md")
         budget = []
@@ -168,9 +182,10 @@ def check(root):
         elif not isinstance(flow.get("checks"), list):
             problems.append("branch_flow has no checks: declare the commands that run your suites before staging "
                             "([] declares none; C-20's make promote refuses until then)")
-        n = sum(1 for v in _track.debt(root).values() if v == "open")
-        if n:
-            warnings.append("%d MVP debt row(s) open in product/debt.md: each is paid by a change that writes its tests" % n)
+        owed = _track.open_debt(root)
+        if owed:
+            warnings.append("%d MVP debt row(s) open in product/debt.md: %s; each is paid by a change that writes its tests"
+                            % (len(owed), ", ".join(owed)))
     for p in problems:
         print("✗ " + p)
     for w in warnings:
@@ -215,9 +230,12 @@ def write_json(root, raw):
 def append(path, head, rows):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     new = not os.path.isfile(path)
+    glued = not new and os.path.getsize(path) and not open(path, "rb").read().endswith(b"\n")
     with open(path, "a", encoding="utf-8") as f:
         if new:
             f.write(head)
+        elif glued:  # a file saved without its final newline: the row must not join the last one
+            f.write("\n")
         for r in rows:
             f.write("| " + " | ".join(r) + " |\n")
 
@@ -233,7 +251,10 @@ def set_lane(root, to, by, no_flow):
         print("✗ " + bad); return 1
     lane = _track.lane_of(raw)
     rows = _track.ledger(root)
-    recorded = rows[-1]["to"] if rows else None
+    recorded = _track.recorded(root)
+    if recorded == "unknown":
+        print("✗ product/track.md's last row switches to «%s», which is not a lane: fix the ledger by hand (its PR shows it), "
+              "then run make track again" % esc(rows[-1]["to"])); return 1
     current = recorded or lane or "none"
     if current == to and recorded == to:
         if lane != to:
@@ -246,7 +267,7 @@ def set_lane(root, to, by, no_flow):
     who = (by or "").strip()
     note = []
     if current == "mvp" and to == "quality":
-        if not who:
+        if not re.search(r"\w", who):  # «—», «- -», a zero-width space: no name at all
             print("✗ «MVP approved» is a person's gate. The person who approved the MVP runs, or gives you their name for this "
                   "approval: make track TO=quality APPROVED_BY=\"<their name>\". An agent never writes a name nobody gave, "
                   "not even under /epe-autopilot (APPROVED_BY counts only on make's command line)"); return 1

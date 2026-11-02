@@ -1,6 +1,6 @@
 ---
 name: product-prd
-description: Writes product/prd.md only when coordination needs it (more than one person must agree on the product, or more than one epic must not diverge). Technology-agnostic: functional requirements FR-###, non-functional requirements NFR-### by quality attribute with MoSCoW priority, epics with their stories as one-liners, and a traceability table. Splits an epic into change folders with make epe-new … STORY=. Use when the user says "/product-prd", "write the PRD", "we need to agree on the product", "several epics", or the brief said a PRD is needed.
+description: Writes product/prd.md only when coordination needs it (more than one person must agree on the product, or more than one epic must not diverge), or always when the project picked a lane (harness.json → track, /track), with Given/When/Then criteria under each story. Technology-agnostic: functional requirements FR-###, non-functional requirements NFR-### by quality attribute with MoSCoW priority, epics with their stories as one-liners, and a traceability table. Splits an epic into change folders with make epe-new … STORY=. Use when the user says "/product-prd", "write the PRD", "we need to agree on the product", "several epics", or the brief said a PRD is needed.
 argument-hint: [path to brief; defaults to product/brief.md]
 ---
 
@@ -33,7 +33,8 @@ Pérez's two lanes (C-21, D19) both start from a PRD with stories, criteria and 
 4. **Split**: for each story the team starts, `make epe-new SLUG=<id-slug> STORY=<file>` or write the story from the
    flavor template with `Origin: product/prd.md § epic N`. One story per change folder. Without a lane, acceptance
    criteria are written at the story, not in the PRD (the PRD has requirements; the story has Given/When/Then); with
-   one, the story copies its criteria from the PRD verbatim and the exploration adds the data they lack.
+   one, the story copies its criteria from the PRD verbatim, each as a `**AC1 — <title>**` block in the story template's form
+   (the gates read criteria in that form), and the exploration adds the data they lack.
 5. Journal entry; durable product decisions as ADRs. Hand off to `/product-tech-brief` before the first `/epe-2-plan`.
 
 ## Rules
