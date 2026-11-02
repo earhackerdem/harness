@@ -98,6 +98,57 @@ done
 out=$(mp economy 2>&1)
 hasnt "AC1.8 no warning when none is set"       "$out" "warning:"
 mp default >/dev/null
+# review round (2026-11-02): what the three finders reproduced
+for v in DISABLE_GROWTHBOOK DO_NOT_TRACK CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX \
+         CLAUDE_CODE_USE_FOUNDRY; do
+  out=$(cd "$P" && env "$v=1" python3 "$M" economy 2>&1); mp default >/dev/null
+  printf '%s\n' "$out" | grep -q "^warning:.*$v" && ok "AC1.16 warns about $v" || no "AC1.16 warns about $v"
+done
+out=$(cd "$P" && DO_NOT_TRACK=0 DISABLE_GROWTHBOOK=false python3 "$M" economy 2>&1); mp default >/dev/null
+hasnt "AC1.16 DO_NOT_TRACK=0 / DISABLE_GROWTHBOOK=false leave fetching on: no warning" "$out" "warning:"
+printf '{"model": "opus[1m]", "advisorModel": "fable"}\n' > "$L"; cp "$L" "$T/local.hand"
+out=$(mp economy); rc=$?
+t "AC1.11 economy over hand-set values refuses (exit 2), file untouched" "[ '$rc' = 2 ] && cmp -s '$L' '$T/local.hand'"
+has "AC1.11 … naming the value"                 "$out" "opus[1m]"
+has "AC1.11 … and how to force it"              "$out" "FORCE=1"
+mp default >/dev/null
+t "AC1.11 economy → default round trip keeps the hand-set values" "cmp -s '$L' '$T/local.hand'"
+out=$(cd "$P" && FORCE=1 python3 "$M" economy 2>&1); rc=$?
+t "AC1.11 FORCE=1 replaces them"                "[ '$rc' = 0 ] && [ \"\$(key '$L' model)\" = '\"sonnet\"' ]"
+has "AC1.11 … and says default will not restore them" "$out" "not restore"
+mp default >/dev/null
+out=$(grep -A2 '^model-profile:' "$R/Makefile")
+has "AC1.11 the recipe passes FORCE"            "$out" "FORCE"
+out=$(make -n -s -C "$R" model-profile MODELS=economy 2>&1)
+has "AC1.15 make model-profile MODELS=economy runs economy" "$out" "model-profile.py economy"
+out=$(make -n -s -C "$R" model-profile 2>&1)
+has "AC1.15 bare make model-profile runs show"  "$out" "model-profile.py show"
+mkdir -p "$T/dot"; printf '{"permissions": {"allow": ["Bash(ls)"]}}\n' > "$T/dot/local.json"; chmod 644 "$T/dot/local.json"
+rm -f "$L"; ln -s "$T/dot/local.json" "$L"
+mp economy >/dev/null
+t "AC1.12 a symlinked local file stays a symlink" "[ -L '$L' ]"
+t "AC1.12 … its target gets the keys"           "[ \"\$(key '$T/dot/local.json' model)\" = '\"sonnet\"' ]"
+t "AC1.12 … and keeps its mode (644)"           "ls -l '$T/dot/local.json' | grep -q '^-rw-r--r--'"
+mp default >/dev/null; rm -f "$L"; printf '{"permissions": {"allow": ["Bash(ls)"]}}\n' > "$L"
+SG="$T/sep"; git init -q -b main --separate-git-dir "$T/sep.git" "$SG"
+out=$(MP_CWD="$SG" mp economy); rc=$?
+t "AC1.13 --separate-git-dir: the work tree's file" "[ '$rc' = 0 ] && [ -f '$SG/.claude/settings.local.json' ] && [ ! -e '$T/.claude/settings.local.json' ]"
+SUP="$T/super"; git init -q -b main "$SUP" && git -C "$SUP" config user.email t@t && git -C "$SUP" config user.name t
+git -C "$SUP" -c protocol.file.allow=always submodule -q add "$P" sub >/dev/null 2>&1
+out=$(MP_CWD="$SUP/sub" mp economy); rc=$?
+t "AC1.13 a submodule: its own work tree's file" "[ '$rc' = 0 ] && [ -f '$SUP/sub/.claude/settings.local.json' ] && [ ! -e '$SUP/.git/modules/.claude/settings.local.json' ]"
+mkdir -p "$P/sub/deep"; out=$(MP_CWD="$P/sub/deep" mp economy); rc=$?
+t "AC1.14 from a subdirectory: the root's file" "[ '$rc' = 0 ] && [ ! -e '$P/sub/deep/.claude' ] && [ \"\$(key '$L' model)\" = '\"sonnet\"' ]"
+rmdir "$P/sub/deep" "$P/sub"; mp default >/dev/null
+printf '{"permissions": {"allow": ["Bash(echo ñandú 🙂)"]}}\n' > "$L"; mp economy >/dev/null
+t "AC1.14 non-ASCII in another key is kept verbatim" "grep -qF 'ñandú 🙂' '$L'"
+mp default >/dev/null; printf '\377\376' > "$L"; cp "$L" "$T/local.bin"; out=$(mp economy); rc=$?
+t "AC1.14 a non-UTF-8 file: exit 2, untouched"  "[ '$rc' = 2 ] && cmp -s '$L' '$T/local.bin'"
+printf '{"permissions": {"allow": ["Bash(ls)"]}}\n' > "$L"
+out=$(mp economy default); rc=$?; t "AC1.14 two modes at once: exit 2" "[ '$rc' = 2 ]"
+out=$(mp --root); rc=$?; t "AC1.14 --root with no directory: exit 2" "[ '$rc' = 2 ]"
+mkdir -p "$T/nogit"; out=$(MP_CWD="$T/nogit" mp economy); rc=$?
+t "AC1.14 outside git: the folder's own file"   "[ '$rc' = 0 ] && [ -f '$T/nogit/.claude/settings.local.json' ]"
 
 # AC2 — documented with the numbers and with what nobody knows yet
 for f in "$D" "$N"; do
@@ -117,6 +168,18 @@ t "AC2.4 docs: Haiku 4.5 vs 5.5 nuance"        "gq '$D' 'Haiku 4.5'"
 t "AC2.4 docs: subagents inherit the advisor"  "grep -qi 'inherit the advisor\|inherits the advisor\|inherit the configured advisor' '$D'"
 t "AC2.4 docs: DISABLE_TELEMETRY"              "gq '$D' 'DISABLE_TELEMETRY'"
 t "AC2.4 docs: _FORCE overrides model:"        "gq '$D' 'CLAUDE_CODE_SUBAGENT_MODEL_FORCE'"
+for f in "$D" "$N"; do
+  for w in DISABLE_GROWTHBOOK DO_NOT_TRACK CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC; do
+    t "AC2.5 $(basename "$f") lists $w"          "gq '$f' '$w'"
+  done
+  t "AC2.5 $(basename "$f"): no Haiku-can't-advise line without the 4.5 nuance" \
+    "! grep -iE \"haiku[^.]*(can.t|cannot)[^.]*advis\" '$f' | grep -v '4\\.5' | grep -q ."
+  t "AC2.5 $(basename "$f"): no «same clicks» (C1 applied 12 steps, A1 18)" "! grep -qi 'same clicks' '$f'"
+done
+t "AC2.5 docs: /advisor and /model write user settings, which the local file outranks" \
+  "grep -i '/advisor' '$D' | grep -qi 'user settings'"
+t "AC2.5 no absolute home path in the change or the docs" \
+  "! grep -rqF '/Users/' '$R/changes/C-19-perfil-de-modelos' '$D' '$N' --exclude=check.sh"
 
 # AC3 — a Haiku agent for clicks, and only for clicks
 fm=$(sed -n '2,/^---$/p' "$A" 2>/dev/null)
@@ -127,6 +190,26 @@ has "AC3.1 tools: Bash"                        "$tools" "Bash"
 has "AC3.1 tools: the browser tool"            "$tools" "mcp__claude-in-chrome__*"
 case ", $tools," in *", Edit,"*) no "AC3.2 no Edit";; *) ok "AC3.2 no Edit";; esac
 case ", $tools," in *", Agent,"*) no "AC3.2 no Agent";; *) ok "AC3.2 no Agent";; esac
+for x in MultiEdit NotebookEdit; do case ", $tools," in *", $x,"*) no "AC3.2 no $x";; *) ok "AC3.2 no $x";; esac; done
+t "AC3.3 the body asks a screenshot per step"  "grep -qi 'screenshot per step' '$A'"
+t "AC3.4 docs/validation.md: the hand-off is Claude Code's" "grep 'browser-runner' '$R/docs/validation.md' | grep -q 'Claude Code'"
+# AC3.7 — a gate, not only prose: guard-tests lets browser-runner write only under <change>/validation/
+G="$T/gt"; mkdir -p "$G/.claude" "$G/changes/C-1/validation" "$G/src"
+printf '{"changes_dir": "changes", "code": ["src/"], "tests": []}\n' > "$G/harness.json"
+printf 'NAME=t\nROLE=t\nPROFILE=supervised\n' > "$G/.claude/profile.env"
+git -C "$G" init -q -b main
+gt() {  # gt <role> <file>: the guard-tests hook's answer for a Write by <role>
+  printf '{"hook_event_name":"PreToolUse","cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s","content":"x"}}' "$G" "$2" |
+    (cd "$G" && HARNESS_ROLE="$1" HARNESS_PROFILE=supervised python3 "$R/.claude/hooks/guard-tests.py" 2>&1)
+}
+for f in "src/app.py" "changes/C-1/validation.md" "changes/C-1/story.md" ".claude/settings.json" "memory/journal/x.md"; do
+  case "$(gt browser-runner "$G/$f")" in *'"deny"'*|*block*|*BLOCK*) ok "AC3.7 browser-runner cannot write $f";; *) no "AC3.7 browser-runner cannot write $f";; esac
+done
+for f in "changes/C-1/validation/AC1.1.png" "changes/C-1/validation/AC1.spec.ts"; do
+  case "$(gt browser-runner "$G/$f")" in *'"deny"'*|*block*|*BLOCK*) no "AC3.7 browser-runner may write $f";; *) ok "AC3.7 browser-runner may write $f";; esac
+done
+case "$(gt browser-runner "$T/outside/report.md")" in *'"deny"'*|*block*|*BLOCK*) no "AC3.7 … and outside the project (scratchpad)";; *) ok "AC3.7 … and outside the project (scratchpad)";; esac
+case "$(gt '' "$G/src/app.py")" in *'"deny"'*|*block*|*BLOCK*) no "AC3.7 no role: silent";; *) ok "AC3.7 no role: silent";; esac
 for w in "verdict" "fix" "product"; do t "AC3.3 the body says $w is not its job" "grep -qi '$w' '$A'"; done
 for f in ".agents/skills/epe-3-execute/SKILL.md" ".agents/skills/epe-5-apply/SKILL.md" "docs/validation.md"; do
   t "AC3.4 $f names browser-runner"             "gq '$R/$f' 'browser-runner'"
@@ -256,6 +339,28 @@ printf 'cwd=/x\nresumed=r\noffset=%s\nrc=1\nbranch_end=main\nbranch_start=main\n
 out=$(prog X --final)
 hasnt "AC5.5 a failed resume: no old report"             "$out" "OLD-REPORT"
 has "AC5.5 … ended without a result"                     "$out" "ended without a result"
+off=$(gen "$J/W.jsonl" init "res:10:60000:1.00:5:OLD" mark init "res:27:552000:2.00:25:REAL-REPORT" init "res:2:6000:2.10:4:WATCHER-LONG")
+printf 'cwd=/x\nresumed=r\noffset=%s\nrc=0\nbranch_end=main\nbranch_start=main\ndirty=0\n' "$off" > "$J/W.meta"
+out=$(prog W --final)
+has "AC5.6 a later reply longer than 3 lines does not hide the report" "$out" "REAL-REPORT line 25"
+has "AC5.6 … and is printed after it, marked"   "$out" "later reply"
+case "$out" in *"REAL-REPORT line 25"*"later reply"*"WATCHER-LONG line 4"*) ok "AC5.6 the report first";; *) no "AC5.6 the report first";; esac
+off=$(gen "$J/V1.jsonl" init "res:55:60000:1.00:1:Sigo esperando" mark init "res:1:30000:1.50:30:CONTRACT")
+printf 'cwd=/x\nresumed=r\noffset=%s\nrc=0\nbranch_end=main\nbranch_start=main\ndirty=0\n' "$off" > "$J/V1.meta"
+out=$(prog V1 --final)
+has "AC5.7 a 30-line report in 1 turn is a report" "$out" "CONTRACT line 30"
+hasnt "AC5.7 … no «ended its turn waiting» warning" "$out" "may have ended its turn waiting"
+gen "$J/BL.jsonl" init "res:80:600000:3.00:0:x" >/dev/null
+python3 - "$J/BL.jsonl" <<'PY'
+import json, sys
+p = sys.argv[1]; ev = [json.loads(l) for l in open(p)]
+ev[-1]["result"] = "BLOCKED: the deploy needs Saúl's credentials\nDone: story, plan, red"
+open(p, "w").write("".join(json.dumps(e) + "\n" for e in ev))
+PY
+printf 'cwd=/x\nrc=0\nbranch_end=main\nbranch_start=main\ndirty=0\n' > "$J/BL.meta"
+out=$(prog BL --final)
+has "AC5.8 a two-line BLOCKED is printed"       "$out" "BLOCKED: the deploy"
+hasnt "AC5.8 … and not told to resume"          "$out" "may have ended its turn waiting"
 t "AC5 the summarizer compiles under 3.8 grammar"        "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), feature_version=(3, 8))' '$R/scripts/orchestrate-progress.py'"
 t "AC1 the profile compiles under 3.8 grammar"           "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), feature_version=(3, 8))' '$M'"
 
