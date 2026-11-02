@@ -12,7 +12,7 @@ change PR goes to the default branch and this skill has nothing to do. The recip
 [docs/branch-flow.md](../../../docs/branch-flow.md).
 
 **After a person merges to main:** `make backmerge` if `make flow` asks for it, then `make tag [VERSION=x.y.z]` (an annotated
-`vX.Y.Z` on main, the new fragments as its message). A hotfix is tagged too.
+`vX.Y.Z` on main, the new fragments as its message; give the same `VERSION=` you gave `promote`). A hotfix is tagged too.
 
 ## The four PRs, and who opens each
 | PR | Opened by | Gate before it is opened | Merged by |

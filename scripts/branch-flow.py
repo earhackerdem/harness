@@ -42,7 +42,7 @@ MERGE_NOTE = ("Merge it with a **merge commit**, never squash or rebase: the tre
               "second parent is the tested SHA), and a squash leaves a commit the earlier stage never gets (`make flow` reports it "
               "as drift).")
 VERSION = re.compile(r"^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$")
-FRAGMENT_VERSION = re.compile(r"^-\s+\S+\s+·\s+v?(\d+\.\d+\.\d+)\b", re.M)  # «- 2026-11-02 · 1.4.0 · what changed»
+FRAGMENT_VERSION = re.compile(r"^-\s+\S+\s+·\s+v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?=\s|$)", re.M)  # «- 2026-11-02 · 1.4.0 · what changed»
 NO_VALIDATION = re.compile(r"^\s*(?:[-*]\s*)?\**Validation:?\**:?\s*none\s*[—–-]+\s*\S", re.I | re.M)
 
 
@@ -271,6 +271,9 @@ def cmd_status(_a):
 
 def cmd_promote(a):
     _cfg, st = need_flow()
+    given = VERSION.match((a.version or "").strip())
+    if a.version and not given:
+        raise Refused(f"{a.version!r} is not a version (x.y.z)")
     src_name, dst_name = (st["dev"], st["staging"]) if a.to == "staging" else (st["staging"], st["main"])
     need_gh(a.dry_run)
     fetch(True)
@@ -308,8 +311,8 @@ def cmd_promote(a):
                       "`branch_flow` read from harness.json at that SHA)"] + gate
     else:
         who, notes = release_gate(a, src, dst, src_name, dst_name)
-        version = (a.version or "").strip()
-        title = f"release: {src_name} → {dst_name}" + (f" {version}" if version else f" ({sha[:7]})")
+        version = given.group(1) if given else ""
+        title = f"release:{src_name} → {dst_name}" + (f" {version}" if version else f" ({sha[:7]})")
         head_lines = ([f"## Release: {src_name} → {dst_name}" + (f" — {version}" if version else ""), "", f"Tested SHA: {sha}", "",
                        f"Accepted in staging by {who}, at {sha[:12]} (recorded {today()} by `make promote TO=main`)."]
                       + ([f"Version: {version}"] if version else [])
@@ -400,12 +403,20 @@ def release_gate(a, src, dst, src_name, dst_name):
 
 
 def version_key(version):
-    return tuple(int(n) for n in version.split("-")[0].split(".")[:3])
+    """Sorts x.y.z after its own prereleases (x.y.z-rc1)."""
+    core, _, pre = version.partition("-")
+    return tuple(int(n) for n in core.split(".")[:3]) + (0 if pre else 1,)
 
 
 def last_tag(ref):
-    rc, out = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", ref)
+    rc, out = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", ref)
     return out if rc == 0 else ""
+
+
+def push_ref(refspec):
+    """Pushes a ref the recipe made, past the local pre-push gate (it lints unrelated work). Returns git's reason, '' if ok."""
+    r = subprocess.run(["git", "push", "-q", "--no-verify", REMOTE, refspec], capture_output=True, text=True)
+    return (r.stderr or r.stdout or "failed").strip() if r.returncode != 0 else ""
 
 
 def cmd_tag(a):
@@ -420,6 +431,9 @@ def cmd_tag(a):
     main = remote(st, "main")[0]
     sha, last = git("rev-parse", main)[1], last_tag(main)
     if last and git("rev-list", "--count", f"{last}..{main}")[1] == "0":
+        if not git("ls-remote", "--tags", REMOTE, f"refs/tags/{last}")[1]:
+            raise Refused(f"{st['main']} is at {last}, but that tag is only on this machine: git push {REMOTE} refs/tags/{last}, "
+                          "or delete it")
         print(f"nothing to tag: {st['main']} is at {last}")
         return 0
     frags = fragments(last, main)
@@ -428,7 +442,9 @@ def cmd_tag(a):
     if version and exists(f"refs/tags/v{version}"):
         raise Refused(f"the tag v{version} exists: pick the next version")
     if not version:
-        free = lambda vs: sorted((v for v in vs if not exists(f"refs/tags/v{v}")), key=version_key)
+        floor = version_key(last[1:]) if last else None  # a stale fragment or file never tags below the last version
+        free = lambda vs: sorted((v for v in vs if not exists(f"refs/tags/v{v}") and (not floor or version_key(v) > floor)),
+                                 key=version_key)
         named = [v for n in notes for v in FRAGMENT_VERSION.findall(n)]
         file_version = VERSION.match(git("show", f"{main}:VERSION")[1].strip())
         found = free(named) or free([file_version.group(1)] if file_version else [])
@@ -440,11 +456,14 @@ def cmd_tag(a):
     if a.dry_run:
         print(f"--- dry run: would tag {sha[:12]} ({st['main']}) as {tag}\n{message}")
         return 0
-    if git("tag", "-a", "--no-sign", tag, "-m", message, sha)[0] != 0:
-        raise Refused(f"git tag {tag} failed")
-    if git("push", "-q", REMOTE, f"refs/tags/{tag}")[0] != 0:
+    r = subprocess.run(["git", "tag", "-a", "--no-sign", "--cleanup=verbatim", tag, "-m", message, sha],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise Refused(f"git tag {tag} failed: {r.stderr.strip()}")
+    why = push_ref(f"refs/tags/{tag}")
+    if why:
         git("tag", "-d", tag)
-        raise Refused(f"git push {REMOTE} {tag} failed: the remote refused it, and no local tag was left behind")
+        raise Refused(f"git push {REMOTE} {tag} failed, and no local tag was left behind: {why}")
     print(f"tagged {sha[:12]} ({st['main']}) as {tag}, on {REMOTE}")
     return 0
 
@@ -504,8 +523,9 @@ def cmd_backmerge(a):
                 f"{MERGE_NOTE}", "", "### Commits"] + [f"- {c}" for c in commits(ref, main)]
         try:
             if not a.dry_run and not exists(f"{REMOTE}/{head}"):
-                if git("push", "-q", REMOTE, f"{sha}:refs/heads/{head}")[0] != 0:
-                    raise Refused(f"git push {REMOTE} {sha[:12]}:refs/heads/{head} failed")
+                why = push_ref(f"{sha}:refs/heads/{head}")
+                if why:
+                    raise Refused(f"git push {REMOTE} {sha[:12]}:refs/heads/{head} failed: {why}")
             create_pr(name, head, f"backmerge: {st['main']} → {name}", "\n".join(body) + "\n", a.dry_run)
         except Refused as e:  # one failure does not stop the other back-merge
             failed.append(f"{st['main']} → {name}: {e}")

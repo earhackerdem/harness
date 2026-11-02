@@ -83,10 +83,13 @@ A fix that can wait goes the safe way: as a change to dev, promoted as usual.
 `make tag` runs once a person has merged. It puts an annotated `vX.Y.Z` on the remote's main, with the new `changelog.d/` fragments
 as its message. It takes the version from, in order:
 1. `VERSION=x.y.z`;
-2. the fragments that name one (`- 2026-11-02 · 1.4.0 · …`), the highest;
+2. the fragments that name one right after the date (`- 2026-11-02 · 1.4.0 · …`), the highest;
 3. a `VERSION` file on main.
 
-It refuses a tag that exists and says so when there is nothing new.
+A fragment in the plain form (`- 2026-11-02 · <slug> · PR #n · …`) names none, and neither source 2 nor 3 ever tags below the
+last version, so a stale one asks you for `VERSION=`. The `VERSION=` given to `make promote TO=main` only labels the PR: repeat it
+at `make tag`. It refuses a tag that exists and says so when there is nothing new. The first tag is yours: with no tags at all,
+`make flow` does not ask for one.
 
 ## What `make flow` reports
 - How many commits wait at each stage.
@@ -125,6 +128,8 @@ Git workflow … Gitflow also can be challenging to use with CI/CD. This post de
    the tools that read `origin/HEAD`.
 5. Turn on server-side **protection** for the three branches.
    - Changes only by PR, with required status checks, and approvals on staging and main.
+   - Keep merge commits allowed, and «Require linear history» off: promotions and back-merges need them, and a squash never
+     clears the check that a hotfix came back.
    - **Restrict deletions**, or turn off «Automatically delete head branches». A promotion PR's head is a stage branch, and that
      setting would delete it on merge. `make promote` warns when it is on.
    - «Require approval of the most recent reviewable push» and «Dismiss stale approvals» keep an approval from covering a head
