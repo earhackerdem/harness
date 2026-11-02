@@ -14,4 +14,4 @@
   - New skill `track`. `triage` asks for the lane. The PRD carries criteria under each story. `product-tech-brief` counts
     innovation tokens and checks versions at a dated source.
   - Sources: `memory/research/tracks.md`. Decision D19. Check: `changes/C-21-carriles-mvp-y-calidad/check.sh` (160 wrong on
-    0.4.7).
+    0.4.7, 252/252 after, review included).

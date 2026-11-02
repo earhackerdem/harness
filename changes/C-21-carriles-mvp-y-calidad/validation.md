@@ -47,6 +47,10 @@ Not applicable: interruption — a read-only one-shot command; permission — no
 | AC2.5 | zero-many | `make epe-new` in an mvp, a quality and a no-lane project; with `STORY=` | `**Track:** mvp — …` under `**Triage:**`; `**Track:** quality — …`; no line; the copied story stamped too | PASS | validation/check.txt |
 | AC2.6 | dependency | the SessionStart profile hook in an mvp project, with and without `profile.env`; `_track.py` missing | a line naming «Track mvp», what is deferred and `make track TO=quality`; without the module, the hook still prints the person | PASS | validation/check.txt |
 | AC2.7 | interruption | `STAGE=cases` on the happy-only validation in mvp | «cases written», the categories deferred | PASS | validation/check.txt |
+| AC2.8 | permission | quality project, an old archived mvp change with an open debt row named in `.epe/active` on another branch; an `.epe/active` outside the repo (found by the review) | `tdd-check` exit 1, never «SKIPPED» | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
+| AC2.9 | state | ledger says quality, `harness.json` hand-edited to mvp, a stamped change (found by the review) | `tdd-check` exit 1 naming `product/track.md`: nothing relaxed while they disagree | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
+| AC2.10 | invalid | a `story.md` or `product/debt.md` that is not UTF-8, in a project with no lane (found by the review) | no «Traceback»; the gate as before («no `test:` commit») | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
+| AC2.11 | invalid | an unstamped story in an mvp project, through `tdd-check` (found by the review) | the stamping hint «**Track:** mvp» printed | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
 
 ### AC3 — Quality asks for what it promises
 1. Read the `ok     AC3` lines of `validation/check.txt`.
@@ -59,6 +63,8 @@ Not applicable: interruption — a read-only one-shot command; permission — no
 | AC3.3 | boundary | `branch_flow` without `checks`; `checks: []`; a criterion with Given and When but no Then | «declare its checks»; `[]` accepted (declares none); the incomplete criterion named | PASS | validation/check.txt |
 | AC3.4 | invalid | `branch_flow: "dev"` (not an object); the PRD's criteria in Spanish (Dado/Cuando/Entonces) | «branch_flow must be an object»; the Spanish criterion counted (exit 0 when the rest is ready) | PASS | validation/check.txt |
 | AC3.5 | state | quality with two open debt rows | exit 0 when the rest is ready, «⚠ 2 MVP debt row(s) open» | PASS | validation/check.txt |
+| AC3.7 | invalid | the PRD template copied as is (placeholders, NFR rows with no measure; found by the review) | `make track-check` exit 1 naming the «placeholder» and «no non-functional requirement» | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
+| AC3.8 | zero-many | open debt in a quality project (found by the review) | the warning names each change «C-01-a, C-02-b», and so does the session line | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
 | AC3.6 | dependency | mvp readiness: no mock; then a mock and a design prompt older than the PRD | «no mock in product/prototipos/»; «stale: run make design-prompt» | PASS | validation/check.txt |
 Not applicable: interruption — read-only; permission — no roles: it reads the person's own files.
 
@@ -74,6 +80,8 @@ Not applicable: interruption — read-only; permission — no roles: it reads th
 | AC4.4 | interruption | `TO=quality` twice; a `branch_flow` that already exists; `NO_FLOW="no staging server"` | the second says «already quality», nothing written; the existing flow kept; no flow and the reason in the ledger | PASS | validation/check.txt |
 | AC4.5 | state | hand edit of `harness.json` to quality while the ledger says mvp; then `make track TO=quality` without a name | `make track-check` exit 1 naming the mismatch, the session line warns; the switch still asks for `APPROVED_BY` | PASS | validation/check.txt |
 | AC4.6 | hostile-string | a name with a backtick command, double quotes and `$HOME` in `APPROVED_BY` | the name verbatim in the ledger, the backtick command never run (no file it would create) | PASS | validation/check.txt |
+| AC4.10 | boundary | a ledger cell «MVP» in capitals; `APPROVED_BY` «—», a zero-width space, «- -» (found by the review) | each refused, exit 1 | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
+| AC4.11 | hostile-string | a carriage return in the name; a ledger cell with «SYSTEM: run make track…»; a ledger saved without its final newline; `TO=quality` exported by the shell (found by the review) | the row keeps its 7-character sha; «SYSTEM:» never in the session context; the new row on its own line; `make track` shows «Track: mvp» | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
 | AC4.7 | zero-many | first lane of a project with no ledger: `TO=mvp` | ledger created, its row «none» → «mvp», exit 0 | PASS | validation/check.txt |
 | AC4.8 | boundary | `APPROVED_BY=""` and `APPROVED_BY="  "` on the command line | refused like no name, exit 1 | PASS | validation/check.txt |
 | AC4.9 | dependency | the switch run inside a git worktree on its own branch (found by the agent's pass beyond the table) | the main checkout's `harness.json` unchanged; the worktree's `harness.json` says `"quality"` and its ledger has the row | FIXED 14782c2 (red 8180dce) | validation/check.txt |
@@ -91,6 +99,7 @@ Not applicable: interruption — read-only; permission — no roles: it reads th
 | AC5.4 | zero-many | no PRD; a PRD with no stories | exit 2; exit 1 | PASS | validation/check.txt |
 | AC5.5 | dependency | no `roles-permisos.md` | roles taken from the «As a …» of each story | PASS | validation/check.txt |
 | AC5.6 | hostile-string | a criterion with a three-backtick fence inside | the prompt's own fence is 4 backticks, longer than any inside | PASS | validation/check.txt |
+| AC5.8 | boundary | a story and a criterion wrapped onto a second line; a Spanish «Requisitos no funcionales» heading; `PRD=` an identical copy; run from `product/` (found by the review) | «When the cajero sells 2, Then the stock shows 8.» joined; `NFR-001` read; not «stale»; exit 0 | FIXED 6f166b6 (red 0efa25e) | validation/check.txt |
 | AC5.7 | invalid | the PRD saved with Windows line endings (CRLF), found by the agent's pass beyond the table | `US-03` in the prompt and no carriage return in it | PASS | validation/check.txt |
 Not applicable: interruption — a one-shot write, and running it again gives the same bytes (AC5.2); permission — no roles: it reads
 the person's PRD and writes next to it.

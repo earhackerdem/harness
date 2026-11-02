@@ -30,6 +30,14 @@ The agent's own validation pass found one real defect beyond the table. `make tr
 checkout's `harness.json`, on `main`. Red 8180dce, fixed in 14782c2: the lane is read and written in the worktree that runs the
 command.
 
+The review ran one round with three finders. Of the 21 findings, 19 were confirmed and fixed, 1 deferred and 1 rejected.
+
+The one that stung was a bypass of my own rule. `tdd-check` decided from `.epe/active`, which is gitignored, so a quality branch
+could skip its red by pointing that file at an old mvp change with open debt. That relaxation never shows in a PR. Now
+`tdd-check` relaxes only while the project itself is mvp, and nothing relaxes while `harness.json` and the ledger disagree.
+
+The other telling one: D19 quoted the orchestrator's «nunca a escondidas» as Saúl's.
+
 One slip, declared in `evidence.md`: one shell write on `validation.md`.
 
-Result: 218/218 on macOS, 160 WRONG on 0.4.7. The other checks are unchanged (C-10, C-12 and C-13 were already red on `main`).
+Result: 252/252 on macOS, 160 WRONG on 0.4.7. The other checks are unchanged (C-10, C-12 and C-13 were already red on `main`).

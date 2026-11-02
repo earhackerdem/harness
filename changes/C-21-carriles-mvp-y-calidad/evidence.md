@@ -12,16 +12,41 @@ macOS (Darwin 25.6), `/bin/bash` 3.2, python3 3.9.6, 2026-11-02. Gate: `bash cha
 | 1df2f29 `test(C-18)` | C-18's «imports only the standard library» accepts the harness's own stdlib-only modules `_track`, `_config` | C-18 0 WRONG |
 | 8180dce `test(C-21)` | red of the agent's own pass: a lane switch in a worktree wrote the main checkout's `harness.json` | 2 WRONG |
 | 14782c2 `fix(C-21)` | the lane is read and written in the worktree that runs the command | **218/218** |
+| 0efa25e `test(C-21)` | red of the review (3 finders) | **34 WRONG** |
+| 6f166b6 `fix(C-21)` | the review applied | **252/252** |
+
+## Review (one round, three finders: correctness · safety and gate bypass · criteria and docs; `make closed` in each brief)
+23 reproduced, merged to 21. By delegation of Saúl Pérez (author), the agent was the gate: **19 confirmed and fixed** (red
+0efa25e → green 6f166b6), **1 deferred**, **1 rejected**.
+- **medium** · a quality project skipped this branch's red when `.epe/active` (gitignored) named an old mvp change with an open
+  debt row → `tdd-check` relaxes only while the project itself is mvp, and never for a folder outside the repo;
+- **medium** · a ledger cell «MVP» in capitals let `make track TO=quality` pass with no name → ledger cells lowercased, a cell
+  that is not a lane refuses every switch;
+- **medium** · a hand edit quality → mvp relaxed the gates silently, and the documented way back left `track-check` stuck → nothing
+  relaxes while `harness.json` and the ledger disagree; the way back is a decision plus a ledger row by hand (docs, skill);
+- **medium** · the empty PRD template passed `track-check` → `<…>` placeholders and NFR rows with no measure do not count;
+- **medium** · a non-UTF-8 story or debt file crashed `tdd-check` even with no lane → read errors mean «no stamp», never a traceback;
+- **medium** · wrapped story and criterion lines were cut → continuation lines joined;
+- **medium** · D19 quoted «nunca a escondidas» as Saúl's; it is the orchestrator's brief → attributed;
+- **low** · names with no letter («—», a zero-width space), a `\r` in the name, a ledger without its final newline, a ledger cell
+  echoed into the session context, an exported `TO` turning `make track` into a switch, `tdd-check` without the stamping hint,
+  debt counted but not listed, `PRD=` always stale, `design-prompt` from `product/`, Spanish NFR headings, criteria copied as
+  `- AC1` (the story uses `**AC1 —**`), the PRD citers that still said «only when several people agree», triage and autopilot
+  without the mvp line, two source URLs on the wrong page → each fixed, a check line per fix (R1-R7, S1-S7, C2-C8, O1-O2).
+- **deferred** · an exported `MAKEFLAGS='APPROVED_BY=x'` reads as the command line (C-20's `ACCEPTED_BY` too) →
+  `memory/closed/2026-11-02-c21-makeflags-approved-by.md`; declared in `docs/tracks.md` and the skill.
+- **rejected** · «`TO=mvp` restores the recorded lane» → `memory/closed/2026-11-02-c21-restore-recorded-lane.md`.
+A single round does not prove there is nothing; it proves that round did not see it.
 
 ## Truly green (this branch, after the fix)
 | Check | Result |
 |---|---|
-| C-21 `check.sh` | 218 ok · 0 WRONG |
+| C-21 `check.sh` | 252 ok · 0 WRONG (218 before the review) |
 | C-11 · C-14 · C-15 · C-16 · C-17 · C-18 | 35 · 24 · 22 · 38 · 212 · 144 ok, 0 WRONG each |
 | C-10 · C-12 · C-13 | 6 · 6 · 4 WRONG, **the same as on `main` b50fd61 before this change** (recorded by C-19's inbox entry, PR #13); not touched |
 | `make skills-check` | 19 skills · 0 errors |
 | `make doctor` | everything checks out |
-| `make validation-check CHANGE=changes/C-21-…` | ready — 39 cases, 38 PASS, 1 FIXED |
+| `make validation-check CHANGE=changes/C-21-…` | ready — 48 cases, 38 PASS, 10 FIXED |
 | python 3.8 grammar (`ast.parse(feature_version=(3, 8))`) | `_track.py`, `track.py`, `design-prompt.py`, `tdd-check.py`, `validation-check.py` parse |
 
 ## Merge with the parallel PRs (`git merge-tree --write-tree`, 2026-11-02)
