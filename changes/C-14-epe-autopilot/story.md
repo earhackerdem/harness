@@ -1,6 +1,6 @@
 ## C-14: `/epe-autopilot` — one request taken to a reviewed PR, with the gates closed by delegation
 
-**Origin:** odoo-harness (DIC Consultores), 2026-10-30. Saúl Pérez (architect) ran seven changes in a row there (PRs #16-#23)
+**Origin:** odoo-harness, 2026-10-30. Saúl Pérez (architect) ran seven changes in a row there (PRs #16-#23)
 by writing "no te frenes", "procede como con las tareas anteriores" or "si tienes dudas autorrespóndete": the agent ran story,
 exploration, plan approved by delegation, red → green, real pass, PR, one adversarial review round as gate and fixer,
 archive, and a final report with the assumptions. It worked, but it lived in the agent's private memory

@@ -14,4 +14,6 @@
   - New skill `track`. `triage` asks for the lane. The PRD carries criteria under each story. `product-tech-brief` counts
     innovation tokens and checks versions at a dated source.
   - Sources: `memory/research/tracks.md`. Decision D19. Check: `changes/C-21-carriles-mvp-y-calidad/check.sh` (160 wrong on
-    0.4.7, 252/252 after, review included).
+    0.4.7, 274/274 after, review and the run against C-20's flow included).
+  - The MVP keeps happy-case tests (Saúl Pérez: «MVP con pruebas de caso feliz»). A promotion's body says what a change still
+    owes (`deferred (track mvp …)`).

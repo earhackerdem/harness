@@ -535,6 +535,6 @@ done
 for f in "$R/changes/C-21-carriles-mvp-y-calidad/evidence.md" "$R/memory/journal/2026-11-02-tracks-mvp-quality.md" "$R/changes/C-21-carriles-mvp-y-calidad/exploration.md"; do
   t "M9 C-10, C-12 and C-13 are not called red: ${f#$R/}" "! grep -qE 'C-10.*(WRONG|red)|already red' '$f'"
 done
-t "AC7 the scripts compile"                "python3 -m py_compile '$TR' '$DP' '$R/.claude/hooks/_track.py'"
+t "AC7 the scripts compile"              "python3 -m py_compile '$TR' '$DP' '$R/.claude/hooks/_track.py'"
 t "AC7 epe-new.sh bash -n, no sed -i"          "bash -n '$R/scripts/epe-new.sh' && ! grep -q 'sed -i' '$R/scripts/epe-new.sh'"
 exit $fail

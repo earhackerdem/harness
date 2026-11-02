@@ -1,6 +1,6 @@
 ## C-17: a main session that orchestrates headless sessions, each running one request through /epe-autopilot
 
-**Origin:** odoo-harness (DIC Consultores), 2026-11-01. Saúl Pérez (author): «Noto que te sueles llenar tu ventana de contexto,
+**Origin:** odoo-harness, 2026-11-01. Saúl Pérez (author): «Noto que te sueles llenar tu ventana de contexto,
 entonces tenía la siguiente idea: configurar una Skill de autonomía con modo headless, es decir tú serías una sesión principal que
 en modo headless pide a otra que se encargue de las peticiones, es decir tú serías el orquestador de orquestadores … procede de
 forma autónoma». The same day the main session did it by hand and it worked: one brief per request, `claude -p` in the background,

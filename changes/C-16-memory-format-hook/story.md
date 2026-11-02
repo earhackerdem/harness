@@ -1,6 +1,6 @@
 ## C-16: a memory entry with a broken frontmatter is caught when it is written, not when someone runs memory-check
 
-**Origin:** odoo-harness (DIC Consultores), 2026-10-31. Another session's PR (#28) only found, at merge time and through `make
+**Origin:** odoo-harness, 2026-10-31. Another session's PR (#28) only found, at merge time and through `make
 memory-check`, that two of its inbox notes had no frontmatter, and fixed them in an extra commit; `main` still carries five more
 written in earlier sessions: no frontmatter, `status: pendiente` (Spanish), `state: open` (the key of `closed/`, in an inbox note).
 `doctor` lists them as ⚠️ and nobody reads past its last line. Saúl Pérez (architect): «el otro agente me informó de errores en el

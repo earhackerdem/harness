@@ -1,6 +1,6 @@
 ## C-15: a meta-improvement is marked `applied` in the same PR that applies it, and a gate says when one arrived
 
-**Origin:** odoo-harness (DIC Consultores), 2026-10-30. Its PR #26 brought `/epe-autopilot` (C-14) with `make harness-update` but
+**Origin:** odoo-harness, 2026-10-30. Its PR #26 brought `/epe-autopilot` (C-14) with `make harness-update` but
 left the local meta-improvement at `accepted`, and the agent proposed flipping it afterwards with a separate commit. Saúl Pérez
 (architect): «idealmente hay que marcar como applied en el mismo PR que aplica el cambio… si esto es metamejora también ejecútala».
 The mother already does it (each C-NN PR writes its entry as `applied`); the project side has no rule and nothing points at the

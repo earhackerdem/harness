@@ -14,6 +14,8 @@ macOS (Darwin 25.6), `/bin/bash` 3.2, python3 3.9.6, 2026-11-02. Gate: `bash cha
 | 14782c2 `fix(C-21)` | the lane is read and written in the worktree that runs the command | **218/218** |
 | 0efa25e `test(C-21)` | red of the review (3 finders) | **34 WRONG** |
 | 6f166b6 `fix(C-21)` | the review applied | **252/252** |
+| 72fd60e `test(C-21)` | red against the real C-20 flow, after the merge with `main` | **15 WRONG** |
+| fa30d98 `fix(C-21)` | the flow's own validator, the deferred line in the promotion, docs, Saúl's decision, the correction | **274/274** |
 
 ## Review (one round, three finders: correctness · safety and gate bypass · criteria and docs; `make closed` in each brief)
 23 reproduced, merged to 21. By delegation of Saúl Pérez (author), the agent was the gate: **19 confirmed and fixed** (red
@@ -41,20 +43,29 @@ A single round does not prove there is nothing; it proves that round did not see
 ## Truly green (this branch, after the fix)
 | Check | Result |
 |---|---|
-| C-21 `check.sh` | 252 ok · 0 WRONG (218 before the review) |
-| C-11 · C-14 · C-15 · C-16 · C-17 · C-18 | 35 · 24 · 22 · 38 · 212 · 144 ok, 0 WRONG each |
-| C-10 · C-12 · C-13 | 6 · 6 · 4 WRONG, **the same as on `main` b50fd61 before this change** (recorded by C-19's inbox entry, PR #13); not touched |
+| C-21 `check.sh` | 274 ok · 0 WRONG (218 before the review, 252 before the merge with C-20) |
+| C-11 · C-14 · C-15 · C-16 · C-17 · C-18 · C-19 · C-20 | 35 · 24 · 22 · 38 · 212 · 144 · 201 · 202 ok, 0 WRONG each |
+| C-10 · C-12 · C-13, argument `.claude/hooks` | 11 · 9 · 6 ok, none failing |
 | `make skills-check` | 19 skills · 0 errors |
 | `make doctor` | everything checks out |
-| `make validation-check CHANGE=changes/C-21-…` | ready — 48 cases, 38 PASS, 10 FIXED |
+| `make validation-check CHANGE=changes/C-21-…` | ready — 51 cases, 39 PASS, 12 FIXED |
 | python 3.8 grammar (`ast.parse(feature_version=(3, 8))`) | `_track.py`, `track.py`, `design-prompt.py`, `tdd-check.py`, `validation-check.py` parse |
 
-## Merge with the parallel PRs (`git merge-tree --write-tree`, 2026-11-02)
-- with C-19 (PR #13): conflicts only in `VERSION` and `harness.json → harness_version` (all three bump it);
-- with C-20 (PR #14): the same two; `_config.py`, AGENTS.md, Makefile, the skills README, `epe-3-execute`, `epe-autopilot`,
-  `docs/epe-cycle.md` and `tdd-check.py` auto-merge. C-18's check: the version line uses the exact text of C-19 and C-20.
-- AGENTS.md map: only the `harness.json` line (C-19 edits the Makefile, agents and docs lines; C-20 deferred its map lines to
+## Merged with `main` at 0.4.9 (C-19 PR #13, C-20 PR #14), 2026-11-02
+- `git pull --no-rebase origin main` (merge commit 249f8b7, two parents): conflicts only in `VERSION` and
+  `harness.json → harness_version`, resolved to 0.5.0; everything else auto-merged and keeps all three changes.
+- AGENTS.md map: only the `harness.json` line (C-19 edited the Makefile, agents and docs lines; C-20 deferred its map lines to
   `memory/closed/` for the same reason).
+- **The switch, run against the real flow** in a temp repo whose remote is a bare clone (no push), and now part of `check.sh`
+  (`M1`-`M6`):
+  - `make track TO=quality APPROVED_BY=…` writes `{"dev": "dev", "staging": "staging", "main": "main"}`;
+  - `make flow`: before the branches exist it asks for them; after, `dev → staging → main`, exit 0;
+  - `make promote TO=staging DRY_RUN=1` with no `checks`: refused, «branch_flow.checks is not set»;
+  - with `checks`: `would open dev → staging`, and the body says `deferred (track mvp …)` next to the mvp change;
+  - with its debt row `paid by …` and no break cases: refused.
+- **Found by that run** (red 72fd60e): the promotion's body said only «validation.md ready» for a change that still owes its break
+  cases → `scripts/branch-flow.py` now carries the deferred line. A default branch called `dev` wrote a flow `make flow` refuses →
+  the switch and `track-check` use the flow's own `_config.flow_problems`, and the switch writes nothing.
 
 ## Criteria
 | AC | Result | Where |
@@ -76,4 +87,9 @@ A single round does not prove there is nothing; it proves that round did not see
   make's command line, for this switch, and is on the record with the commit.
 - **Not run here**: Linux and WSL (stdlib only, no GNU-only shell); the real AI design tools (the prompt was not pasted into v0,
   Lovable, Bolt, Figma Make or Stitch; their input formats come from their docs, `memory/research/tracks.md`).
-- **C-20 is not in `main`**: `track.py` writes and checks `branch_flow` as JSON; the quality lane's promotions need PR #14.
+- **Client name out of the tree.** The orchestrator's grep for client names found one on `main`, older than C-21, in five stories
+  (C-13 to C-17) and `memory/research/edge-cases.md`: removed. No check keeps it out, because a check would have to name it. It
+  stays in the git history of this public repo; rewriting that needs a force push, which is Saúl's call.
+- **A correction.** The first delivery reported three older checks as failing on `main`. They take `.claude/hooks` as their
+  argument and I had passed `.`; with the right argument they pass. The inbox note that said the same is closed with this
+  correction.

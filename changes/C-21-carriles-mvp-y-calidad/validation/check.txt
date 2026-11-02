@@ -248,5 +248,27 @@ ok     C7 … the session line too
 ok     C8 docs cite the page that says it (Lovable TanStack, Bolt Figma)
 ok     O1 a TO exported by the shell does not switch: status
 ok     O2 a Spanish NFR heading is read
+ok     M1 the switch runs
+ok     M1 what the switch writes is valid for make flow
+ok     M2 no checks yet: make promote asks for them
+ok     M3 checks declared: the dry run opens dev → staging
+ok     M3 … and its body says what the MVP change deferred
+ok     M4 the debt marked paid with no break cases: the promotion refuses
+ok     M5 a default branch called dev is not a valid flow: refused
+ok     M5 … and nothing written
+ok     M6 track-check uses the flow's own validator
+ok     M7 no stale «C-20 not merged»: docs/tracks.md
+ok     M7 no stale «C-20 not merged»: .agents/skills/track/SKILL.md
+ok     M7 no stale «C-20 not merged»: changes/C-21-carriles-mvp-y-calidad/story.md
+ok     M7 no stale «C-20 not merged»: changes/C-21-carriles-mvp-y-calidad/evidence.md
+ok     M7 docs/tracks.md says what runs now: make flow
+ok     M7 the track skill too: make flow
+ok     M7 docs/tracks.md says what runs now: make promote TO=staging
+ok     M7 the track skill too: make promote TO=staging
+ok     M8 Saúl's decision, literal and dated: changes/C-21-carriles-mvp-y-calidad/story.md
+ok     M8 Saúl's decision, literal and dated: memory/decisions/D19-two-lanes-mvp-and-quality.md
+ok     M9 C-10, C-12 and C-13 are not called red: changes/C-21-carriles-mvp-y-calidad/evidence.md
+ok     M9 C-10, C-12 and C-13 are not called red: memory/journal/2026-11-02-tracks-mvp-quality.md
+ok     M9 C-10, C-12 and C-13 are not called red: changes/C-21-carriles-mvp-y-calidad/exploration.md
 ok     AC7 the scripts compile
 ok     AC7 epe-new.sh bash -n, no sed -i
