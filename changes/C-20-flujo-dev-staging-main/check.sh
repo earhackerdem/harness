@@ -19,6 +19,7 @@ cat > "$T/bin/gh" <<'EOF'
 printf '%s\n' "$*" >> "$FAKE_GH_DIR/log"
 case "$1 $2" in
   "pr list") if [ -n "${FAKE_PRS:-}" ] && [ -f "$FAKE_PRS" ]; then cat "$FAKE_PRS"; else echo '[]'; fi ;;
+  "repo view") if [ -n "${FAKE_DELETE:-}" ]; then echo '{"deleteBranchOnMerge": true}'; else echo '{"deleteBranchOnMerge": false}'; fi ;;
   "pr create")
     n=$(grep -c '^pr create' "$FAKE_GH_DIR/log")
     while [ $# -gt 0 ]; do [ "$1" = "--body-file" ] && cp "$2" "$FAKE_GH_DIR/body.$n.md"; shift; done
@@ -107,11 +108,14 @@ broken() {  # broken <name> <branch_flow json> <regex>
   printf '{"changes_dir": "changes", "protected_branches": ["main"], "branch_flow": %s}\n' "$2" > "$W/harness.json"
   expect "AC1 broken flow ($1) → status exit 2 naming it" 2 status -- "$3"
 }
-broken "staging missing" '{"dev": "20.0", "main": "main"}' 'staging'
-broken "a duplicate branch" '{"dev": "x", "staging": "x", "main": "main"}' 'x'
-broken "a non-string" '{"dev": "20.0", "staging": "stage", "main": 3}' 'main'
-broken "checks a string" '{"dev": "20.0", "staging": "stage", "main": "main", "checks": "make test"}' 'checks'
-broken "not an object" '["20.0", "stage", "main"]' 'branch_flow'
+broken "staging missing" '{"dev": "20.0", "main": "main"}' 'branch_flow\.staging must'
+broken "a duplicate branch" '{"dev": "x", "staging": "x", "main": "main"}' "'x' is more than one stage"
+broken "a non-string" '{"dev": "20.0", "staging": "stage", "main": 3}' 'branch_flow\.main must'
+broken "checks a string" '{"dev": "20.0", "staging": "stage", "main": "main", "checks": "make test"}' 'branch_flow\.checks must'
+broken "not an object" '["20.0", "stage", "main"]' 'must be an object'
+# found by the review: names compared before stripping, and names that are no branch
+broken "a duplicate with a trailing space" '{"dev": "x", "staging": "x ", "main": "main"}' "'x' is more than one stage"
+broken "a name that is no branch" '{"dev": "my dev", "staging": "-x", "main": "origin/main"}' 'not a branch name'
 printf '{"changes_dir": "changes", "protected_branches": ["main"], "branch_flow": {"dev": "20.0", "staging": "stage", "main": "main"}}\n' > "$W/harness.json"
 expect "AC1 checks absent is still a valid config" 0 status -- 'stage'
 gc() {  # gc <profile> <command> <cwd>: guard-commands' stdout for a Claude Code Bash payload
@@ -234,12 +238,18 @@ expect "AC5 status after the hotfix → exit 1, 1 commit missing from stage and 
 ghreset; FAKE_PRS="$T/prs-back.json"; export FAKE_PRS
 printf '[{"number": 9, "url": "https://github.com/acme/shop/pull/9", "baseRefName": "stage", "headRefName": "main"}]\n' > "$FAKE_PRS"
 expect "AC5 backmerge with main → stage already open → names it" 0 backmerge -- 'pull/9'
-[ "$(creates)" = 1 ] && has "$(cat "$T/gh/log")" 'pr create.*--base 20\.0.*--head main' && ok "AC5 … and opens only main → 20.0" || no "AC5 … and opens only main → 20.0 ($(cat "$T/gh/log"))"
+[ "$(creates)" = 1 ] && has "$(cat "$T/gh/log")" 'pr create.*--base 20\.0.*--head backmerge/' && ok "AC5 … and opens only main → 20.0" || no "AC5 … and opens only main → 20.0 ($(cat "$T/gh/log"))"
+git --git-dir="$T/shop.git" for-each-ref --format='%(refname)' 'refs/heads/backmerge/*' | xargs -n 1 git --git-dir="$T/shop.git" update-ref -d 2>/dev/null
 ghreset
 expect "AC5 backmerge → exit 0" 0 backmerge -- 'pull/'
 L=$(cat "$T/gh/log")
-[ "$(creates)" = 2 ] && has "$L" 'pr create.*--base stage.*--head main' && has "$L" 'pr create.*--base 20\.0.*--head main' && ok "AC5 backmerge opens main → stage and main → 20.0" || no "AC5 backmerge opens main → stage and main → 20.0 ($L)"
-merge_on_origin shop stage main; merge_on_origin shop 20.0 main; git -C "$W" checkout -q 20.0
+[ "$(creates)" = 2 ] && has "$L" 'pr create.*--base stage.*--head backmerge/stage-' && has "$L" 'pr create.*--base 20\.0.*--head backmerge/20\.0-' && ok "AC5 backmerge opens main → stage and main → 20.0" || no "AC5 backmerge opens main → stage and main → 20.0 ($L)"
+# found by the review: a PR whose head is `main` cannot take a conflict fix (main is protected); the head is its own branch
+t "R  the back-merge heads are branches of their own, at origin/main, on origin" "[ \"\$(git --git-dir='$T/shop.git' rev-parse \"\$(git --git-dir='$T/shop.git' for-each-ref --format='%(refname)' 'refs/heads/backmerge/stage-*' | head -n 1)\")\" = \"\$(git --git-dir='$T/shop.git' rev-parse main)\" ]"
+merge_on_origin shop stage main; git -C "$W" checkout -q 20.0
+# found by the review: half back-merged, the advice was «a promotion merged by squash»; the fix is the pending back-merge
+expect "R  half back-merged → status points at make backmerge, not at a squash" 1 status -- 'stage.*20\.0.*make backmerge'
+merge_on_origin shop 20.0 main; git -C "$W" checkout -q 20.0
 expect "AC5 both merged → status exit 0" 0 status -- 'nothing missing'
 ghreset
 expect "AC5 backmerge again → nothing to do" 0 backmerge -- 'nothing to do'
@@ -328,6 +338,82 @@ t "AC7 install-hooks.sh asks branch-flow.py for the base" "grep -q 'branch-flow.
 t "AC7 the promote skill exists, linked, with its gates" "[ -f '$K/promote/SKILL.md' ] && [ -L '$R/.claude/skills/promote' ] && grep -q 'make promote' '$K/promote/SKILL.md' && grep -q 'make hotfix' '$K/promote/SKILL.md' && grep -q 'make backmerge' '$K/promote/SKILL.md'"
 t "AC7 promote: acceptance never delegated, merge commit" "grep -qi 'never delegated' '$K/promote/SKILL.md' && grep -q 'merge commit' '$K/promote/SKILL.md'"
 t "AC7 epe-autopilot's never column names the acceptance in staging" "grep -q '| .*accept.*staging' '$K/epe-autopilot/SKILL.md'"
+
+# ---------------------------------------------------------------- R — what the review found (one round, three finders)
+sync() { git -C "$W" fetch -q origin; git -C "$W" merge -q --ff-only "origin/$(git -C "$W" symbolic-ref --short HEAD)"; }  # the stage branches have no upstream
+W="$T/rev"; mkrepo rev; git -C "$W" checkout -q 20.0
+change "$W" C-01-old pending; git -C "$W" add -A; git -C "$W" commit -qm "feat: C-01-old (validation older than C-18)"; git -C "$W" push -q origin 20.0 2>/dev/null
+merge_on_origin rev stage 20.0; merge_on_origin rev main stage; git -C "$W" checkout -q 20.0; sync
+printf 'typo\n' >> "$W/changes/C-01-old/story.md"; git -C "$W" commit -qam "docs: typo in an old story"; git -C "$W" push -q origin 20.0 2>/dev/null
+ghreset
+expect "R  a typo in an old change folder does not block the promotion; it is listed as touched" 0 promote --to staging --dry-run -- 'C-01-old.*touched'
+mkdir -p "$W/changes/C-3-c"; printf '## C-3-c\n' > "$W/changes/C-3-c/story.md"; git -C "$W" add -A; git -C "$W" commit -qm "docs: C-3-c"; git -C "$W" push -q origin 20.0 2>/dev/null
+expect "R  a new change folder without validation.md blocks the promotion" 1 promote --to staging --dry-run -- 'C-3-c.*no validation.md'
+printf 'Validation: none — a docs-only change\n' >> "$W/changes/C-3-c/story.md"; git -C "$W" commit -qam "docs: C-3-c has no validation"; git -C "$W" push -q origin 20.0 2>/dev/null
+expect "R  … unless its story says «Validation: none — <reason>»" 0 promote --to staging --dry-run -- 'C-3-c.*none'
+change "$W" C-4-d pending; git -C "$W" add -A; git -C "$W" commit -qm "feat: C-4-d"; git -C "$W" push -q origin 20.0 2>/dev/null
+mkdir -p "$W/docs"
+out=$(cd "$W/docs" && python3 "$BF" promote --to staging --dry-run 2>&1); r=$?
+[ "$r" = 1 ] && has "$out" 'C-4-d' && ok "R  run from a subfolder, the gate still sees the change folders" || no "R  run from a subfolder, the gate still sees the change folders (rc $r: $out)"
+setcfg "{\"changes_dir\": \"./changes/\", \"protected_branches\": [\"main\"], $FLOW}"
+expect "R  changes_dir spelled ./changes/ → the same gate" 1 promote --to staging --dry-run -- 'C-4-d'
+setcfg "{\"changes_dir\": \"changes\", \"protected_branches\": [\"main\"], $FLOW}"
+git -C "$W" worktree add -q --detach "$T/rev-wt" origin/20.0
+printf '{"changes_dir": "changes", "branch_flow": {"dev": "20.0", "staging": "stage", "main": "main", "checks": []}}\n' > "$W/harness.json"
+sed 's/| pending |/| PASS |/' "$T/rev-wt/changes/C-4-d/validation.md" > "$T/v4.md"
+(cd "$T/rev-wt" && cp "$T/v4.md" changes/C-4-d/validation.md && git commit -qam "docs: C-4-d run" && git push -q origin HEAD:20.0 2>/dev/null && : > .fail-check)
+out=$(cd "$T/rev-wt" && python3 "$BF" promote --to staging --dry-run 2>&1); r=$?
+[ "$r" = 1 ] && has "$out" 'check failed' && ok "R  the suites come from harness.json at the tested SHA, not from the main checkout's working tree" || no "R  the suites come from harness.json at the tested SHA (rc $r: $out)"
+git -C "$W" checkout -q -- harness.json; git -C "$W" worktree remove --force "$T/rev-wt"; sync
+ghreset
+out=$(cd "$W" && PATH=/usr/bin:/bin python3 "$BF" promote --to staging 2>&1); r=$?
+[ "$r" = 1 ] && has "$out" 'gh' && ! has "$out" 'running:' && ok "R  without gh, promote says so before running any suite" || no "R  without gh, promote says so before running any suite (rc $r: $out)"
+SHA=$(git -C "$W" rev-parse origin/20.0)
+expect "R  the body names the one merge command that cannot merge an untested head" 0 promote --to staging --dry-run -- "--match-head-commit $SHA"
+out=$(cd "$W" && FAKE_DELETE=1 python3 "$BF" promote --to staging --dry-run 2>&1)
+has "$out" 'delete' && ok "R  «delete branch on merge» on the remote → promote warns (it would delete the stage branch)" || no "R  «delete branch on merge» → promote warns ($out)"
+ln -s "$R/scripts" "$W/scripts"; mkdir -p "$W/.claude"; ln -s "$R/.claude/hooks" "$W/.claude/hooks"; printf '/scripts\n/.claude/\n' >> "$W/.git/info/exclude"
+mk() { (cd "$W" && make -s -f "$R/Makefile" "$@" 2>&1); }
+has "$(mk promote TO=staging DRY_RUN=1)" 'Promotion: 20\.0 → stage' && ok "R  make promote TO=staging DRY_RUN=1 reaches the script" || no "R  make promote TO=staging DRY_RUN=1 reaches the script"
+printf -- '- 2026-11-02 · C-4-d · rev\n' > "$W/changelog.d/2026-11-02-c-4-d.md"; git -C "$W" add changelog.d; git -C "$W" commit -qm "docs: fragment"; git -C "$W" push -q origin 20.0 2>/dev/null
+merge_on_origin rev stage 20.0; git -C "$W" checkout -q 20.0
+out=$(cd "$W" && ACCEPTED_BY="Env Person" make -s -f "$R/Makefile" promote TO=main DRY_RUN=1 2>&1)
+has "$out" 'only a person' && ok "R  an ACCEPTED_BY exported in the shell is not an acceptance" || no "R  an ACCEPTED_BY exported in the shell is not an acceptance ($out)"
+out=$(cd "$W" && VERSION=9.9.9 make -s -f "$R/Makefile" promote TO=main ACCEPTED_BY=Ana DRY_RUN=1 2>&1)
+has "$out" 'Accepted in staging by Ana' && ! has "$out" '9\.9\.9' && ok "R  a VERSION exported in the shell is not the release version" || no "R  a VERSION exported in the shell is not the release version ($out)"
+mk hotfix SLUG=fix-mk >/dev/null; t "R  make hotfix SLUG=… creates the branch" "git -C '$W' rev-parse -q --verify refs/heads/hotfix/fix-mk"
+git -C "$W" checkout -q 20.0
+has "$(mk backmerge DRY_RUN=1)" 'nothing to do' && ok "R  make backmerge DRY_RUN=1 reaches the script" || no "R  make backmerge DRY_RUN=1 reaches the script"
+has "$(mk flow)" '20\.0 → stage → main' && ok "R  make flow reaches the script" || no "R  make flow reaches the script"
+o=$(gc supervised "git push origin +stage" "$W"); has "$o" 'BLOCKED' && ok "R  a force push by +refspec to a stage is blocked" || no "R  a force push by +refspec to a stage is blocked ($o)"
+W="$T/os"; mkrepo os "{\"changes_dir\": \"openspec/changes\", \"engine\": \"openspec\", \"protected_branches\": [\"main\"], $FLOW}"
+git -C "$W" checkout -q 20.0; change "$W/openspec" archive/2026-11-02-x pending
+git -C "$W" add -A; git -C "$W" commit -qm "feat: x, archived"; git -C "$W" push -q origin 20.0 2>/dev/null
+expect "R  openspec: an archived change is gated as its own folder, not as archive/" 1 promote --to staging --dry-run -- '2026-11-02-x'
+W="$T/shop"; git -C "$W" fetch -q origin; git -C "$W" checkout -q 20.0; git -C "$W" branch -f main origin/main
+git -C "$W" worktree add -q "$T/shop-main" main; git -C "$W" worktree add -q -b fix/fresh "$T/shop-fresh" origin/main
+zs=$(cd "$W" && python3 "$R/scripts/worktrees.py" 2>&1 | sed -n '/ZOMBIE/,$p')
+! printf '%s' "$zs" | grep -q 'main\|fix/fresh' && ok "R  after a back-merge, a worktree on main and a branch fresh from main stay LIVE" || no "R  after a back-merge, main and a fresh branch stay LIVE ($zs)"
+sg=$(cd "$W" && python3 -c "import importlib.util, sys; sys.path.insert(0, '$R/.claude/hooks'); s = importlib.util.spec_from_file_location('m', '$R/.claude/hooks/session-guard.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.classify_others([('$T/shop-main', 'main'), ('$T/shop-fresh', 'fix/fresh')], '.')[1])" 2>&1 </dev/null)
+[ "$sg" = "[]" ] && ok "R  … and session-guard agrees" || no "R  … and session-guard agrees ($sg)"
+W="$T/plainprs"
+fp=$(pyimp "$R/scripts/worktrees.py" "(m.merged('feat/old', 'origin/main'), [setattr(m, 'git', (lambda g: lambda a, cwd=None: None if '--first-parent' in a else g(a, cwd))(m.git)), m.merged('feat/old', 'origin/main')][1])")
+[ "$fp" = "(True, False)" ] && ok "R  a first-parent walk that fails means LIVE, not ZOMBIE" || no "R  a first-parent walk that fails means LIVE ($fp)"
+git init -q -b master "$T/m"; printf 'x\n' > "$T/m/x"; git -C "$T/m" add x; git -C "$T/m" commit -qm x
+out=$(cd "$T/m" && python3 "$BF" base 2>&1)
+[ "$out" = master ] && ok "R  no branch_flow and no main: base is the branch that exists (master), not a made-up main" || no "R  no branch_flow and no main: base is master ($out)"
+W="$T/prs"
+cat > "$T/prs7.json" <<EOF
+[{"number": 7, "title": "skip", "baseRefName": "main", "headRefName": "20.0", "headRefOid": "x", "body": "", "files": [{"path": "a.txt"}]},
+ {"number": 8, "title": "drift fix", "baseRefName": "20.0", "headRefName": "stage", "headRefOid": "x", "body": "", "files": []},
+ {"number": 9, "title": "bm", "baseRefName": "20.0", "headRefName": "main", "headRefOid": "x", "body": "", "files": []},
+ {"number": 1, "title": "a", "baseRefName": "20.0", "headRefName": "feat/a", "headRefOid": "x", "body": "", "files": [{"path": "a.txt"}]}]
+EOF
+cp=$(cd "$W" && FAKE_PRS="$T/prs7.json" python3 "$R/scripts/check-prs.py" 2>&1)
+has "$cp" '✗ #7 ' && has "$cp" 'gh pr edit 7 --base stage' && ok "R  check-prs: dev → main skips staging → ✗ with --base stage" || no "R  check-prs: dev → main → --base stage ($cp)"
+! has "$cp" '#8 is a change PR' && has "$cp" '#8 ' && ok "R  check-prs: stage → dev is the drift fix, not a change PR" || no "R  check-prs: stage → dev is the drift fix ($cp)"
+! has "$cp" '#9 is .* behind' && ok "R  check-prs: a back-merge is not «behind» because dev is ahead of main" || no "R  check-prs: a back-merge is not «behind» ($cp)"
+! has "$cp" 'a\.txt → ' && ok "R  check-prs: a promotion carrying a file is not a «collision» with the change that brought it" || no "R  check-prs: no collision with a promotion ($cp)"
 
 # ---------------------------------------------------------------- AC8 — written, portable, versioned
 DOC="$R/docs/branch-flow.md"; RES="$R/memory/research/branch-flows.md"
