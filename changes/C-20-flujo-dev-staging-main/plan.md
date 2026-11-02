@@ -4,10 +4,11 @@ Status: APPROVED
 Approved: 2026-11-02, by delegation of Saúl Pérez (author), via `/epe-autopilot`: «Corre `/epe-autopilot` de punta a punta y sin
 pausas».
 
-Second pass approved 2026-11-02, by delegation of Saúl Pérez (author), via the orchestrator's resume: «Ajusta el MISMO cambio y sigue
-el ciclo sin pausas». Design in `exploration.md § Second pass` and `story.md` AC9-AC12: `branch_flow.model`
-(`environments` default, `gitflow`), `_config.flow()` with `model` and `staging: None` under gitflow, `promote` split by model
-over shared gate helpers, `make tag`. One test per criterion: `check.sh` sections G (gitflow) and T (tag), red first.
+Second pass approved 2026-11-02, by delegation of Saúl Pérez (author), via the orchestrator's resume: «Ajusta el cambio a la
+decisión y sigue sin pausas», after his decision «entonces toma el flujo de main, staging y dev, y toma lo mejor de GitFlow».
+Design in `story.md` AC9-AC12: one flow, with `make tag`, a promotion that refuses while main has commits staging or dev lack, and
+the names `feature/`, `fix/`, `hotfix/`. The `gitflow` model of the pass before it (f93f428) leaves in its own commit, history not
+rewritten. One test per criterion: `check.sh` sections AC9-AC12, red first.
 
 ## Goal
 A project sets `harness.json → branch_flow` and the harness opens change PRs against its development branch, promotes

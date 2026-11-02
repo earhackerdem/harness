@@ -72,56 +72,47 @@ sources, [VERIFIED] apart from [OPINION], and the recommendation with its argume
 check on `/bin/bash` 3.2 without network; AGENTS.md (git flow, map, skill table), the skills README, `docs/epe-cycle.md`, version
 0.4.9, a changelog fragment and the meta-improvement are in place.
 
-**Added 2026-11-02, after Saúl Pérez said what he meant:** «Me refería a esto:
-https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow — continúa». Fixture for AC9-AC11:
-`"branch_flow": {"model": "gitflow", "dev": "develop", "main": "main", "checks": ["test ! -f .fail-check"]}`, the same temporary
-repos and fake `gh`.
+**Added 2026-11-02, after Saúl Pérez chose.** First he said what he meant: «Me refería a esto:
+https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow — continúa». Then, shown both, he decided: «entonces
+toma el flujo de main, staging y dev, y toma lo mejor de GitFlow».
 
-**AC9 — Two models, one key.** Given no `model`, When `branch_flow` loads, Then it is `environments` and AC1-AC8 hold unchanged.
-Given the gitflow fixture, Then `make flow` exits 0 naming `develop → release/* → main`, `base` prints `develop` on `feature/x` and
-`main` on `hotfix/y` and on `release/1.4.0`, and `guard-commands` blocks a push to `develop`, `main` and `release/1.4.0` while
-`feature/x` passes. Given `model: "trunk"`, or a `staging` key under `gitflow`, or no `staging` under `environments`, Then `make flow`
-exits 2 naming the key. And `orchestrate.sh deny` lists a push to `develop` and to `release/*`.
+**AC9 — One flow** (revised: AC9 asked for two models, `gitflow` and `environments`; Saúl Pérez chose the second alone, so `model`,
+`release/*` as a stage and its gates are gone). Given `{"dev": "20.0", "staging": "stage", "main": "main"}`, When `make flow` runs,
+Then it names `20.0 → stage → main`; `base` prints `20.0` on `feature/x`, on `fix/y` and on `release/1.4.0`, and `main` on `hotfix/z`.
+Given a Gitflow shape, `{"model": "gitflow", "dev": "develop", "main": "main"}`, Then `make flow` exits 2 naming `branch_flow.staging`.
+A push to `release/1.4.0` is not blocked unless the project lists it, `orchestrate.sh deny` has no `release/*`, and pushes of
+`feature/x`, `fix/y` and `hotfix/z` pass.
 
-**AC10 — The release branch is the staging stage, with the same gate.** Given the gitflow fixture and `origin/develop` ahead of
-`origin/main` with one change whose validation is ready, When `make promote TO=staging VERSION=1.4.0` runs in a clean checkout at
-`origin/develop`, Then the gate of AC3 runs and `release/1.4.0` exists on `origin` at that SHA, with no PR opened; a pending
-validation or a failing check creates no branch; no `VERSION`, a `VERSION` that is no version, a release already open, or `main`
-with commits `develop` lacks: exit 1 and no branch. Given `release/1.4.0` open with a fix committed on it, When `make promote TO=main
-ACCEPTED_BY="Ana Gómez"` runs in a clean checkout at `origin/release/1.4.0`, Then the same gate runs again at that head and it opens
-`--base main --head release/1.4.0` with the release notes, the acceptance, `Tested SHA:`, `Version: 1.4.0`; no `ACCEPTED_BY`, or no
-new fragment, or no release open: exit 1 and no PR. Once merged, `make flow` reports the fix missing from `develop` and `make
-backmerge` opens `backmerge/develop-<sha7>` → `develop`; with a release open, a hotfix back-merge also goes to it. `make check-prs`
-names `release/1.4.0 → main` as a promotion, flags `develop → main` ✗, and flags `feature/x → release/1.4.0` ✗ while
-`fix/y → release/1.4.0` passes.
+**AC10 — The hotfix's back-merge is mandatory** (revised: AC10 was the release branch as the staging stage; what remains of it is
+Gitflow's hotfix). Given a hotfix merged into `origin/main` that `stage` and `20.0` lack, When `make promote TO=staging` or
+`TO=main` runs, Then it exits 1 saying `make backmerge` and opens nothing. With `stage` back-merged and `20.0` not yet, it still
+refuses, naming `20.0`, and `make backmerge` opens only `backmerge/20.0-<sha7>` → `20.0`. With both merged, the promotion runs.
 
-**AC11 — The version tag on main, in both models.** Given `origin/main` with a merged release whose fragment says `· 1.4.0 ·`, or
-whose `release/1.4.0` is reachable from it, or an explicit `VERSION=1.4.0`, When `make tag` runs, Then the annotated tag `v1.4.0` exists
-on `origin` at `origin/main`'s SHA with the new fragments as its message. An existing tag, nothing new since the last tag, a
-version it cannot find or an invalid one: exit 1 and no tag. `DRY_RUN=1` prints it and creates nothing. `make flow` notes the
-commits on `main` since the last tag. Tagging comes after the merge, so it never moves a tested SHA.
+**AC11 — The version tag on main** (revised: no version from a merged `release/*`). Given `origin/main` with a merged release whose
+fragment says `· 2.1.0 ·`, or a `VERSION` file, or an explicit `VERSION=2.1.0`, When `make tag` runs, Then the annotated tag `v2.1.0` exists
+on `origin` at `origin/main`'s SHA with the new fragments as its message. An existing tag, a version it cannot find or an invalid
+one: exit 1 and no tag; nothing new since the last tag: exit 0, says so. `DRY_RUN=1` prints it and creates nothing. `make flow` notes
+the commits on `main` since the last tag, without changing its exit code. Tagging comes after the merge, so it never moves a tested
+SHA.
 
-**AC12 — Written, with the choice explained.** Given `docs/branch-flow.md`, When someone reads it, Then it explains both variants and
-when to use each (none of them, if nothing forces it), quotes Atlassian's own «legacy» warning, and says what was left out of
-Gitflow and why; `memory/research/branch-flows.md` records the page, dated, and says what the «plugin» most likely was; AGENTS.md
-and `epe-3-execute` name `feature/`; no client name of any project anywhere in the diff.
+**AC12 — Written, with the choice explained** (revised: one flow, not two variants). Given `docs/branch-flow.md`, When someone
+reads it, Then it explains the one flow, and in a short section what it takes from Gitflow and what not, and why, citing Atlassian's
+page and its «legacy» warning; `memory/research/branch-flows.md` records the page, the «plugin» and Saúl Pérez's decision, dated;
+AGENTS.md and `epe-3-execute` name `feature/`; no client name of any project anywhere in the diff.
 
 ### Notes
-**Assumptions by delegation, second pass** (Saúl Pérez, author, via the orchestrator's resume, 2026-11-02):
-- **Both models, `environments` stays the default.** Gitflow's `release/*` is short-lived; Odoo.sh's `stage` is permanent, so
-  Gitflow alone would not serve the project that motivated this. Lost: replacing what was built (breaks Odoo.sh), and only renaming
-  branches (no staging stage a person can try before main for projects without a permanent one).
-- **`make promote TO=staging VERSION=…` cuts the release branch and opens no PR:** nothing merges at that step, so there is
-  nothing for a person to gate; the gate is the same one. `TO=main` re-runs it because a release branch takes fixes, unlike `stage`.
-- **Finishing a release is a PR, not `git flow release finish`:** that command merges locally and pushes, against «merge is
-  always human». The harness does not depend on the extension. Same for `feature start` (it is `git switch -c`).
-- **The tag is its own recipe, `make tag`, after the merge,** because the merge is a person's; the version comes from `VERSION=`,
-  the merged `release/<version>`, the fragments, or the `VERSION` file, in that order.
-- **The back-merge comes from `main`'s SHA, not from the release branch:** it holds the release's fixes, and the release branch is
-  usually deleted on merge. The page merges the branch itself; the result on `develop` is the same commits.
-- **Left out of Gitflow:** `support/*` (the page only names its prefix, with no procedure); deleting the release branch by recipe
-  (deleting a branch is a person's or the remote's setting; `make flow` names a merged one still alive); merging a release back to
-  `develop` while it is still open (the page does it at the end).
+**Assumptions by delegation, after Saúl Pérez's decision** (via the orchestrator, 2026-11-02):
+- **«Mandatory» is enforced at the promotion, not at the hotfix's merge.** `make promote`, both directions, refuses while main has
+  commits staging or dev lack. Nothing can stop a person merging a hotfix and walking away; what it stops is the next release
+  going out without it. `make tag` does not refuse: a hotfix is tagged as soon as it is on main.
+- **The tag is its own recipe, `make tag`, after the merge,** because the merge is a person's; the version comes from `VERSION=`, the
+  fragments, or the `VERSION` file, in that order.
+- **The names are a convention, not a gate:** `feature/`, `fix/` and `hotfix/` are what the docs and skills use, and `hotfix/` is the one
+  with behaviour (its base is main). A change PR with another prefix still passes `check-prs`: `feat/`, `docs/` and `improve/`
+  are in use.
+- **Left out of Gitflow, with the reason in the doc:** `release/*`, `support/*`, the `git-flow` extension.
+- History is not rewritten: the `gitflow` model is in the branch's commits (f93f428) and leaves in its own; a squash on merge would
+  hide it, a merge commit would keep it. Either is fine.
 
 **Assumptions by delegation** (Saúl Pérez, author, via `/epe-autopilot` from a headless orchestrator):
 - **Promote the exact tested branch, not a copy.** The promotion PR's head is the stage branch itself (`20.0 → stage`,

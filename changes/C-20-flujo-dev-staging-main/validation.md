@@ -5,8 +5,9 @@ you got this file** (`make validation-check CHANGE=changes/C-20-flujo-dev-stagin
 
 ## What changes, in one sentence
 A project that sets `harness.json → branch_flow` gets its change PRs on the development branch, a promotion PR with its own gate
-for staging and for production (`make promote`), a hotfix that goes back down (`make hotfix`, `make backmerge`), and
-`make check-prs` that knows which PR is which; without the key, nothing changes.
+for staging and for production (`make promote`), a hotfix that must go back down before the next promotion (`make hotfix`, `make
+backmerge`), a version tag on main (`make tag`), and `make check-prs` that knows which PR is which; without the key, nothing
+changes.
 
 ## Setup
 Commands: none — scripts over git; there is no system to start.
@@ -146,46 +147,53 @@ dependency — git only, as before.
 | AC8.4 | zero-many | AGENTS.md, skills README, `docs/epe-cycle.md`, `VERSION`, `harness.json`, `changelog.d/`, `memory/meta-improvements/` | each names the flow; 0.4.9 in both; fragment and meta `applied` | PASS | validation/check.txt |
 Not applicable: invalid — documents people read; interruption — nothing runs; permission — no roles.
 
-### AC9 — Two models, one key
-1. Read `docs/branch-flow.md § Which model`.
-- [ ] You can tell which of the three options your project needs, and why Gitflow is not the default.
+### AC9 — One flow
+1. Read `docs/branch-flow.md § What it takes from Gitflow`.
+- [ ] You see what was taken, what was left out and why, and it matches your decision.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC9.1 | happy | the gitflow fixture: `status`; `base` on `feature/x`, `hotfix/y`, `release/1.4.0` | exit 0 with `develop → release/* → main`; `develop`; `main`; `main` | pending | validation/check.txt |
-| AC9.2 | invalid | `model: "trunk"`; `staging` under `gitflow`; no `staging` under `environments` | exit 2 naming `branch_flow.model`, `branch_flow.staging`, `branch_flow.staging` | pending | validation/check.txt |
-| AC9.3 | zero-many | no `model` key | `environments`: `status` prints `20.0 → stage → main` | pending | validation/check.txt |
-| AC9.4 | permission | supervised: a push to `develop`, `main`, `release/1.4.0`, `feature/x` | three «BLOCKED», `feature/x` exit 0 | pending | validation/check.txt |
-| AC9.5 | dependency | `orchestrate.sh deny` with the fixture | lists `git push * develop` and `git push * release/*` | pending | validation/check.txt |
-Not applicable: boundary — a model is one of two words; interruption — reading the config writes nothing.
+| AC9.1 | happy | `status`; `base` on `feature/x`, `fix/y`, `hotfix/z`, `release/1.4.0` | exit 0 with `20.0 → stage → main`; `20.0`; `20.0`; `main`; `20.0` (revised: one flow, Saúl Pérez's decision of 2026-11-02) | pending | validation/check.txt |
+| AC9.2 | invalid | `{"model": "gitflow", "dev": "develop", "main": "main"}` | exit 2 `branch_flow.staging must` (revised: no `model` to validate) | pending | validation/check.txt |
+| AC9.3 | zero-many | `_config.flow` of a valid config; `grep -il 'gitflow\|release/'` over the code | keys exactly `dev`, `staging`, `main`, `checks`; no file listed (revised: no model at all) | pending | validation/check.txt |
+| AC9.4 | permission | supervised, `protected_branches: ["main"]`: a push to `release/1.4.0`, `feature/x`, `fix/y`, `hotfix/z` | none «BLOCKED» (revised: `release/*` is no stage) | pending | validation/check.txt |
+| AC9.5 | dependency | `orchestrate.sh deny` with the fixture | no `release/*` in it (revised: `release/*` is no stage) | pending | validation/check.txt |
+Not applicable: boundary — a config is valid or it is not; interruption — reading the config writes nothing.
 
-### AC10 — The release branch is the staging stage, with the same gate
-1. Read the G lines of `validation/check.txt`, and the «G body».
-- [ ] You see `release/1.4.0 → main` with the notes, the acceptance and `Version: 1.4.0`.
+### AC10 — The hotfix's back-merge is mandatory
+1. Read the AC10 lines of `validation/check.txt`.
+- [ ] You see both promotions refused until the hotfix reached staging and dev.
 
-| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
-|---|---|---|---|---|---|
-| AC10.1 | happy | `promote --to staging --version 1.4.0`, validation ready, check green | `release/1.4.0` on origin at `origin/develop`'s SHA, 0 `pr create` | pending | validation/check.txt |
-| AC10.2 | invalid | a `pending` validation; a failing check; no version; `--version 1.4` | exit 1 each, naming `C-2-b`, `test ! -f`, `VERSION`, `1.4`; no `release/*` on origin | pending | validation/check.txt |
-| AC10.3 | state | a release already open; `main` with a commit `develop` lacks | exit 1 «is open»; exit 1 «backmerge»; no second branch | pending | validation/check.txt |
-| AC10.4 | happy | a fix on the release, `promote --to main --accepted-by "Ana Gómez"` at its head | `--base main --head release/1.4.0`; body `Accepted in staging by Ana Gómez`, `Tested SHA: <head>`, `Version: 1.4.0`, the fragment | pending | validation/check.txt |
-| AC10.5 | permission | no `--accepted-by` | exit 1 «only a person»; 0 `pr create` | pending | validation/check.txt |
-| AC10.6 | zero-many | no release open; several open without a version; no new fragment | exit 1 «make promote TO=staging»; exit 1 naming both; exit 1 `changelog.d/` | pending | validation/check.txt |
-| AC10.7 | dependency | a checkout not at the release's head; a failing check at it | exit 1 `git switch`; exit 1 «check failed»; 0 `pr create` | pending | validation/check.txt |
-| AC10.8 | interruption | the release merged, its fix not on `develop`; `status`, `backmerge`, merged, `backmerge` again | exit 1 `make backmerge`; `--head backmerge/develop-`; «nothing to do» | pending | validation/check.txt |
-| AC10.9 | boundary | a hotfix merged while a release is open | `backmerge` opens one PR to `develop`, one to `release/2.0.0` | pending | validation/check.txt |
-| AC10.10 | invalid | `check-prs`: `release/1.4.0 → main` (head = tested), `develop → main`, `feature/x → release/1.4.0`, `fix/y → release/1.4.0` | «promotion»; ✗ `#2`; ✗ `#3`; no ✗ `#4` | pending | validation/check.txt |
-
-### AC11 — The version tag on main, in both models
-1. Read the T lines of `validation/check.txt`.
-- [ ] You see `v1.4.0` created with its notes, and every refusal.
+Removed: AC10.1 — the release branch as the staging stage is gone, by Saúl Pérez's decision (2026-11-02).
+Removed: AC10.2 — same decision: no release branch to cut.
+Removed: AC10.3 — same decision; `main` ahead of dev is now AC10.12.
+Removed: AC10.4 — same decision: no release branch to finish; AC4.1 covers the release PR.
+Removed: AC10.5 — same decision; AC4.2 covers the missing acceptance.
+Removed: AC10.6 — same decision; AC4.3 covers the missing fragment.
+Removed: AC10.7 — same decision; AC3.3 and AC3.4 cover the failing check and the wrong checkout.
+Removed: AC10.8 — same decision; AC5.2 and AC5.3 cover the back-merge.
+Removed: AC10.9 — same decision: no open release as a back-merge target.
+Removed: AC10.10 — same decision: no release PR to classify; AC6.1 covers the kinds that remain.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC11.1 | happy | `tag` after a release merged, no `VERSION` (gitflow: from `release/1.4.0`) | annotated `v1.4.0` on origin at `origin/main`, message holds the fragment | pending | validation/check.txt |
-| AC11.2 | state | `tag` again; `tag --version 1.4.0` after new commits | exit 0 «nothing to tag»; exit 1 «exists» | pending | validation/check.txt |
+| AC10.11 | happy | the hotfix back-merged to `stage` and `20.0`; `promote --to staging --dry-run` | exit 0 with `Promotion: 20.0 → stage` | pending | validation/check.txt |
+| AC10.12 | invalid | a hotfix merged into main, nobody has it; `promote --to staging`, `promote --to main` | exit 1 each with `make backmerge`; 0 `pr create` | pending | validation/check.txt |
+| AC10.13 | state | back-merged to `stage` only; `promote --to staging`; `backmerge` | exit 1 with `make backmerge` and `20.0`; 1 `pr create`, `--head backmerge/20.0-` | pending | validation/check.txt |
+Not applicable: boundary — a commit is missing or not, and the merge commits a promotion leaves are AC5.3's; zero-many — nothing
+missing is AC5.3; interruption — it refuses before writing anything; permission — merging stays a person's; dependency — git
+only, as before.
+
+### AC11 — The version tag on main
+1. Read the AC11 lines of `validation/check.txt`.
+- [ ] You see `v2.1.0` created with its notes, and every refusal.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC11.1 | happy | `tag` after a release merged, no `VERSION`, a fragment with `· 2.1.0 ·` | annotated `v2.1.0` on origin at `origin/main`, message holds the fragment (revised: no version from a release branch) | pending | validation/check.txt |
+| AC11.2 | state | `tag` again; `tag --version 2.1.0` after new commits | exit 0 «nothing to tag»; exit 1 «exists» | pending | validation/check.txt |
 | AC11.3 | invalid | `--version nope`; no version anywhere | exit 1 `nope`; exit 1 `VERSION=` | pending | validation/check.txt |
-| AC11.4 | boundary | `environments`: a fragment with `· 2.1.0 ·`; then a `VERSION` file with `2.2.0`; then both a `· 3.0.0 ·` and a `· 3.1.0 ·` | `v2.1.0`; `v2.2.0`; `v3.1.0` | pending | validation/check.txt |
+| AC11.4 | boundary | a `VERSION` file with `2.2.0`; then both a `· 3.0.0 ·` and a `· 3.1.0 ·` | `v2.2.0`; `v3.1.0` (revised: the fragment's own case is AC11.1) | pending | validation/check.txt |
 | AC11.5 | zero-many | `--dry-run`; no `branch_flow` | prints `v…`, no tag on origin; exit 2 «no branch_flow» | pending | validation/check.txt |
 | AC11.6 | dependency | origin rejects the push (a read-only remote) | exit 1, and no local tag left behind | pending | validation/check.txt |
 | AC11.7 | happy | `status` with commits on `main` since the tag | names the tag and the count, `make tag`, and that note alone keeps exit 0 | pending | validation/check.txt |
@@ -194,11 +202,11 @@ is the remote's.
 
 ### AC12 — Written, with the choice explained
 1. Open `docs/branch-flow.md`.
-- [ ] You find both variants, when to use each, the «legacy» warning and what was left out of Gitflow.
+- [ ] You find the flow, the «legacy» warning and what was taken from Gitflow and what not.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC12.1 | happy | grep the doc, the skill, the research note, AGENTS.md and `epe-3-execute` | `model`, `gitflow`, `environments`, `legacy`, `make tag`, `support/`; `git flow`, `2026-11-02`; `feature/` | pending | validation/check.txt |
+| AC12.1 | happy | grep the doc, the skill, the research note, AGENTS.md and `epe-3-execute` | `What it takes from Gitflow`, `legacy`, `make tag`, `support/`, `release/`, `feature/`, `hotfix/`, no `"model"`; `git flow init`, your decision, `2026-11-02`; `feature/` (revised: one flow, not two variants) | pending | validation/check.txt |
 | AC12.2 | invalid | `git diff origin/main... \| grep -iE` over the known client names | 0 lines | pending | validation/check.txt |
 Not applicable: boundary — documents people read; zero-many — one doc; interruption — nothing runs; permission — no roles;
 dependency — the sources are dated, not fetched by the check.

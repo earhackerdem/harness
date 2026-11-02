@@ -57,6 +57,11 @@ Code to touch: `_config.py` (`flow_problems`, `flow`, `load`, `merged_into`), `b
 Also resolved: the «plugin» is most likely the `git-flow` extension the page uses throughout, not a Marketplace app. [OPINION]
 until Saúl confirms.
 
+**Superseded the same day.** Saúl Pérez chose: «entonces toma el flujo de main, staging y dev, y toma lo mejor de GitFlow». The
+`gitflow` model in the table above was built (f93f428) and retired. What stays from it: `make tag`, the hotfix with a mandatory
+back-merge, and the names. The first row now reads «the one flow, dev + staging + main», and the `release/*`, `support/*` and
+`git-flow` rows are left out, with their reasons in `docs/branch-flow.md § What it takes from Gitflow`.
+
 ## Citer inventory
 What asserts «PR to the default branch» or computes `main` as the base: the six helpers and four skill spots above, AGENTS.md
 «Git flow» (line 98), `docs/epe-cycle.md` guardrails, `_config.py` docstring (keys), the skills README table, `harness.json`
