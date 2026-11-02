@@ -95,7 +95,7 @@ is not permission to refuse or to moralize.
   date. Separate **[VERIFIED]** from **[OPINION/HYPE]**.
 - **Truly green** = zero failures, zero errors in the log and zero skipped tests, with the real numbers in
   `evidence.md`. Tests never call real services: mock.
-- **Git flow**: one task = one branch `feat|fix|docs|improve/<slug>` (`hotfix/<slug>` under `branch_flow`, `feature/<slug>` under its `gitflow` model); **PR always, merge is always human**; keep the
+- **Git flow**: one task = one branch `feat|fix|docs|improve/<slug>` (under `branch_flow` also `feature/<slug>` and `hotfix/<slug>`); **PR always, merge is always human**; keep the
   PR body faithful if the scope changes (`gh pr edit`); don't stack PRs (if the base isn't deleted on merge, GitHub
   doesn't retarget the one on top); `make check-prs` before merging. Selective staging: never `git add -A` with
   someone else's work in the tree (there's a hook). Straight to `main` only for trivial things and memory entries,

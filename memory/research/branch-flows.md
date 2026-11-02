@@ -117,11 +117,16 @@ with curl on 2026-11-02; WebFetch only returned the site's navigation.
   2026-11-02 · **Confidence:** [VERIFIED]
 
 ### What the harness took, and why ([OPINION], C-20)
-- Two models, because one does not serve both. Gitflow's stage is short-lived; Odoo.sh's is permanent. Scheduled releases get
-  `gitflow`, which follows the tutorial (release branch, tag, back-merge) except where a person's merge replaces the extension's
-  local `finish`. A platform or contract with a permanent staging branch gets `environments`.
+- **Saúl Pérez's decision, 2026-11-02:** «entonces toma el flujo de main, staging y dev, y toma lo mejor de GitFlow». He had been
+  told: the environment flow by default, because it matches Odoo.sh (a permanent staging branch with a copy of production) and how
+  the BA validates, and is simpler for a small team; from Gitflow, the version tag on main, the hotfix with a mandatory back-merge
+  and the branch names; full Gitflow only for products with scheduled releases or several supported versions at once. A `gitflow`
+  model had been built and was retired the same day (commit f93f428, in the branch's history).
+- Taken from Gitflow: `make tag`, the hotfix from main with a back-merge the next promotion demands, the names `feature/` and `hotfix/`
+  (and `fix/`). Left out: `release/*` as a stage, `support/*`, the `git-flow` extension (its `finish` merges locally; here a person merges
+  by PR).
 - Projects that already have three long-lived branches (Odoo.sh-style, or a client contract) keep them; every source above
-  prefers fewer branches, so the harness does not push either model on anyone: `branch_flow` is opt-in, and a project
+  prefers fewer branches, so the harness does not push the flow on anyone: `branch_flow` is opt-in, and a project
   without it stays on GitHub flow. Atlassian's own «legacy» warning is quoted in the doc.
 - Staging and main are treated as Fowler's maturity branches: nothing is committed on them; a promotion is a PR of the whole
   stage branch (Atlassian's «pull request going from the staging branch to the production branch»), merged with a merge commit so

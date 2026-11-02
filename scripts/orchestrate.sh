@@ -45,8 +45,6 @@ flow = cfg.get("branch_flow")  # the three stage branches take no direct push ei
 if isinstance(flow, dict):
     protected += [flow[s].strip() for s in ("dev", "staging", "main")
                   if isinstance(flow.get(s), str) and flow[s].strip() and flow[s].strip() not in protected]
-    if flow.get("model") == "gitflow":  # a fix reaches a release branch only by PR
-        protected.append("release/*")
 # `git merge *`, not `git merge*` (that would also deny `git merge-base`, which /epe-autopilot step 0 runs)
 git = ["merge *", "push --force*", "push -f *", "push * --force*", "push * -f", "push * -f *", "push * +*",
        "reset --hard *", "branch -D *", "branch --delete --force *"]

@@ -18,8 +18,7 @@ Under `harness.json → branch_flow` (C-20) each PR is one of four kinds: a prom
 back-merge (main → staging or dev), a hotfix (`hotfix/*`, which goes to main) or a change (which goes to dev). A change on
 staging or main, or a hotfix anywhere but main, skips the flow (✗); a promotion whose head moved past the `Tested SHA:` its
 body records ships what nobody tested (⚠); «behind» is measured against each PR's base; and the drift between stages
-(`make flow`) is listed. Under `"model": "gitflow"` the promotion is release/<version> → main, a release branch takes fixes
-and docs by PR but not features (✗), and develop → main skips the release (✗).
+(`make flow`) is listed.
 
 Usage:  python3 scripts/check-prs.py   ·   make check-prs
 """
@@ -78,29 +77,19 @@ def flow_checks(prs, st, graves, avisos, notas):
     """The four PR kinds under branch_flow (C-20): where each one must point, whether a promotion still ships the SHA
     it tested, «behind» against its own base, and the drift between stages (`make flow`)."""
     dev, staging, main = st["dev"], st["staging"], st["main"]
-    gitflow = st["model"] == "gitflow"
+    promotions, backmerges = {(dev, staging), (staging, main)}, {(main, staging), (main, dev), (staging, dev)}
     for pr in prs:
         n, base, head = pr["number"], pr["baseRefName"], pr["headRefName"]
         titulo = (pr.get("title") or "")[:60]
-        on_release = gitflow and base.startswith("release/")
-        if head.startswith("backmerge/") and (base in (staging, dev) or on_release):
+        if head.startswith("backmerge/") and base in (staging, dev):
             head_kind = (main, base)  # `make backmerge` opens it from its own branch at main's SHA
         else:
             head_kind = (head, base)
-        if gitflow:
-            promotion = head.startswith("release/") and base == main
-            backmerge = head_kind == (main, dev) or (head_kind[0] == main and on_release) or (head.startswith("release/") and base == dev)
-        else:
-            promotion = (head, base) in {(dev, staging), (staging, main)}
-            backmerge = head_kind in {(main, staging), (main, dev), (staging, dev)}
-        flujo = promotion or backmerge
-        if (head, base) == (dev, main) and gitflow:
-            graves.append(f"#{n} takes {dev} straight to {main}, with no release branch: what lands was never accepted.\n"
-                          f"       → close it, and cut one:  make promote TO=staging VERSION=x.y.z")
-        elif (head, base) == (dev, main):
+        flujo = head_kind in promotions or head_kind in backmerges
+        if (head, base) == (dev, main):
             graves.append(f"#{n} promotes {dev} straight to {main}, skipping {staging}: what lands was never accepted "
                           f"there.\n       → fix it with:  gh pr edit {n} --base {staging}  (then make promote TO=main)")
-        elif promotion:
+        elif (head, base) in promotions:
             m, oid = TESTED.search(pr.get("body") or ""), pr.get("headRefOid") or ""
             to = "staging" if base == staging else "main"
             if not m:
@@ -113,7 +102,7 @@ def flow_checks(prs, st, graves, avisos, notas):
             else:
                 notas.append(f"#{n} promotion {head} → {base}, head = tested SHA {m.group(1)[:7]}: merge it with a merge "
                              f"commit. — {titulo}")
-        elif backmerge:
+        elif head_kind in backmerges:
             what = "drift fix" if head_kind == (staging, dev) else "back-merge"
             notas.append(f"#{n} {what} {head} → {base}: merge it with a merge commit. — {titulo}")
             continue  # «behind» is the point of a back-merge: dev is ahead of main by its unpromoted work
@@ -121,10 +110,6 @@ def flow_checks(prs, st, graves, avisos, notas):
             if base != main:
                 graves.append(f"#{n} is a hotfix on `{base}`: a hotfix starts from {main} and goes to {main} "
                               f"(then make backmerge).\n       → fix it with:  gh pr edit {n} --base {main}")
-        elif on_release:
-            if head.startswith(("feature/", "feat/")):
-                graves.append(f"#{n} is a feature on `{base}`: a release branch takes only fixes and docs, no new features.\n"
-                              f"       → fix it with:  gh pr edit {n} --base {dev}")
         elif base in (staging, main):
             graves.append(f"#{n} is a change PR on `{base}`, which skips the flow: changes go to `{dev}` and reach "
                           f"{base} by promotion (make promote).\n       → fix it with:  gh pr edit {n} --base {dev}")
@@ -213,9 +198,9 @@ def main():
 
     # Collisions: two open PRs touching the same file.
     por_archivo = defaultdict(list)
-    etapas = {b for b in (flujo["dev"], flujo["staging"], flujo["main"]) if b} if flujo else set()
+    etapas = {flujo["dev"], flujo["staging"], flujo["main"]} if flujo else set()
     for pr in prs:
-        if pr["headRefName"] in etapas or pr["headRefName"].startswith(("backmerge/", "release/")) and etapas:
+        if pr["headRefName"] in etapas or pr["headRefName"].startswith("backmerge/") and etapas:
             continue  # a promotion or back-merge carries the changes' files by design: not a collision between sessions
         for f in pr.get("files") or []:
             ruta = f.get("path") if isinstance(f, dict) else f

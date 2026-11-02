@@ -1,42 +1,29 @@
 # Branch flow: dev → staging → main
 
-For a project of any stack that needs a place for a person to try a release before production.
+For a project of any stack with three permanent branches: one where changes land (development), one a person tries before
+production (staging), and production. Odoo.sh works this way, with its `stage`; so does an environment wired to a branch, or a client
+who signs off on staging.
 
-## Which model
-| Your project | Use | Branches |
-|---|---|---|
-| ships continuously, nothing forces a staging branch | no `branch_flow` (GitHub flow, the default) | one per task, PR to the default branch |
-| ships versions on a schedule, and wants a stage it can freeze | `"model": "gitflow"` | permanent `develop`, `main`; short-lived `feature/*`, `release/*`, `hotfix/*` |
-| a platform or a contract imposes a permanent staging branch (Odoo.sh's `stage`, an environment wired to a branch) | `"model": "environments"` (what `branch_flow` means without `model`) | permanent dev, staging, main; short-lived change and `hotfix/*` branches |
-
-**Fewer branches win when you can choose.** Gitflow is what Atlassian's tutorial describes, and that same page warns: «Gitflow is
-a legacy Git workflow … Gitflow also can be challenging to use with CI/CD. This post details Gitflow for historical purposes», while
-also saying «The workflow is great for a release-based software workflow»
-(https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow). Gitflow's author recommends GitHub flow for
-continuous delivery (https://nvie.com/posts/a-successful-git-branching-model/), and Fowler calls an environment branch an
-anti-pattern (https://martinfowler.com/articles/branching-patterns.html). All three were read on 2026-11-02. So neither model is
-a default to reach for. Each is a way to keep a stage you already need honest.
-
-Both models share the gates, the hotfix, the back-merge and the tag. They differ in what staging is:
-- **`environments`**: staging is a permanent branch. A promotion is a PR of dev into it, and nothing is ever committed on it.
-- **`gitflow`**: staging is `release/<version>`, cut from `develop`. It freezes the release while `develop` moves on, and takes
-  fixes and docs only.
+If nothing forces a staging branch and you ship continuously, leave `branch_flow` out: one branch per task, a PR to the default
+branch, a person merges. Every primary source we read prefers fewer long-lived branches: Atlassian (below), Gitflow's author
+(https://nvie.com/posts/a-successful-git-branching-model/) and Fowler, who calls an environment branch an anti-pattern
+(https://martinfowler.com/articles/branching-patterns.html). All read on 2026-11-02.
 
 **Requires GitHub and `gh`.** The recipes open and read PRs with the GitHub CLI. On Bitbucket or GitLab, `DRY_RUN=1` prints the
 PR body; open the PR by hand. `make check-prs` is skipped there.
 
 ## Turning it on
-In `harness.json`, one of:
+In `harness.json`:
 
 ```json
-"branch_flow": {"model": "gitflow", "dev": "develop", "main": "main", "checks": ["make test"]}
+"branch_flow": {
+  "dev": "develop",
+  "staging": "staging",
+  "main": "main",
+  "checks": ["make test"]
+}
 ```
 
-```json
-"branch_flow": {"dev": "develop", "staging": "staging", "main": "main", "checks": ["make test"]}
-```
-
-- `model`: `environments` when absent. `staging` is required there and refused under `gitflow`.
 - `dev`, `staging`, `main`: your branch names. A project whose development branch is a version keeps it, e.g.
   `{"dev": "20.0", "staging": "stage", "main": "main"}`.
 - `checks`: the commands that run your suites before staging (`npm test`, `pytest`, `just test`, `mvn verify`…).
@@ -45,21 +32,17 @@ In `harness.json`, one of:
   - The gate is read from `harness.json` as committed at the SHA being promoted, not from your working tree.
 - `make flow` validates the config and names a broken key. Without `branch_flow`, nothing changes.
 
-The permanent branches join `protected_branches` on their own, and under `gitflow` so does `release/*`. `guard-commands` blocks a
-direct push to any of them in the supervised profile and warns in the autonomous one. `scripts/orchestrate.sh deny` gives
-headless children the same list.
+The three branches join `protected_branches` on their own. `guard-commands` blocks a direct push to any of them in the
+supervised profile and warns in the autonomous one. `scripts/orchestrate.sh deny` gives headless children the same list.
 
-## The kinds of PR
-| Step | `environments` | `gitflow` | Gate | Merged by |
-|---|---|---|---|---|
-| a change | PR to dev | `feature/<slug>`, PR to `develop` | the change's own: truly green, `make validation-check` | a person |
-| to staging | `make promote TO=staging` opens dev → staging | `make promote TO=staging VERSION=x.y.z` cuts `release/x.y.z`, no PR: nothing merges yet | see below | a person (`environments`) |
-| to production | `make promote TO=main ACCEPTED_BY="<name>" [VERSION=…]` opens staging → main | `make promote TO=main ACCEPTED_BY="<name>"`, from a checkout at the release, opens `release/x.y.z` → main | a person accepted it in staging; at least one new `changelog.d/` fragment, which becomes the release notes. Under `gitflow`, the gate below again | a person |
-| a fix in staging | a change to dev, promoted again | `fix/<slug>` from the release, PR to it. A feature there is flagged by `make check-prs` | the change's own | a person |
-| hotfix | `make hotfix SLUG=…`, the cycle, PR to main, then `make backmerge` | the same | the change's own | a person |
-| after the merge to main | `make backmerge` if main has what others lack, `make tag` | the same | — | — |
-
-`python3 scripts/branch-flow.py base` prints the base of the branch you are on: dev, or main for `hotfix/*`.
+## The steps
+| Step | How | Gate | Merged by |
+|---|---|---|---|
+| a change: `feature/<slug>`, `fix/<slug>` | the EPE cycle, PR to dev (`python3 scripts/branch-flow.py base`) | the change's own: truly green, `make validation-check` | a person |
+| to staging | `make promote TO=staging` opens dev → staging | see below | a person |
+| to production | `make promote TO=main ACCEPTED_BY="<name>" [VERSION=…]` opens staging → main | a person accepted it in staging; at least one new `changelog.d/` fragment, which becomes the release notes | a person |
+| a hotfix: `hotfix/<slug>` | `make hotfix SLUG=…`, the cycle, PR to main, then `make backmerge` | the change's own; the back-merge is mandatory | a person |
+| after a merge to main | `make tag` | — | — |
 
 The gate before staging:
 - Each change folder the promotion brings (new in it, or with its `validation.md` rewritten) passes `make validation-check`
@@ -90,29 +73,24 @@ Use a **merge commit** for promotions and back-merges, never squash or rebase.
    staging and one to dev.
    - A conflict is resolved on that branch, never on `main`.
    - It skips a stage that already has the fix, and names a back-merge PR that is already open.
-   - Under `gitflow`, the targets are `develop` and any open release, as the page says: «into both main and develop (or the
-     current release branch)».
-4. `make flow` shows nothing missing once both are merged.
-5. `make tag VERSION=x.y.z`: a hotfix is a release too.
+4. **The back-merge is mandatory.** `make promote` refuses, in both directions, while main has commits staging or dev lack.
+5. `make flow` shows nothing missing once both are merged.
+6. `make tag VERSION=x.y.z`: a hotfix is a release too.
 
 A fix that can wait goes the safe way: as a change to dev, promoted as usual.
 
-## After a release: the back-merge and the tag
-Under `gitflow`, the fixes a release took are on main and not on `develop` until `make backmerge` brings them. It uses main's SHA
-rather than the release branch, which is usually deleted on merge; the commits on `develop` are the same.
-
+## The version tag
 `make tag` runs once a person has merged. It puts an annotated `vX.Y.Z` on the remote's main, with the new `changelog.d/` fragments
 as its message. It takes the version from, in order:
 1. `VERSION=x.y.z`;
-2. a merged `release/x.y.z` not yet tagged (`gitflow`);
-3. the fragments that name one (`- 2026-11-02 · 1.4.0 · …`), the highest;
-4. a `VERSION` file on main.
+2. the fragments that name one (`- 2026-11-02 · 1.4.0 · …`), the highest;
+3. a `VERSION` file on main.
 
-It refuses a tag that exists and says so when there is nothing new. `make flow` notes the commits on main since the last tag.
+It refuses a tag that exists and says so when there is nothing new.
 
 ## What `make flow` reports
 - How many commits wait at each stage.
-- Under `gitflow`, the open release, and a merged one whose branch is still alive.
+- The commits on main since the last tag, with `make tag`.
 - **Drift**: non-merge commits a later stage has and an earlier one lacks. Each comes with its fix:
   - `make backmerge`, or merging the open back-merge, when the commits came from main;
   - otherwise a PR from staging to dev with a merge commit.
@@ -123,18 +101,32 @@ The release notes are the new `changelog.d/` fragments, written into the release
 `CHANGELOG.md`, run `make changelog` in a change PR to dev before `make promote TO=main`. Main and staging take no commits of
 their own.
 
+## What it takes from Gitflow
+Saúl Pérez's decision, 2026-11-02: the flow of main, staging and dev, with the best of Gitflow. Atlassian's tutorial
+(https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow, read 2026-11-02) itself warns: «Gitflow is a legacy
+Git workflow … Gitflow also can be challenging to use with CI/CD. This post details Gitflow for historical purposes», and also says
+«The workflow is great for a release-based software workflow».
+
+| From Gitflow | Here |
+|---|---|
+| main «tagged with a version number» at each release | **taken**: `make tag`, after the person's merge |
+| a hotfix based on main, merged into main and back into the development line | **taken**: `make hotfix`, `make backmerge`, and mandatory: no promotion runs without it |
+| the names `feature/`, `hotfix/` | **taken**, with `fix/` for a fix on dev |
+| `release/*`, a short-lived branch cut from develop as the stage | **left out**: staging here is permanent, because that is what Odoo.sh and an environment wired to a branch have, and it is simpler for a small team. Full Gitflow fits a product with scheduled releases or several supported versions at once, which this flow does not model |
+| `support/*` | **left out**: the page only names its prefix, with no procedure |
+| the `git-flow` extension (`git flow release finish`) | **left out**: it merges locally, and here a person merges by PR |
+
 ## How an existing project adopts it
 1. Bring the harness in: `make harness-update SRC=<harness>`. It adds `scripts/branch-flow.py`, the recipes and the
    `promote` skill. Your `harness.json` is yours and is not touched.
-2. Make sure the permanent branches exist on `origin`. A person creates any missing one once, usually from `main`.
+2. Make sure the three branches exist on `origin`. A person creates any missing one once, usually from `main`.
 3. Add `branch_flow` to `harness.json`, with your names and your suite commands. Run `make flow`.
 4. Set the remote's **default branch** to the dev branch. A `gh pr create` without `--base` then lands there too, and so do
    the tools that read `origin/HEAD`.
-5. Turn on server-side **protection** for the permanent branches, and for `release/*` under `gitflow`.
+5. Turn on server-side **protection** for the three branches.
    - Changes only by PR, with required status checks, and approvals on staging and main.
-   - Under `environments`, **restrict deletions**, or turn off «Automatically delete head branches». A promotion PR's head is a
-     stage branch, and that setting would delete it on merge. `make promote` warns when it is on. Under `gitflow` it is what you
-     want for `release/*`, as long as `develop` and `main` cannot be deleted.
+   - **Restrict deletions**, or turn off «Automatically delete head branches». A promotion PR's head is a stage branch, and that
+     setting would delete it on merge. `make promote` warns when it is on.
    - «Require approval of the most recent reviewable push» and «Dismiss stale approvals» keep an approval from covering a head
      that moved.
    - On GitHub that is a branch ruleset. On Bitbucket it is branch permissions plus merge checks, and enforcing merge checks is
@@ -143,14 +135,6 @@ their own.
 
 **Odoo.sh.** Its own drag-and-drop between stages merges outside this flow, with no `Tested SHA` and no gate. Pick one per
 project: promote only by these PRs, or let Odoo.sh merge and do without the record.
-
-## What was left out of Gitflow, and why
-- **The `git-flow` extension** (`git flow init`, `release start`, `release finish`): the page's `finish` merges locally into main.
-  Here a person merges by PR, so the recipes do not depend on it. `git flow feature start` is `git switch -c feature/x develop`.
-- **`support/*`**: the page only names its prefix, with no procedure.
-- **Deleting the release branch by recipe**: deleting a branch stays with a person or the remote's «delete on merge»; `make flow`
-  names a merged release branch still alive.
-- **The back-merge from the release branch itself**: it comes from main's SHA, which holds the same commits (see above).
 
 ## What it does not do
 - It does not deploy or publish releases.

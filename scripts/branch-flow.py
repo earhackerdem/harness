@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
 """dev → staging → main, from `harness.json → branch_flow` (C-20). `make flow | promote | hotfix | backmerge | tag`.
 
-Two models. `environments` (default) has a permanent staging branch; what follows describes it. Under `gitflow` staging is a
-short-lived release/<version>: `promote --to staging --version V` runs the gate and cuts it at the tested SHA, with no PR, and
-`promote --to main` runs the gate again at its head (fixes land on it) and opens release/<version> → main. After a merge,
-`tag` puts the annotated version tag on main, in both models.
-
 Change PRs go to the dev branch. Each promotion is a PR whose head is the stage branch itself (dev → staging, staging → main),
 so the SHA tested is the SHA shipped: merge it with a merge commit, never squash or rebase. A hotfix starts from main and goes
-back down by PRs from main (main → staging, main → dev). Gates: to staging, every change folder the promotion brings passes the
+back down by PRs from main (main → staging, main → dev), and no promotion runs until it has. After a release merges, `tag` puts
+an annotated vX.Y.Z on main. Gates: to staging, every change folder the promotion brings passes the
 validation gate (C-18, `scripts/validation-check.py`) and every `branch_flow.checks` command passes in this checkout at the tested
 SHA; to main, a person's acceptance in staging (`--accepted-by`) and at least one new `changelog.d/` fragment, whose text becomes
 the release notes. The gate is read from `harness.json` as committed at the tested SHA. It opens PRs with `gh` (GitHub); the only
-pushes it makes are a back-merge's own `backmerge/<stage>-<sha7>` branch, a gitflow `release/<version>` and a version tag; it
-never merges or deploys. Without `branch_flow`, `base`
+pushes it makes are a back-merge's own `backmerge/<stage>-<sha7>` branch and a version tag; it never merges or deploys. Without
+`branch_flow`, `base`
 prints the default branch that exists (nothing, exit 1, when none does) and the rest exit 2. Docs: docs/branch-flow.md.
 
 Usage:
@@ -251,33 +247,19 @@ def cmd_base(a):
 def cmd_status(_a):
     cfg, st = need_flow()
     fetch(False)
-    if st["model"] == "gitflow":
-        dev, main = remote(st, "dev", "main")
-        opened, merged = split_releases(st)
-        print(f"branch flow (gitflow): {st['dev']} → release/* → {st['main']} ({REMOTE})")
-        n = missing(dev, main)
-        print(f"  {st['dev']}: {n} commit(s) not yet released" + (" (make promote TO=staging VERSION=x.y.z)" if n and not opened else ""))
-        for r in opened:
-            print(f"  {r}: open, the staging stage, {missing(REMOTE + '/' + r, main)} commit(s) to release "
-                  "(make promote TO=main ACCEPTED_BY=\"<name>\", once a person accepts it)")
-        for r in merged:
-            print(f"  {r}: merged into {st['main']}, the branch is still alive (delete it, or let the remote delete on merge)")
-        pairs = [(main, dev)] + [(main, f"{REMOTE}/{r}") for r in opened]
-    else:
-        dev, staging, main = remote(st, "dev", "staging", "main")
-        print(f"branch flow: {st['dev']} → {st['staging']} → {st['main']} ({REMOTE})")
-        for src, dst, to in ((dev, staging, "staging"), (staging, main, "main")):
-            n = missing(src, dst)
-            found = changes_in(cfg, dst, src) if n else []
-            what = f"{n} commit(s) to promote" + (f", {len(found)} change folder(s)" if found else "") if n else "nothing to promote"
-            print(f"  {src[len(REMOTE) + 1:]} → {dst[len(REMOTE) + 1:]}: {what}" + (f" (make promote TO={to})" if n else ""))
-        pairs = [(main, staging), (main, dev), (staging, dev)]
+    dev, staging, main = remote(st, "dev", "staging", "main")
+    print(f"branch flow: {st['dev']} → {st['staging']} → {st['main']} ({REMOTE})")
+    for src, dst, to in ((dev, staging, "staging"), (staging, main, "main")):
+        n = missing(src, dst)
+        found = changes_in(cfg, dst, src) if n else []
+        what = f"{n} commit(s) to promote" + (f", {len(found)} change folder(s)" if found else "") if n else "nothing to promote"
+        print(f"  {src[len(REMOTE) + 1:]} → {dst[len(REMOTE) + 1:]}: {what}" + (f" (make promote TO={to})" if n else ""))
     last = last_tag(main)
     since = missing(main, last) if last else 0
     if since:  # a note, not drift: a person merged and nobody tagged yet, or the project does not tag
         print(f"  · {st['main']} has {since} commit(s) since {last}: make tag [VERSION=x.y.z]")
     drift = []
-    for later, earlier in pairs:
+    for later, earlier in ((main, staging), (main, dev), (staging, dev)):
         n = missing(later, earlier)
         if not n:
             continue
@@ -289,17 +271,18 @@ def cmd_status(_a):
 
 def cmd_promote(a):
     _cfg, st = need_flow()
-    if st["model"] == "gitflow":
-        return promote_release_start(a, st) if a.to == "staging" else promote_release_finish(a, st)
     src_name, dst_name = (st["dev"], st["staging"]) if a.to == "staging" else (st["staging"], st["main"])
     need_gh(a.dry_run)
     fetch(True)
     src, dst = remote(st, "dev" if a.to == "staging" else "staging", a.to)
+    # the back-merge is mandatory: a hotfix left on main alone would be undone by the next release, or never tested with it
+    main = remote(st, "main")[0]
+    lacking = [st[s] for s in ("staging", "dev") if missing(main, f"{REMOTE}/{st[s]}")]
+    if lacking:
+        raise Refused(f"{st['main']} has commit(s) {' and '.join(lacking)} lack (a hotfix?): make backmerge first, merge what it "
+                      f"opens, then test {src_name} again — otherwise what lands on {dst_name} is not what was accepted")
     back = missing(dst, src)
     if back:
-        if a.to == "main":
-            raise Refused(f"{dst_name} has {back} commit(s) {src_name} lacks (a hotfix?): make backmerge first, then test "
-                          f"{src_name} again — otherwise what lands on {dst_name} is not what was accepted")
         raise Refused(f"{dst_name} has {back} commit(s) {src_name} lacks. Fix: {drift_fix(st, dst, src)}; then promote")
     sha = git("rev-parse", src)[1]
     if not missing(src, dst):
@@ -321,23 +304,26 @@ def cmd_promote(a):
         title = f"promote: {src_name} → {dst_name} ({sha[:7]})"
         head_lines = [f"## Promotion: {src_name} → {dst_name}", "", f"Tested SHA: {sha}", "",
                       f"Kind: promotion (`harness.json → branch_flow`). {MERGE_NOTE}", "", merge_line(sha), "",
-                      gate_title(sha)] + gate
+                      f"### Gate run by `make promote TO=staging` ({today()}, in this checkout at the tested SHA; "
+                      "`branch_flow` read from harness.json at that SHA)"] + gate
     else:
         who, notes = release_gate(a, src, dst, src_name, dst_name)
         version = (a.version or "").strip()
         title = f"release: {src_name} → {dst_name}" + (f" {version}" if version else f" ({sha[:7]})")
-        head_lines = release_lines(src_name, dst_name, sha, who, version, notes)
-    return open_promotion(head_lines, warn, found, src, dst, src_name, dst_name, title, a.dry_run)
-
-
-def gate_title(sha):
-    return (f"### Gate run by `make promote` ({today()}, in this checkout at {sha[:12]}; `branch_flow` read from harness.json "
-            "at that SHA)")
+        head_lines = ([f"## Release: {src_name} → {dst_name}" + (f" — {version}" if version else ""), "", f"Tested SHA: {sha}", "",
+                       f"Accepted in staging by {who}, at {sha[:12]} (recorded {today()} by `make promote TO=main`)."]
+                      + ([f"Version: {version}"] if version else [])
+                      + ["", f"Kind: release (`harness.json → branch_flow`). {MERGE_NOTE}", "", merge_line(sha), "",
+                         "### Release notes"] + notes)
+    body = head_lines + (["", warn] if warn else []) + ["", f"### Change folders ({len(found)})"] + \
+        ([f"- `{c}`" for c in found] or ["- none"]) + \
+        ["", f"### Commits ({missing(src, dst)}, merges left out)"] + [f"- {c}" for c in commits(dst, src)]
+    return create_pr(dst_name, src_name, title, "\n".join(body) + "\n", a.dry_run)
 
 
 def suite_gate(st_at, found, src, src_name, sha):
-    """The gate before staging, in both models, and again before main under gitflow: this checkout clean at the tested SHA,
-    the validation of each change folder the range brings, each `checks` command. Returns its lines for the PR body."""
+    """The gate before staging: this checkout clean at the tested SHA, the validation of each change folder the range
+    brings, each `checks` command. Returns its lines for the PR body."""
     checks, gate = st_at["checks"], []
     if checks is None:
         raise Refused("harness.json → branch_flow.checks is not set: list the commands that run the suites before staging "
@@ -401,7 +387,7 @@ def fragments(old, new):
 
 
 def release_gate(a, src, dst, src_name, dst_name):
-    """The gate before main, in both models: a person's acceptance, and the fragments that become the release notes."""
+    """The gate before main: a person's acceptance, and the fragments that become the release notes."""
     who = " ".join((a.accepted_by or "").split())
     if not who:
         raise Refused("only a person accepts in staging: once they have said so, pass ACCEPTED_BY=\"<their name>\". The agent "
@@ -411,103 +397,6 @@ def release_gate(a, src, dst, src_name, dst_name):
         raise Refused(f"no new changelog.d/ fragment between {dst_name} and {src_name}: the release notes are built from "
                       "them (one per change, docs/memory.md)")
     return who, [git("show", f"{src}:{p}")[1] for p in frags]
-
-
-def release_lines(src_name, dst_name, sha, who, version, notes):
-    return ([f"## Release: {src_name} → {dst_name}" + (f" — {version}" if version else ""), "", f"Tested SHA: {sha}", "",
-             f"Accepted in staging by {who}, at {sha[:12]} (recorded {today()} by `make promote TO=main`)."]
-            + ([f"Version: {version}"] if version else [])
-            + ["", f"Kind: release (`harness.json → branch_flow`). {MERGE_NOTE}", "", merge_line(sha), "",
-               "### Release notes"] + notes)
-
-
-def open_promotion(head_lines, warn, found, src, dst, src_name, dst_name, title, dry_run):
-    body = head_lines + (["", warn] if warn else []) + ["", f"### Change folders ({len(found)})"] + \
-        ([f"- `{c}`" for c in found] or ["- none"]) + \
-        ["", f"### Commits ({missing(src, dst)}, merges left out)"] + [f"- {c}" for c in commits(dst, src)]
-    return create_pr(dst_name, src_name, title, "\n".join(body) + "\n", dry_run)
-
-
-def release_branches():
-    """The release/* branches on the remote, as remote refs."""
-    rc, out = git("for-each-ref", "--format=%(refname:short)", f"refs/remotes/{REMOTE}/release/")
-    return out.splitlines() if rc == 0 and out else []
-
-
-def split_releases(st):
-    """(open, merged into main) release branches, by name."""
-    opened, merged = [], []
-    for ref in release_branches():
-        into_main = git("merge-base", "--is-ancestor", ref, f"{REMOTE}/{st['main']}")[0] == 0
-        (merged if into_main else opened).append(ref[len(REMOTE) + 1:])
-    return opened, merged
-
-
-def promote_release_start(a, st):
-    """Gitflow, to staging: the gate, then release/<version> cut at the tested SHA. No PR: nothing merges at this step."""
-    m = VERSION.match((a.version or "").strip())
-    if not m:
-        raise Refused(f"a release needs its version: make promote TO=staging VERSION=x.y.z (got {a.version!r})")
-    version, branch = m.group(1), f"release/{m.group(1)}"
-    fetch(True)
-    dev, main = remote(st, "dev", "main")
-    opened, _merged = split_releases(st)
-    if opened:
-        raise Refused(f"{', '.join(opened)} is open: finish it first (make promote TO=main), one release at a time")
-    if exists(f"refs/tags/v{version}") or exists(f"{REMOTE}/{branch}"):
-        raise Refused(f"{branch} or the tag v{version} already exists: pick the next version")
-    back = missing(main, dev)
-    if back:
-        raise Refused(f"{st['main']} has {back} commit(s) {st['dev']} lacks: make backmerge first, then cut the release — "
-                      "otherwise it would not hold them")
-    if not missing(dev, main):
-        print(f"nothing to release: {st['main']} already has every commit of {st['dev']}")
-        return 0
-    sha = git("rev-parse", dev)[1]
-    cfg, st_at = flow_at(sha)
-    for line in suite_gate(st_at, changes_in(cfg, main, dev), dev, st["dev"], sha):
-        print(line)
-    if a.dry_run:
-        print(f"--- dry run: would cut {branch} at {sha}")
-        return 0
-    if git("push", "-q", REMOTE, f"{sha}:refs/heads/{branch}")[0] != 0:
-        raise Refused(f"git push {REMOTE} {sha[:12]}:refs/heads/{branch} failed")
-    print(f"{branch} cut at {sha[:12]}: this is the staging stage; deploy it there. Only fixes and docs go in, by PR against it. "
-          f"Once a person accepts it: make promote TO=main ACCEPTED_BY=\"<their name>\", from a checkout at it")
-    return 0
-
-
-def promote_release_finish(a, st):
-    """Gitflow, to main: acceptance and notes, then the gate again at the release's head (fixes land on it), then the PR."""
-    need_gh(a.dry_run)
-    fetch(True)
-    main = remote(st, "main")[0]
-    opened, _merged = split_releases(st)
-    m = VERSION.match((a.version or "").strip())
-    if a.version and not m:
-        raise Refused(f"{a.version!r} is not a version (x.y.z)")
-    if not opened:
-        raise Refused("no release is open: cut one with make promote TO=staging VERSION=x.y.z")
-    if m and f"release/{m.group(1)}" not in opened:
-        raise Refused(f"release/{m.group(1)} is not open (open: {', '.join(opened)})")
-    if not m and len(opened) > 1:
-        raise Refused(f"several releases are open ({', '.join(opened)}): say which with VERSION=x.y.z")
-    branch = f"release/{m.group(1)}" if m else opened[0]
-    version, src = branch[len("release/"):], f"{REMOTE}/{branch}"
-    back = missing(main, src)
-    if back:
-        raise Refused(f"{st['main']} has {back} commit(s) {branch} lacks: make backmerge first, then test {branch} again")
-    sha = git("rev-parse", src)[1]
-    pr = find_pr(open_prs(), branch, st["main"])
-    if pr:
-        print(f"already open: {branch} → {st['main']}: {pr.get('url') or '#' + str(pr.get('number'))}")
-        return 0
-    who, notes = release_gate(a, src, main, branch, st["main"])
-    cfg, st_at = flow_at(sha)
-    found = changes_in(cfg, main, src)
-    gate = suite_gate(st_at, found, src, branch, sha)
-    lines = release_lines(branch, st["main"], sha, who, version, notes) + ["", gate_title(sha)] + gate
-    return open_promotion(lines, "", found, src, main, branch, st["main"], f"release: {version}", a.dry_run)
 
 
 def version_key(version):
@@ -520,8 +409,8 @@ def last_tag(ref):
 
 
 def cmd_tag(a):
-    """The version tag on main, once a person has merged: from VERSION=, a merged release/<version>, the fragments or the
-    VERSION file, in that order. Annotated, with the new fragments as its message."""
+    """The version tag on main, once a person has merged: from VERSION=, the changelog fragments or the VERSION file, in that
+    order. Annotated, with the new fragments as its message."""
     _cfg, st = need_flow()
     given = VERSION.match((a.version or "").strip())
     if a.version and not given:
@@ -540,10 +429,9 @@ def cmd_tag(a):
         raise Refused(f"the tag v{version} exists: pick the next version")
     if not version:
         free = lambda vs: sorted((v for v in vs if not exists(f"refs/tags/v{v}")), key=version_key)
-        merged = [r[len("release/"):] for r in split_releases(st)[1]] if st["model"] == "gitflow" else []
         named = [v for n in notes for v in FRAGMENT_VERSION.findall(n)]
         file_version = VERSION.match(git("show", f"{main}:VERSION")[1].strip())
-        found = free(merged) or free(named) or free([file_version.group(1)] if file_version else [])
+        found = free(named) or free([file_version.group(1)] if file_version else [])
         if not found:
             raise Refused(f"no version to tag on {st['main']}: give it with make tag VERSION=x.y.z")
         version = found[-1]
@@ -592,11 +480,8 @@ def cmd_backmerge(a):
     _cfg, st = need_flow()
     need_gh(a.dry_run)
     fetch(True)
-    dev, main = remote(st, "dev", "main")
-    if st["model"] == "gitflow":  # the page: «into both main and develop (or the current release branch)»
-        targets = [(st["dev"], dev)] + [(r, f"{REMOTE}/{r}") for r in split_releases(st)[0]]
-    else:
-        targets = [(st["staging"], remote(st, "staging")[0]), (st["dev"], dev)]
+    dev, staging, main = remote(st, "dev", "staging", "main")
+    targets = [(st["staging"], staging), (st["dev"], dev)]
     sha = git("rev-parse", main)[1]
     prs, did, failed = None, False, []
     for name, ref in targets:

@@ -11,17 +11,8 @@ change PR goes to the default branch and this skill has nothing to do. The recip
 `DRY_RUN=1` prints the body to open by hand. The why, the configuration and how a project adopts it:
 [docs/branch-flow.md](../../../docs/branch-flow.md).
 
-**Two models.** `make flow` names yours. `environments` (the default) has a permanent staging branch; the table and steps
-below describe it. Under `"model": "gitflow"` staging is a short-lived `release/<version>`:
-- change branches are `feature/<slug>`, PR to `develop`;
-- **to staging** is `make promote TO=staging VERSION=x.y.z`: the same gate, then `release/x.y.z` cut at the tested SHA, with no PR
-  (nothing merges yet) and one release open at a time;
-- a fix in staging is `fix/<slug>` from the release, PR to it; features wait for the next one;
-- **to main** runs from a checkout at the release: acceptance, notes and the gate again, because fixes landed on it;
-- `make backmerge` then brings the release's fixes to `develop` (and a hotfix to `develop` and any open release).
-
-**After a person merges to main, in both models:** `make backmerge` if `make flow` asks for it, then `make tag [VERSION=x.y.z]`
-(an annotated `vX.Y.Z` on main, the new fragments as its message). A hotfix is tagged too.
+**After a person merges to main:** `make backmerge` if `make flow` asks for it, then `make tag [VERSION=x.y.z]` (an annotated
+`vX.Y.Z` on main, the new fragments as its message). A hotfix is tagged too.
 
 ## The four PRs, and who opens each
 | PR | Opened by | Gate before it is opened | Merged by |
@@ -33,9 +24,9 @@ below describe it. Under `"model": "gitflow"` staging is a short-lived `release/
 
 ## Procedure
 1. **Where things stand.** `make flow`: what waits at each stage and any drift. Drift first: a later stage with commits an
-   earlier one lacks means a hotfix not brought back (`make backmerge`) or a promotion merged by squash. A promotion refuses
-   while its own target has commits its source lacks (`TO=main` while main has an un-back-merged hotfix; `TO=staging` while
-   staging has a squash); `make flow` names the rest.
+   earlier one lacks means a hotfix not brought back (`make backmerge`) or a promotion merged by squash. No promotion runs
+   while main has commits staging or dev lack: the hotfix's back-merge is mandatory. `TO=staging` also refuses while staging
+   has a squash.
 2. **To staging.** In a clean checkout at the dev branch's remote tip (`git switch <dev> && git pull --ff-only`):
    `make promote TO=staging`. It refuses, naming why, if a change's `validation.md` is not ready or a check fails; fix that
    in a change PR to dev, never on the stage branch. `DRY_RUN=1` shows the PR body.

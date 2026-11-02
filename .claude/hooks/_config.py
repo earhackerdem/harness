@@ -24,9 +24,8 @@ Keys:
                      their Phase 0. The generic cycle learns the stack from them instead of being forked.
   protected_branches branch names that never receive a direct push
   branch_flow        optional {"dev": b, "staging": b, "main": b, "checks": [command…]}: change PRs go to dev, promotions
-                     are PRs dev → staging → main (scripts/branch-flow.py, docs/branch-flow.md); the branches are added to
-                     protected_branches. `"model": "gitflow"` drops `staging`: a short-lived release/<version> is that
-                     stage (default "environments"). Absent (or broken: `make flow` names the key), nothing changes (C-20)
+                     are PRs dev → staging → main (scripts/branch-flow.py, docs/branch-flow.md); the three branches are
+                     added to protected_branches. Absent (or broken: `make flow` names the key), nothing changes (C-20)
   blocked_commands   [{"pattern": regex, "reason": text}] added by guard-commands to the base rules
   skill_hints        [{"skill": name, "pattern": regex, "only_without_active"?: bool}] for the skill-nudge hook
   lint               true/false: PostToolUse lint.py (py_compile, json, xml, bash -n)
@@ -95,13 +94,11 @@ def load(cwd):
     stages = flow(cfg)
     if stages:  # a change lands on dev by PR, so a direct push to any stage skips the cycle the same way
         protected = [b for b in (cfg.get("protected_branches") or []) if isinstance(b, str) and b]
-        names = stage_branches(stages) + (["release"] if stages["model"] == "gitflow" else [])  # the rule also covers release/…
-        cfg["protected_branches"] = protected + [b for b in names if b not in protected]
+        cfg["protected_branches"] = protected + [stages[s] for s in STAGES if stages[s] not in protected]
     return cfg
 
 
 STAGES = ("dev", "staging", "main")
-MODELS = ("environments", "gitflow")
 BRANCH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")  # a safe subset of git check-ref-format --branch
 
 
@@ -112,15 +109,8 @@ def flow_problems(raw):
     if not isinstance(raw, dict):
         return ["branch_flow must be an object {\"dev\": …, \"staging\": …, \"main\": …}"]
     out = []
-    model = raw.get("model", "environments")
-    if model not in MODELS:
-        out.append(f"branch_flow.model must be one of {', '.join(MODELS)} (got {model!r})")
-    elif model == "gitflow" and "staging" in raw:
-        out.append("branch_flow.staging does not apply to model gitflow: a short-lived release/<version> is its staging stage")
     for s in STAGES:
         v = raw.get(s)
-        if model == "gitflow" and s == "staging":
-            continue
         if not isinstance(v, str) or not v.strip():
             out.append(f"branch_flow.{s} must be a branch name (got {v!r})")
         elif not BRANCH.match(v.strip()) or ".." in v or v.strip().endswith((".lock", "/", ".")) or v.strip().startswith("origin/"):
@@ -134,31 +124,22 @@ def flow_problems(raw):
 
 
 def flow(cfg):
-    """{"model", "dev", "staging", "main", "checks"} when harness.json → branch_flow is set and valid; None otherwise.
-    `staging` is None under model gitflow (its staging stage is a short-lived release/<version>). `checks` is None when the
-    key is absent (promote to staging asks for it), a list otherwise."""
+    """{"dev", "staging", "main", "checks"} when harness.json → branch_flow is set and valid; None otherwise.
+    `checks` is None when the key is absent (promote to staging asks for it), a list otherwise."""
     raw = cfg.get("branch_flow")
     if raw is None or flow_problems(raw):
         return None
-    out = {s: raw[s].strip() if isinstance(raw.get(s), str) else None for s in STAGES}
-    out["model"] = raw.get("model", "environments")
+    out = {s: raw[s].strip() for s in STAGES}
     out["checks"] = list(raw["checks"]) if "checks" in raw else None
     return out
 
 
-def stage_branches(stages):
-    """The permanent branches of a flow, in order: dev, staging, main (no staging under gitflow)."""
-    return [stages[s] for s in STAGES if stages.get(s)]
-
-
 def change_base(cfg, branch):
-    """The branch a PR from `branch` targets under branch_flow: main for hotfix/* (and for a gitflow release/*), dev
-    otherwise. None without a flow."""
+    """The branch a PR from `branch` targets under branch_flow: main for hotfix/*, dev otherwise. None without a flow."""
     stages = flow(cfg)
     if not stages:
         return None
-    to_main = (branch or "").startswith("hotfix/") or (stages["model"] == "gitflow" and (branch or "").startswith("release/"))
-    return stages["main"] if to_main else stages["dev"]
+    return stages["main"] if (branch or "").startswith("hotfix/") else stages["dev"]
 
 
 def merged_into(branch, target, git, cfg=None):
@@ -177,7 +158,7 @@ def merged_into(branch, target, git, cfg=None):
         if not tip:
             return False
         stages = flow(cfg) if cfg else None
-        for ref in [target] + ([f"origin/{b}" for b in stage_branches(stages)] if stages else []):
+        for ref in [target] + ([f"origin/{stages[s]}" for s in STAGES] if stages else []):
             line = git(["rev-list", "--first-parent", ref])
             if line is None and ref == target:
                 return False
