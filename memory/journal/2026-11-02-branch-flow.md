@@ -20,10 +20,18 @@ Decided by delegation (story § Notes):
 Found on the way, and fixed with its regression: `worktrees.py` and `session-guard.py` could never mark a zombie. Their two
 conditions contradict each other.
 
+The review ran one round with three finders (`make closed` in each brief): 42 raw findings, about 33 after dedupe. As gate by
+delegation I confirmed 28, deferred 4 and rejected 1. Each confirmed one got its red first.
+- The ones that stung: the make recipe ran backticks; the gate's suites came from the main checkout instead of the tested SHA;
+  and the motivating project's client repos are nested, so one `branch_flow` per repo does not reach them from the parent
+  (inbox).
+- The design change: back-merges now come from their own `backmerge/<stage>-<sha7>` branch, because a PR whose head is
+  protected `main` cannot take a conflict fix.
+
 Verification:
-- `check.sh` went red at 88 WRONG on 0.4.7 and is now 113/113;
+- `check.sh` went red at 91 WRONG on 0.4.7, reached 113/113, and after the review 143/143;
 - the C-10…C-18 checks are green (C-18's version check now accepts ≥ 0.4.7);
 - doctor and skills-check (19 skills) pass;
-- `make validation-check` is ready with 43 PASS.
+- `make validation-check` is ready with 58 cases (43 PASS, 15 FIXED).
 
 Debt: Linux and WSL were not run.

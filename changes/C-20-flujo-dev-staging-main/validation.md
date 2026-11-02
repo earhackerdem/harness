@@ -34,11 +34,13 @@ Commands: none — scripts over git; there is no system to start.
 | AC1.3 | invalid | `staging` missing; `dev` = `staging` = `x`; `"main": 3` | `status` exit 2 naming `staging`, the duplicate `x`, `main` | PASS | validation/check.txt |
 | AC1.4 | dependency | a broken `branch_flow` while `guard-commands` reads it | still blocks `git push origin main`, no traceback | PASS | validation/check.txt |
 | AC1.5 | boundary | `checks` absent (valid config) and `checks: "make test"` (a string, not a list) | `status` exit 0; exit 2 naming `checks` | PASS | validation/check.txt |
+| AC1.6 | invalid | `"x"` and `"x "` as two stages; `my dev`, `-x`, `origin/main` as names (found by the review) | exit 2 «'x' is more than one stage»; «not a branch name» | FIXED c6d66a2 (red b799765) | validation/check.txt |
+| AC1.7 | zero-many | no `branch_flow`, a repo whose only branch is `master` (found by the review: `base` printed a made-up `main`) | `base` prints `master` | FIXED c6d66a2 (red b799765) | validation/check.txt |
 Not applicable: interruption — `base` and `status` only read git; permission — no roles: whoever runs git runs it.
 
 ### AC2 — The three branches take no direct push
 1. Read the AC2 lines of `validation/check.txt`.
-- [ ] You see three pushes blocked and two allowed.
+- [ ] You see four pushes blocked and four allowed, plus the `+stage` force push blocked.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
@@ -47,6 +49,7 @@ Not applicable: interruption — `base` and `status` only read git; permission �
 | AC2.3 | permission | the same three under the autonomous profile | each «Warning (autonomous profile)», none «BLOCKED» | PASS | validation/check.txt |
 | AC2.4 | dependency | `orchestrate.sh deny` with the fixture | lists `git push * 20.0` and `git push * *:stage` | PASS | validation/check.txt |
 | AC2.5 | invalid | a dev branch with regex characters (`20.0` must not match `2000`) | `git push origin 2000` passes | PASS | validation/check.txt |
+| AC2.6 | invalid | `git push origin +stage`, a force push by `+refspec` (found by the review) | «BLOCKED» | FIXED c6d66a2 (red b799765) | validation/check.txt |
 Not applicable: zero-many — the stage list is always three; interruption — a hook answers one command at a time.
 
 ### AC3 — Promotion to staging: suites and the agent-run validation
@@ -55,13 +58,19 @@ Not applicable: zero-many — the stage list is always three; interruption — a
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC3.1 | happy | both validations ready, `checks: ["true"]`, checkout at `origin/20.0` | exit 0; `gh pr create --base stage --head 20.0`; body with `Tested SHA: <sha>`, `C-1-a`, `C-2-b`, `true → exit 0` | PASS | validation/check.txt |
+| AC3.1 | happy | both validations ready, `checks: ["test ! -f .fail-check"]`, checkout at `origin/20.0` | exit 0; `gh pr create --base stage --head 20.0`; body with `Tested SHA: <sha>`, `C-1-a`, `C-2-b`, `test ! -f .fail-check` → exit 0 (revised: the check runs this command, not `true`; found by the review) | PASS | validation/check.txt |
 | AC3.2 | invalid | `C-2-b/validation.md` with a `pending` case | exit 1 naming `C-2-b`; no `pr create` | PASS | validation/check.txt |
-| AC3.3 | dependency | `checks: ["false"]` | exit 1 naming `false`; no `pr create` | PASS | validation/check.txt |
+| AC3.3 | dependency | a `.fail-check` file makes the check fail | exit 1 naming `test ! -f .fail-check`; no `pr create` (revised: the check runs this command, not `false`; found by the review) | PASS | validation/check.txt |
 | AC3.4 | interruption | checkout one commit behind `origin/20.0`; a modified tracked file | exit 1 with `git switch`/`git pull` hint; exit 1 «not clean» | PASS | validation/check.txt |
 | AC3.5 | zero-many | `checks` absent; `checks: []`; nothing to promote (`stage` = `20.0`) | exit 1 asking for `checks`; exit 0 and body «no suite configured»; exit 0 «nothing to promote», no PR | PASS | validation/check.txt |
 | AC3.6 | state | an open `20.0 → stage` PR already | prints its URL, no second `pr create` | PASS | validation/check.txt |
 | AC3.7 | boundary | `DRY_RUN` (`--dry-run`) | body printed, no `pr create` | PASS | validation/check.txt |
+| AC3.8 | state | a typo in an old change folder whose validation predates C-18 (found by the review) | exit 0; the folder listed «touched» | FIXED c6d66a2 (red b799765) | validation/check.txt |
+| AC3.9 | invalid | a new change folder with no `validation.md`; then its story says `Validation: none — a docs-only change` (found by the review) | exit 1 «no validation.md»; then exit 0 naming the `none` | FIXED c6d66a2 (red b799765) | validation/check.txt |
+| AC3.10 | dependency | promote from a worktree while the main checkout's working tree says `checks: []` and the committed one fails (found by the review) | exit 1 «check failed»: the gate is the tested SHA's | FIXED c6d66a2 (red b799765) | validation/check.txt |
+| AC3.11 | boundary | run from `docs/`; `changes_dir: "./changes/"`; an OpenSpec `archive/2026-11-02-x` with a pending case (found by the review) | exit 1 naming the folder each time | FIXED c6d66a2 (red b799765) | validation/check.txt |
+| AC3.12 | dependency | no `gh` on the `PATH`; a remote that deletes head branches on merge (found by the review) | exit 1 naming `gh` before any «running:»; a warning with «delete» | FIXED c6d66a2 (red b799765) | validation/check.txt |
+| AC3.13 | happy | the body's merge command (found by the review: the Tested SHA was only a warning) | `--match-head-commit <sha of origin/20.0>` in the body | FIXED c6d66a2 (red b799765) | validation/check.txt |
 Not applicable: permission — who may merge is the remote's (branch protection, `docs/branch-flow.md`); the script never merges.
 
 ### AC4 — Promotion to production: human acceptance, changelog, release notes
@@ -74,6 +83,9 @@ Not applicable: permission — who may merge is the remote's (branch protection,
 | AC4.2 | permission | no `--accepted-by`; `--accepted-by " "` | exit 1 «only a person accepts in staging» | PASS | validation/check.txt |
 | AC4.3 | zero-many | no new fragment in `main..stage` (only `changelog.d/README.md` changed) | exit 1 naming `changelog.d/` | PASS | validation/check.txt |
 | AC4.4 | dependency | `main` has a hotfix commit `stage` lacks | exit 1 «make backmerge first» | PASS | validation/check.txt |
+| AC4.6 | permission | `ACCEPTED_BY` and `VERSION=9.9.9` exported by the shell, through `make promote` (found by the review) | «only a person»; with `ACCEPTED_BY=Ana` on the line, no `9.9.9` in the body | FIXED c6d66a2 (red b799765) | validation/check.txt |
+| AC4.7 | hostile-string | `make promote` with a backtick and a quote in `ACCEPTED_BY` and `VERSION` (found by the review) | none of the `touch` files exists | FIXED f24a372 (red 63e8929) | validation/check.txt |
+| AC4.8 | happy | `make promote TO=staging DRY_RUN=1`, `make hotfix SLUG=fix-mk`, `make backmerge DRY_RUN=1`, `make flow` in the fixture | each reaches the script («Promotion: 20.0 → stage», the branch, «nothing to do», «20.0 → stage → main») | FIXED c6d66a2 (red b799765) | validation/check.txt |
 | AC4.5 | invalid | `--accepted-by` with a backtick and `$(id)` | the body holds `` `$(id)` `` literally, no `uid=` in it | PASS | validation/check.txt |
 Not applicable: boundary — the gate is presence, not a quantity; interruption — the script writes nothing until `gh pr create`.
 
@@ -86,9 +98,10 @@ Not applicable: boundary — the gate is presence, not a quantity; interruption 
 | AC5.1 | happy | `hotfix fix-iva` | branch `hotfix/fix-iva` at `origin/main`'s SHA, no upstream; `base` → `main` | PASS | validation/check.txt |
 | AC5.2 | state | the hotfix merged into `origin/main` (merge commit) | `status` exit 1: 1 commit missing from `stage`, 1 from `20.0`; `backmerge` → `--base stage --head main` and `--base 20.0 --head main` | PASS | validation/check.txt |
 | AC5.3 | zero-many | both back-merges merged; then `backmerge` again | `status` exit 0, nothing missing; «nothing to do», no `pr create` | PASS | validation/check.txt |
-| AC5.4 | invalid | `hotfix` with a dirty tree; slug `Fix IVA`; an existing branch name | exit 1 each, no branch created | PASS | validation/check.txt |
+| AC5.4 | invalid | `hotfix` with a dirty tree; slug `Fix IVA`; an existing branch name | exit 1 each («clean», «slug», «exists»); after the dirty one, no branch (revised: only the dirty case asserts the branch; found by the review) | PASS | validation/check.txt |
 | AC5.5 | boundary | a promotion merged by squash (`stage` has a non-merge commit not in `20.0`) | `status` exit 1 naming `stage` → `20.0` drift | PASS | validation/check.txt |
 | AC5.6 | dependency | an open `main → stage` PR already when `backmerge` runs | prints it, opens only `main → 20.0` | PASS | validation/check.txt |
+| AC5.7 | state | each back-merge's head; then `stage` back-merged and `20.0` not yet (found by the review) | `backmerge/stage-<sha7>` on origin at main's SHA; `status` says `make backmerge`, not «squash» | FIXED c6d66a2 (red b799765) | validation/check.txt |
 Not applicable: permission — the recipes open PRs; merging stays the person's; interruption — `hotfix` is one `git switch`.
 
 ### AC6 — `make check-prs` understands the stages
@@ -102,6 +115,7 @@ Not applicable: permission — the recipes open PRs; merging stays the person's;
 | AC6.3 | invalid | a promotion PR with no `Tested SHA:` line | ⚠ «no Tested SHA» | PASS | validation/check.txt |
 | AC6.4 | boundary | `feat/a → 20.0` one commit behind `20.0` | «1 commit(s) behind 20.0» | PASS | validation/check.txt |
 | AC6.5 | dependency | `gh` missing from the `PATH` | exit 0 «Skipped (does not block)» | PASS | validation/check.txt |
+| AC6.6 | invalid | `20.0 → main`, `stage → 20.0`, `main → 20.0` behind, a promotion and a change sharing `a.txt` (found by the review) | ✗ `gh pr edit 7 --base stage`; #8 not «a change PR»; #9 not «behind»; no `a.txt →` collision | FIXED c6d66a2 (red b799765) | validation/check.txt |
 Not applicable: interruption — read-only; permission — reads what `gh` can see.
 
 ### AC7 — Skills and helpers open against the development branch
@@ -115,6 +129,7 @@ Not applicable: interruption — read-only; permission — reads what `gh` can s
 | AC7.3 | state | `worktrees.py` with a worktree whose branch is merged into `20.0` only | listed under «ZOMBIE» | PASS | validation/check.txt |
 | AC7.4 | state | `check-journal`'s touched entries on `feat/x` when `20.0` is ahead of `main` with another memory entry | only `feat/x`'s entry | PASS | validation/check.txt |
 | AC7.5 | happy | grep the skills, the brief, `install-hooks.sh`, `session-guard.py` | each names `branch-flow.py base` (or `base_refs`); `promote` says «never delegated» and «merge commit»; autopilot's «never» column names the acceptance | PASS | validation/check.txt |
+| AC7.7 | state | after a back-merge, a worktree on `main` and `fix/fresh` cut from `origin/main`; a first-parent walk that fails (found by the review) | neither under «ZOMBIE», session-guard `[]`; `merged` → `(True, False)` | FIXED c6d66a2 (red b799765) | validation/check.txt |
 | AC7.6 | zero-many | the same helpers without `branch_flow` | today's base (`main`) | PASS | validation/check.txt |
 Not applicable: invalid — the helpers take no input of their own; boundary — a ref exists or not, there is no range; permission — no roles; interruption — read-only helpers;
 dependency — git only, as before.

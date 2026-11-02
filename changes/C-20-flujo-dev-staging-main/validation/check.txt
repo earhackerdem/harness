@@ -169,7 +169,7 @@ ok     AC8 docs/branch-flow.md: config, PR kinds, merge commit, hotfix, backmerg
 ok     AC8 research: each source with its URL and date
 ok     AC8 branch-flow.py: stdlib only, python 3.8 grammar
 ok     AC8 the check runs on /bin/bash (3.2 on macOS)
-ok     AC8 AGENTS.md: git flow, map and skill table name the flow
+ok     AC8 AGENTS.md: git flow and skill table name the flow (the map lines are shared: closed/)
 ok     AC8 skills README lists promote
 ok     AC8 docs/epe-cycle.md names the flow
 ok     AC8 _config.py documents branch_flow
@@ -177,6 +177,42 @@ ok     AC8 version ≥ 0.4.9 in VERSION and harness.json
 ok     AC8 a changelog fragment for the flow
 ok     AC8 the meta-improvement, applied
 ok     AC8 the Makefile has flow, promote, hotfix, backmerge
+
+C-20: every case passes (0 WRONG)
+
+$ /bin/bash changes/C-20-flujo-dev-staging-main/check.sh .     # 2026-11-02, after the review (c6d66a2): 143 ok, 0 WRONG
+# every line above still passes (one renamed: AC8 AGENTS.md); the lines the review added (red at b799765: 27 WRONG; the make
+# recipe's own red at 63e8929):
+ok     AC1 broken flow (a duplicate with a trailing space) → status exit 2 naming it
+ok     AC1 broken flow (a name that is no branch) → status exit 2 naming it
+ok     AC4 make promote passes ACCEPTED_BY and VERSION as data, never as shell
+ok     R  the back-merge heads are branches of their own, at origin/main, on origin
+ok     R  half back-merged → status points at make backmerge, not at a squash
+ok     R  a typo in an old change folder does not block the promotion; it is listed as touched
+ok     R  a new change folder without validation.md blocks the promotion
+ok     R  … unless its story says «Validation: none — <reason>»
+ok     R  run from a subfolder, the gate still sees the change folders
+ok     R  changes_dir spelled ./changes/ → the same gate
+ok     R  the suites come from harness.json at the tested SHA, not from the main checkout's working tree
+ok     R  without gh, promote says so before running any suite
+ok     R  the body names the one merge command that cannot merge an untested head
+ok     R  «delete branch on merge» on the remote → promote warns (it would delete the stage branch)
+ok     R  make promote TO=staging DRY_RUN=1 reaches the script
+ok     R  an ACCEPTED_BY exported in the shell is not an acceptance
+ok     R  a VERSION exported in the shell is not the release version
+ok     R  make hotfix SLUG=… creates the branch
+ok     R  make backmerge DRY_RUN=1 reaches the script
+ok     R  make flow reaches the script
+ok     R  a force push by +refspec to a stage is blocked
+ok     R  openspec: an archived change is gated as its own folder, not as archive/
+ok     R  after a back-merge, a worktree on main and a branch fresh from main stay LIVE
+ok     R  … and session-guard agrees
+ok     R  a first-parent walk that fails means LIVE, not ZOMBIE
+ok     R  no branch_flow and no main: base is the branch that exists (master), not a made-up main
+ok     R  check-prs: dev → main skips staging → ✗ with --base stage
+ok     R  check-prs: stage → dev is the drift fix, not a change PR
+ok     R  check-prs: a back-merge is not «behind» because dev is ahead of main
+ok     R  check-prs: a promotion carrying a file is not a «collision» with the change that brought it
 
 C-20: every case passes (0 WRONG)
 

@@ -7,10 +7,12 @@ Temporary repos with a local bare `origin` and a fake `gh`: no network, nothing 
 | Commit | What | Result |
 |---|---|---|
 | 1b8de10 `test(C-20)` | validation cases, all `pending` | `make validation-check STAGE=cases` → 43 cases over 8 criteria |
-| 8665ee9 `test(C-20)` | the check, red on 0.4.7 | **88 WRONG / 24 ok** (the ok ones are negatives that pass vacuously without the script: «no PR opened», «passes») |
+| 8665ee9 `test(C-20)` | the check, red on 0.4.7 | **91 WRONG / 21 ok** against `origin/main` (b50fd61), re-measured by the review; the ok ones are negatives that pass vacuously without the script («no PR opened», «passes»). The first count written here, 88/24, was a run against this worktree with part of the code in place |
 | a later `test(C-20)` | the check's own fixes: hooks imported without stdin (`check-journal` ran `main()` at import and waited), a dirty file that does not break `harness.json`, a two-line ✗, the zombie regression | — |
 | 52af3d9 `improve(C-20)` | `_config`, `branch-flow.py`, make, check-prs, helpers | 98 ok, the rest docs |
-| this PR | skills, doc, research, citers, version | **113 ok / 0 WRONG** |
+| f68e87a `docs(C-20)` | skills, doc, research, citers, version | **113 ok / 0 WRONG** |
+| 63e8929 `test` → f24a372 `fix` | the review's first confirmed finding, the make recipe running backticks | 1 WRONG → 114 ok |
+| b799765 `test` → c6d66a2 `fix` | the review's other confirmed findings | **27 WRONG** → **143 ok / 0 WRONG** |
 
 ## Per criterion
 | AC | Check lines | Status |
@@ -28,8 +30,40 @@ The real pass, in the mother (no `branch_flow`): `base` → `main`, `base --ref`
 `make check-prs` → «nothing to flag» against GitHub, `worktrees.py` → base `origin/main`, nothing marked as zombie
 (`validation/check.txt`, end).
 
-Other checks: C-10 (`.claude/hooks`), C-11, C-14 … C-18 `check.sh .`, C-12 and C-13 `check.sh .claude/hooks`: 0 WRONG each;
-`scripts/doctor.sh` «everything checks out»; `skills-check.py` 19 skills, 0 errors; `make validation-check` ready (43 PASS).
+Other checks after the review: C-10 11, C-11 35, C-12 9, C-13 6, C-14 24, C-15 22, C-16 38, C-17 212, C-18 144 ok, 0 WRONG
+each; `scripts/doctor.sh` «everything checks out»; `skills-check.py` 19 skills, 0 errors; `make validation-check` ready (58
+cases: 43 PASS, 15 FIXED).
+
+## Adversarial review (one round, three finders, the agent as gate by delegation)
+Lenses: correctness/tests, house style/portability/security, criteria/substance; `make closed` pasted in each brief. 42 raw
+findings, ~33 after dedupe, none high after validation (the correctness finder's «high», OpenSpec archives skipping the gate, was
+reproduced and is fixed). Each confirmed one got a red line first (63e8929, b799765), then the fix (f24a372, c6d66a2).
+- **medium** · `make promote` pasted ACCEPTED_BY/VERSION into the shell line (backticks ran, a quote broke out); an exported
+  ACCEPTED_BY counted as an acceptance → through the environment, and only from make's command line.
+- **medium** · the gate's `checks` came from the main checkout's working tree, not the tested SHA → `git show <sha>:harness.json`.
+- **medium** · OpenSpec `archive/<date>-<id>` collapsed into one folder without `validation.md` and passed; `./changes/` and a
+  run from a subfolder saw no folder at all → own folder, `normpath`, `:(top)`.
+- **medium** · a typo in an old change folder (validation older than C-18) blocked every promotion; a new folder without
+  `validation.md` passed → only folders the promotion brings are gated, and those need one or `Validation: none — <reason>`.
+- **medium** · zombies: stage branches and branches fresh from main showed as zombies after a back-merge; a failed first-parent
+  walk made any branch a zombie → one rule in `_config.merged_into`: protected/stage never, any tip on a stage's first-parent
+  line LIVE, a git failure LIVE.
+- **medium** · the Tested SHA was only a warning → the body gives `gh pr merge --match-head-commit <sha>`; the doc asks for
+  «restrict deletions» (auto-delete would delete the stage branch a promotion comes from; `promote` warns) and stale-approval
+  rules.
+- **medium** · a back-merge PR whose head is `main` cannot take a conflict fix → its own `backmerge/<stage>-<sha7>` branch.
+- **medium** · `check-prs`: dev → main got «--base dev»; stage → dev and back-merges were «behind»; promotions were
+  «collisions» → each kind named, no false «behind», flow PRs out of collisions.
+- **medium** · `base` without a flow printed a made-up `main` → the default branch that exists, or nothing.
+- **medium** · AGENTS.md map lines, `docs/epe-cycle.md`'s anchor and C-18's version check collided with C-19 → map lines
+  reverted (closed), paragraph moved, C-19's check text taken verbatim.
+- **low** · `+stage` force push allowed; `"x "` duplicate and non-branch names accepted; `gh` missing found after the suites;
+  `check-journal`'s new import outside a try; advice «squash» while a back-merge was half merged; vacuous regexes and
+  validation cases that named commands the check never ran; red numbers wrong; doc: GitHub-only, changelog under the flow,
+  Odoo.sh drag-and-drop, «same tree» not «same SHA», dead research link in projects, nested client repos → fixed.
+- **deferred** (memory/closed/): the map lines; `checks` weakened by a change in the range; `doctor` and the dev-branch
+  warning; nested client repos (inbox). **rejected**: Spanish identifiers in `check-prs.py` (the file's own language).
+A single round does not prove there is nothing; it proves that round did not see it.
 
 ## Found on the way
 - **`worktrees.py` and `session-guard.py` never marked a zombie.** Both asked for «commits of the branch not in base > 0» AND
@@ -46,3 +80,5 @@ Other checks: C-10 (`.claude/hooks`), C-11, C-14 … C-18 `check.sh .`, C-12 and
 - Linux and WSL were not run here; the script uses git and python's stdlib only, and the check needs no GNU tools.
 - Shell writes: one `python3` replace in `validation.md` during the cases (Expected cells given an exact datum) instead of Edit.
   Every other repo file went through Edit/Write.
+- One `branch_flow` is one repo: odoo-harness's nested client repos (`sh_repos/<client>/`) are not served from the parent
+  (inbox). The recipes are GitHub-only.
