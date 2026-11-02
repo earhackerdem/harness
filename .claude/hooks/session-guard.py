@@ -40,26 +40,35 @@ def parse_worktrees(porcelain):
 
 
 def classify_others(others, cwd):
-    """ZOMBIE = branch with its own commits already merged into origin/main (or main). When in doubt, LIVE."""
+    """ZOMBIE = branch already merged into origin/main (or main); under harness.json → branch_flow, into dev (a hotfix/*
+    into main), C-20. When in doubt, LIVE."""
     base = None
     for ref in ("origin/main", "main"):
         if git(["rev-parse", "--verify", "--quiet", ref], cwd) is not None:
             base = ref
             break
-    if base is None:
-        return others, []
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from _config import base_refs, load
+        cfg = load(cwd)
+    except Exception:
+        base_refs = cfg = None
     live, zombies = [], []
     for p, b in others:
         if not b or b == "(detached)":
             live.append((p, b))
             continue
         try:
-            own = (git(["rev-list", "--count", f"{base}..{b}"], cwd) or "0").strip()
-            if own == "0":
+            target = ((base_refs(cfg, b, cwd) if cfg else None) or [base])[0]
+            if target is None:
                 live.append((p, b))
                 continue
-            r = subprocess.run(["git", "merge-base", "--is-ancestor", b, base], cwd=cwd, capture_output=True, timeout=5)
-            (zombies if r.returncode == 0 else live).append((p, b))
+            # merged = reached the base through a merge: an ancestor that is not on the base's first-parent line (a fresh
+            # branch's tip is; scripts/worktrees.py `merged` says why the old «own commits» test never fired)
+            r = subprocess.run(["git", "merge-base", "--is-ancestor", b, target], cwd=cwd, capture_output=True, timeout=5)
+            tip = (git(["rev-parse", b], cwd) or "").strip()
+            line = (git(["rev-list", "--first-parent", target], cwd) or "").split()
+            (zombies if r.returncode == 0 and tip and tip not in line else live).append((p, b))
         except Exception:
             live.append((p, b))
     return live, zombies

@@ -3,7 +3,8 @@
 # progress as a few lines and never its raw transcript (skill: .agents/skills/epe-orchestrator). Born by hand in odoo-harness
 # (Saúl Pérez, 2026-11-01: two children in parallel, PRs #36 and #37); here generic. Subcommands:
 #   deny [<root>]                                  the forbidden list, one Claude Code deny rule per line, from <root>/harness.json
-#   worktree <slug> <branch> [--link <path>]...    ../.wt-<repo>-<slug> on a new <branch> from the default branch, with .env,
+#   worktree <slug> <branch> [--link <path>]...    ../.wt-<repo>-<slug> on a new <branch> from the default branch (dev under
+#                                                  harness.json → branch_flow, main for hotfix/*), with .env,
 #                                                  .claude/profile.env and each --link symlinked from the main checkout
 #   launch <cwd> <brief.md> <name>                 starts the child DETACHED in <cwd>, then waits like `wait <name>`
 #   wait [<name>...]                               exits within 15 min with ONE line: FINISHED <n> · STALLED <n> · HEARTBEAT
@@ -40,6 +41,10 @@ except Exception:
     cfg = {}
 cfg = cfg if isinstance(cfg, dict) else {}
 protected = [b.strip() for b in (cfg.get("protected_branches") or []) if isinstance(b, str) and b.strip()] or ["main"]
+flow = cfg.get("branch_flow")  # the three stage branches take no direct push either (C-20); _config.load does the same
+if isinstance(flow, dict):
+    protected += [flow[s].strip() for s in ("dev", "staging", "main")
+                  if isinstance(flow.get(s), str) and flow[s].strip() and flow[s].strip() not in protected]
 # `git merge *`, not `git merge*` (that would also deny `git merge-base`, which /epe-autopilot step 0 runs)
 git = ["merge *", "push --force*", "push -f *", "push * --force*", "push * -f", "push * -f *", "push * +*",
        "reset --hard *", "branch -D *", "branch --delete --force *"]
@@ -179,7 +184,9 @@ worktree() {
   root=$(main_root "$PWD")
   wt="$(dirname "$root")/.wt-$(basename "$root")-$slug"
   [ ! -e "$wt" ] || die "$wt exists: pick another slug, or remove it once merged (make worktrees)"
-  base=${ORCH_BASE:-$(git -C "$root" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)}
+  # under harness.json → branch_flow the branch is cut from dev (main for hotfix/*), C-20
+  base=${ORCH_BASE:-$(cd "$root" && python3 "$HERE/branch-flow.py" base --branch "$branch" --ref --flow-only 2>/dev/null || true)}
+  [ -n "$base" ] || base=$(git -C "$root" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)
   if [ -z "$base" ]; then
     for p in main master; do git -C "$root" rev-parse -q --verify "refs/heads/$p" >/dev/null && { base=$p; break; }; done
   fi

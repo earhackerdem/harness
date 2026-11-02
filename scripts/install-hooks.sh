@@ -12,6 +12,9 @@ cat > "$HOOK" <<EOF
 set -euo pipefail
 base="origin/$BASE"
 git rev-parse --verify -q "\$base" >/dev/null 2>&1 || base="$BASE"
+# under harness.json → branch_flow the base is the dev branch (main for hotfix/*), asked at push time (C-20)
+flow=\$(python3 scripts/branch-flow.py base --ref --flow-only 2>/dev/null || true)
+[ -n "\$flow" ] && base="\$flow"
 files=\$(git diff --name-only "\$base"...HEAD | tr '\n' ' ')
 [ -z "\${files// /}" ] && exit 0
 uvx prek run --files \$files

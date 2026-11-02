@@ -310,7 +310,7 @@ sg=$(cd "$W" && python3 -c "import importlib.util, sys; sys.path.insert(0, '$R/.
 has "$sg" 'feat/m' && ok "AC7 session-guard: the same branch is a zombie" || no "AC7 session-guard: the same branch is a zombie ($sg)"
 W="$T/plainprs"; git -C "$W" checkout -q main
 git -C "$W" worktree add -q -b feat/old "$T/wt-old" main; printf 'o\n' > "$T/wt-old/o.txt"; git -C "$T/wt-old" add o.txt; git -C "$T/wt-old" commit -qm o
-git -C "$W" merge -q --no-ff -m "Merge feat/old" feat/old; git -C "$W" worktree add -q -b feat/new "$T/wt-new" main
+git -C "$W" merge -q --no-ff -m "Merge feat/old" feat/old; git -C "$W" push -q origin main 2>/dev/null; git -C "$W" worktree add -q -b feat/new "$T/wt-new" main
 wo=$(cd "$W" && python3 "$R/scripts/worktrees.py" 2>&1); zs=$(printf '%s' "$wo" | sed -n '/ZOMBIE/,$p')
 printf '%s' "$zs" | grep -q 'feat/old' && ! printf '%s' "$zs" | grep -q 'feat/new' && ok "AC7 no branch_flow: a branch merged into main is a ZOMBIE, a fresh one is not (the old test never fired)" || no "AC7 no branch_flow: merged → ZOMBIE, fresh → LIVE ($wo)"
 W="$T/plain"; git -C "$W" checkout -q main; printf 'p\n' > "$W/p.txt"; git -C "$W" add p.txt; git -C "$W" commit -qm "test: p"; git -C "$W" checkout -q -b feat/p

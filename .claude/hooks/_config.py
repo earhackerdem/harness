@@ -23,6 +23,9 @@ Keys:
                      skills (platform catalogs, stack conventions, house templates) that the EPE skills load in
                      their Phase 0. The generic cycle learns the stack from them instead of being forked.
   protected_branches branch names that never receive a direct push
+  branch_flow        optional {"dev": b, "staging": b, "main": b, "checks": [command…]}: change PRs go to dev, promotions
+                     are PRs dev → staging → main (scripts/branch-flow.py, docs/branch-flow.md); the three branches are
+                     added to protected_branches. Absent (or broken: `make flow` names the key), nothing changes (C-20)
   blocked_commands   [{"pattern": regex, "reason": text}] added by guard-commands to the base rules
   skill_hints        [{"skill": name, "pattern": regex, "only_without_active"?: bool}] for the skill-nudge hook
   lint               true/false: PostToolUse lint.py (py_compile, json, xml, bash -n)
@@ -87,7 +90,69 @@ def load(cwd):
     cfg["exempt"] = exempt
     cfg["code"] = [p for p in (cfg.get("code") or []) if isinstance(p, str) and p]
     cfg["tests"] = [p for p in (cfg.get("tests") or []) if isinstance(p, str) and p]
+    stages = flow(cfg)
+    if stages:  # a change lands on dev by PR, so a direct push to any stage skips the cycle the same way
+        protected = [b for b in (cfg.get("protected_branches") or []) if isinstance(b, str) and b]
+        cfg["protected_branches"] = protected + [stages[s] for s in STAGES if stages[s] not in protected]
     return cfg
+
+
+STAGES = ("dev", "staging", "main")
+
+
+def flow_problems(raw):
+    """What is wrong with a `branch_flow` value, one message per key; [] when it is valid (or absent)."""
+    if raw is None:
+        return []
+    if not isinstance(raw, dict):
+        return ["branch_flow must be an object {\"dev\": …, \"staging\": …, \"main\": …}"]
+    out = []
+    for s in STAGES:
+        v = raw.get(s)
+        if not isinstance(v, str) or not v.strip():
+            out.append(f"branch_flow.{s} must be a branch name (got {v!r})")
+    names = [raw.get(s) for s in STAGES if isinstance(raw.get(s), str) and raw.get(s).strip()]
+    for n in sorted({n for n in names if names.count(n) > 1}):
+        out.append(f"branch_flow: the branch {n!r} is more than one stage")
+    if "checks" in raw and not (isinstance(raw["checks"], list) and all(isinstance(c, str) and c.strip() for c in raw["checks"])):
+        out.append("branch_flow.checks must be a list of commands ([] declares none)")
+    return out
+
+
+def flow(cfg):
+    """{"dev", "staging", "main", "checks"} when harness.json → branch_flow is set and valid; None otherwise.
+    `checks` is None when the key is absent (promote to staging asks for it), a list otherwise."""
+    raw = cfg.get("branch_flow")
+    if raw is None or flow_problems(raw):
+        return None
+    out = {s: raw[s].strip() for s in STAGES}
+    out["checks"] = list(raw["checks"]) if "checks" in raw else None
+    return out
+
+
+def change_base(cfg, branch):
+    """The branch a PR from `branch` targets under branch_flow: main for hotfix/*, dev otherwise. None without a flow."""
+    stages = flow(cfg)
+    if not stages:
+        return None
+    return stages["main"] if (branch or "").startswith("hotfix/") else stages["dev"]
+
+
+def base_refs(cfg, branch, cwd):
+    """Refs to measure `branch` against under branch_flow, best first (origin/<base>, <base>), the ones that exist; None
+    without a flow, so each caller keeps its own main-first list (C-20)."""
+    base = change_base(cfg, branch)
+    if not base:
+        return None
+    out = []
+    for ref in (f"origin/{base}", base):
+        try:
+            if subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref + "^{commit}"], cwd=cwd,
+                              capture_output=True, timeout=5).returncode == 0:
+                out.append(ref)
+        except Exception:
+            pass
+    return out
 
 
 @functools.lru_cache(maxsize=64)

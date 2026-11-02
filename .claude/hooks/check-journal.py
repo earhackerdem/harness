@@ -16,7 +16,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _config import is_code, is_harness, load, relative  # noqa: E402
+from _config import base_refs, is_code, is_harness, load, relative  # noqa: E402
 from _memory import entry_kind, file_problems  # noqa: E402
 
 JOURNAL = re.compile(r"(^|/)memory/journal/[^/]+\.md$")
@@ -65,7 +65,8 @@ def touched_entries(cwd):
     head = (_git(top, "symbolic-ref", "--quiet", "--short", "HEAD") or [""])[0]
     origin = (_git(top, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD") or [""])[0]
     rels = set()
-    for base in (origin, "origin/main", "origin/master", "main", "master"):
+    flow = base_refs(load(top), head, top) or []  # under branch_flow the base is dev (main for hotfix/*), C-20
+    for base in (*flow, origin, "origin/main", "origin/master", "main", "master"):
         if base and base != head and _git(top, "rev-parse", "--verify", "--quiet", base + "^{commit}"):
             rels.update(_git_paths(top, "diff", "--name-only", "--diff-filter=AMR", base + "...HEAD"))
             break
@@ -139,4 +140,5 @@ def main():
     return 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())
