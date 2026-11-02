@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 ECONOMY = {"model": "sonnet", "advisorModel": "opus"}
 MODES = ("economy", "default", "show")
@@ -43,9 +44,18 @@ def load(path):
 
 
 def save(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    """Through a temporary file and a rename: a write cut short never leaves the person's permissions half written."""
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".settings.local.", suffix=".json", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 
 def main():
@@ -97,7 +107,11 @@ def main():
     if data == before:
         print("model-profile %s: nothing to change in %s" % (mode, path))
         return 0
-    save(path, data)
+    try:
+        save(path, data)
+    except OSError as e:
+        print("model-profile: cannot write %s (%s); nothing was changed" % (path, e.strerror or e), file=sys.stderr)
+        return 2
     print("model-profile %s: %s written (model: %s · advisorModel: %s); new sessions pick it up" % (
         mode, path, data.get("model", "(unset)"), data.get("advisorModel", "(unset)")))
     return 0
