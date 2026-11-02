@@ -109,14 +109,16 @@ orchestrate: ## Headless children (/epe-orchestrator): make orchestrate CMD="den
 	@bash scripts/orchestrate.sh $(CMD)
 
 .PHONY: flow promote hotfix backmerge
+# TO, ACCEPTED_BY, VERSION and SLUG reach the script through the environment ("$$VAR"), never pasted into the shell line:
+# a name with a backtick or a quote is data (C-20 review)
 flow: ## dev → staging → main (harness.json → branch_flow): what waits at each stage, and drift. docs/branch-flow.md
 	@python3 scripts/branch-flow.py status
 
 promote: ## Promotion PR with its gate: make promote TO=staging (suites + validation) | TO=main ACCEPTED_BY="<name>" [VERSION=…] [DRY_RUN=1]
-	@python3 scripts/branch-flow.py promote --to "$(TO)" --accepted-by "$(ACCEPTED_BY)" --version "$(VERSION)" $(if $(DRY_RUN),--dry-run,)
+	@python3 scripts/branch-flow.py promote --to "$$TO" --accepted-by "$$ACCEPTED_BY" --version "$$VERSION" $(if $(DRY_RUN),--dry-run,)
 
 hotfix: ## Start a hotfix from main: make hotfix SLUG=fix-x (branch hotfix/<slug>, PR to main, then make backmerge)
-	@python3 scripts/branch-flow.py hotfix "$(SLUG)"
+	@python3 scripts/branch-flow.py hotfix "$$SLUG"
 
 backmerge: ## After a hotfix merged into main: PRs main → staging and main → dev for what they lack [DRY_RUN=1]
 	@python3 scripts/branch-flow.py backmerge $(if $(DRY_RUN),--dry-run,)
