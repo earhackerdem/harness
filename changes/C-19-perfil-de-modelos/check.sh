@@ -79,6 +79,9 @@ printf '{"permissions": {"allow": ["Bash(ls)"]}}\n' > "$L"; cp "$L" "$T/local.ok
 chmod 500 "$P/.claude"; out=$(mp economy); rc=$?; chmod 700 "$P/.claude"
 t "AC1.10 an unwritable .claude/: exit 2, file untouched" "[ '$rc' = 2 ] && cmp -s '$L' '$T/local.ok'"
 hasnt "AC1.10 … with no traceback"              "$out" "Traceback"
+mv "$L" "$T/local.held"; chmod 500 "$P/.claude"; out=$(mp economy); rc=$?; chmod 700 "$P/.claude"; mv "$T/local.held" "$L"
+t "AC1.10 … also with no file yet: exit 2"      "[ '$rc' = 2 ]"
+hasnt "AC1.10 … and no traceback"               "$out" "Traceback"
 git -C "$P" worktree add -q -b improve/x "$T/.wt-proj-x" main
 out=$(MP_CWD="$T/.wt-proj-x" mp economy); rc=$?
 t "AC1.6 from a worktree: the main checkout's file" "[ '$rc' = 0 ] && [ \"\$(key '$L' model)\" = '\"sonnet\"' ]"
