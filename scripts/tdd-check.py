@@ -24,7 +24,6 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude", "hooks"))
 try:
     import _track  # noqa: E402
-    from _config import root as _config_root  # noqa: E402
 except Exception:
     _track = None
 
@@ -61,7 +60,7 @@ def main():
     except OSError:
         pass
     if active and _track:  # the mvp lane defers red before green for a change stamped **Track:** mvp, out loud (C-21)
-        ok, why = _track.relaxed(_config_root(root), os.path.join(root, active))
+        ok, why = _track.relaxed(_track.top(root), os.path.join(root, active))
         if ok:
             print(f"tdd-check: SKIPPED (track mvp): red before green is deferred for {active} ({why}). It is debt, listed in "
                   "product/debt.md at the MVP gate (make track TO=quality APPROVED_BY=…); docs/tracks.md")

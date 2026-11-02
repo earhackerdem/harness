@@ -26,7 +26,6 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude", "hooks"))
 try:
     import _track  # noqa: E402
-    from _config import root as _config_root  # noqa: E402
 except Exception:
     _track = None
 
@@ -294,7 +293,7 @@ def check(folder, stage):
     relax, why = False, ""
     if _track:
         try:
-            relax, why = _track.relaxed(_config_root(os.path.abspath(folder)), os.path.abspath(folder))
+            relax, why = _track.relaxed(_track.top(os.path.abspath(folder)), os.path.abspath(folder))
         except Exception:
             relax, why = False, ""
         if why and not relax:

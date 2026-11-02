@@ -46,9 +46,8 @@ def main():
             "- Until you know, attribute neutrally (\"it was requested\", \"the person in this session\")."
         )
     try:  # the project's lane (harness.json → track, C-21): what it relaxes is said at every start, never left to memory
-        from _config import root
-        from _track import banner
-        lane = banner(root(cwd))
+        from _track import banner, top
+        lane = banner(top(cwd))
     except Exception:
         lane = ""
     if lane:

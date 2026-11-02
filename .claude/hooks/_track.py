@@ -7,6 +7,7 @@ row in product/debt.md (written at the MVP gate). So every relaxation is in the 
 import json
 import os
 import re
+import subprocess
 
 LANES = ("mvp", "quality")
 GATES = (  # (gate, in mvp, in quality): `make track` prints the lane's column, docs/tracks.md and the track skill copy it
@@ -21,6 +22,20 @@ GATES = (  # (gate, in mvp, in quality): `make track` prints the lane's column, 
 )
 STAMP = re.compile(r"^\s*\*\*Track:\*\*\s*([A-Za-z]+)", re.M)
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def top(path):
+    """The worktree that holds `path` (its own harness.json and product/, the ones its branch commits), not the main
+    checkout's: a lane switch made on a branch lives on that branch until it merges. `path` itself without git."""
+    folder = path if os.path.isdir(path) else os.path.dirname(path) or "."
+    try:
+        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=folder, capture_output=True, text=True,
+                             timeout=5).stdout.strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    return folder
 
 
 def raw_config(root):

@@ -43,18 +43,6 @@ def design_prompt():
     return mod
 
 
-def root_of(path):
-    """The main worktree's root (harness.json and product/ live there); the path itself without git."""
-    try:
-        common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=path,
-                                capture_output=True, text=True, timeout=5).stdout.strip()
-        if common:
-            return os.path.dirname(common)
-    except Exception:
-        pass
-    return path
-
-
 def git(root, *args):
     try:
         r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=10)
@@ -306,7 +294,7 @@ def main():
     s.add_argument("--approved-by", default="")
     s.add_argument("--no-flow", default="")
     a = ap.parse_args()
-    root = os.path.abspath(a.root) if a.root else root_of(os.getcwd())
+    root = os.path.abspath(a.root) if a.root else _track.top(os.getcwd())  # this worktree's files: the switch is its branch's
     if a.cmd == "check":
         return check(root)
     if a.cmd == "set":
