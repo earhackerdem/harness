@@ -441,11 +441,14 @@ expect "AC10 hotfix fix-a" 0 hotfix fix-a -- 'hotfix/fix-a'
 printf 'h\n' > "$W/h.txt"; git -C "$W" add h.txt; git -C "$W" commit -qm "fix: h"; git -C "$W" push -q origin hotfix/fix-a 2>/dev/null
 merge_on_origin hb main hotfix/fix-a; git -C "$W" checkout -q 20.0
 ghreset
-expect "AC10 main has a hotfix nobody got → promote TO=staging refuses" 1 promote --to staging --dry-run -- 'make backmerge'
-expect "AC10 … and promote TO=main refuses" 1 promote --to main --accepted-by "Ana Gómez" --dry-run -- 'make backmerge'
+expect "AC10 main has a hotfix nobody got → promote TO=staging refuses" 1 promote --to staging -- 'make backmerge'
+expect "AC10 … and promote TO=main refuses" 1 promote --to main --accepted-by "Ana Gómez" -- 'make backmerge'
 [ "$(creates)" = 0 ] && ok "AC10 … and no PR opened" || no "AC10 … and no PR opened"
 merge_on_origin hb stage main; git -C "$W" checkout -q 20.0
-expect "AC10 back-merged to staging only → still refused, naming the dev branch" 1 promote --to staging --dry-run -- 'make backmerge' '20\.0'
+expect "AC10 back-merged to staging only → still refused, naming the dev branch" 1 promote --to staging -- 'make backmerge' 'commit(s) 20\.0 lack'
+expect "AC10 … and promote TO=main too, though staging has it" 1 promote --to main --accepted-by "Ana Gómez" -- 'make backmerge' 'commit(s) 20\.0 lack'
+[ "$(creates)" = 0 ] && ok "AC10 … and still no PR opened" || no "AC10 … and still no PR opened"
+expect "AC10 promote: a VERSION that is no version → exit 1" 1 promote --to main --accepted-by X --version nope -- 'nope'
 ghreset
 expect "AC10 backmerge then opens only the missing one" 0 backmerge -- 'pull/'
 [ "$(creates)" = 1 ] && has "$(cat "$T/gh/log")" 'pr create.*--base 20\.0.*--head backmerge/20\.0-' && ok "AC10 … main → 20.0" || no "AC10 … main → 20.0 ($(cat "$T/gh/log"))"
@@ -473,19 +476,46 @@ expect "AC11 tag --version of an existing tag → exit 1" 1 tag --version 2.1.0 
 expect "AC11 no version anywhere → exit 1 asking for it" 1 tag -- 'VERSION='
 ship VERSION 2.2.0
 expect "AC11 no fragment names one → the VERSION file" 0 tag -- 'v2\.2\.0'
+ship VERSION 5.0.0   # an untagged version in the file: the fragments below still win
 ship changelog.d/2026-11-02-b.md '- 2026-11-02 · 3.0.0 · **b**'; ship changelog.d/2026-11-02-c.md '- 2026-11-02 · 3.1.0 · **c**'
-expect "AC11 two versions in the fragments → the highest, over the file" 0 tag -- 'v3\.1\.0'
+expect "AC11 two versions in the fragments → the highest, over an untagged file" 0 tag -- 'v3\.1\.0'
 ship changelog.d/2026-11-02-d.md '- 2026-11-02 · 9.9.9 · **d**'
 printf '#!/bin/sh\nexit 1\n' > "$T/te.git/hooks/pre-receive"; chmod +x "$T/te.git/hooks/pre-receive"
-expect "AC11 the remote rejects the tag → exit 1" 1 tag -- 'v9\.9\.9'
+expect "AC11 the remote rejects the tag → exit 1, with git's own reason" 1 tag -- 'v9\.9\.9' 'remote rejected'
 git -C "$W" rev-parse -q --verify refs/tags/v9.9.9 >/dev/null && no "AC11 … and no local tag left behind" || ok "AC11 … and no local tag left behind"
 rm -f "$T/te.git/hooks/pre-receive"
+# found by the last pass: the version source order, stale candidates, prereleases, a local tag, a pre-push hook, the message
+ship changelog.d/2026-11-02-e.md '- 2026-11-02 · 10.0.0 · **e**'
+expect "AC11 VERSION= beats the fragments" 0 tag --version 10.5.0 -- 'v10\.5\.0'
+ship changelog.d/2026-11-02-f.md '- 2026-11-02 · 1.1.0 · **stale**'
+expect "AC11 a fragment and a file below the last tag are no candidates → asks" 1 tag -- 'VERSION='
+ship changelog.d/2026-11-02-g.md '- 2026-11-02 · 11.0.0-rc1 · **rc**'
+expect "AC11 a prerelease in a fragment stays a prerelease" 0 tag --dry-run -- 'as v11\.0\.0-rc1$'
+ship changelog.d/2026-11-02-h.md '- 2026-11-02 · 11.0.0 · **final**'
+expect "AC11 the final version beats its prerelease" 0 tag --dry-run -- 'as v11\.0\.0$'
+git -C "$W" tag v1 origin/main
+expect "AC11 a floating tag (v1) is not the last version" 0 tag --dry-run -- 'as v11\.0\.0$'
+git -C "$W" tag -d v1 >/dev/null
+printf '#!/bin/sh\nexit 1\n' > "$W/.git/hooks/pre-push"; chmod +x "$W/.git/hooks/pre-push"
+expect "AC11 a local pre-push hook does not hold a tag back" 0 tag --version 12.0.0 -- 'v12\.0\.0'
+[ -n "$(oref te 'refs/tags/v12.0.0' 2>/dev/null)" ] && ok "AC11 … and v12.0.0 is on origin" || no "AC11 … and v12.0.0 is on origin"
+rm -f "$W/.git/hooks/pre-push"
+git -C "$W" tag -a -m local v13.0.0 origin/main; git --git-dir="$T/te.git" update-ref -d refs/tags/v12.0.0
+git -C "$W" tag -d v12.0.0 >/dev/null
+expect "AC11 a tag only on this machine is not «nothing to tag» → says so" 1 tag -- 'v13\.0\.0.*only on this machine'
+git -C "$W" tag -d v13.0.0 >/dev/null
+ship changelog.d/2026-11-02-i.md "$(printf -- '- 2026-11-02 · 14.0.0 · **i**\n# keep this line')"
+expect "AC11 a tag from a fragment" 0 tag -- 'v14\.0\.0'
+has "$(git --git-dir="$T/te.git" for-each-ref --format='%(contents)' refs/tags/v14.0.0)" '# keep this line' && ok "AC11 a fragment line starting with # stays in the message" || no "AC11 a fragment line starting with # stays in the message"
 W="$T/plain"; expect "AC11 no branch_flow: tag exits 2 saying so" 2 tag -- 'no branch_flow'
 W="$T/rev"; has "$(mk tag VERSION=7.7.7 DRY_RUN=1)" 'v7\.7\.7' && ok "AC11 make tag VERSION=… DRY_RUN=1 reaches the script" || no "AC11 make tag VERSION=… DRY_RUN=1 reaches the script"
+out=$(cd "$W" && VERSION=7.7.7 make -s -f "$R/Makefile" tag DRY_RUN=1 2>&1)
+has "$out" 'v7\.7\.7' && no "AC11 a VERSION exported in the shell is not the tag ($out)" || ok "AC11 a VERSION exported in the shell is not the tag"
 # ---------------------------------------------------------------- AC12 — written, with the choice explained
 DOC="$R/docs/branch-flow.md"
 t "AC12 the doc: the one flow, what it took from Gitflow and what not" "( for k in 'What it takes from Gitflow' gitflow-workflow legacy 'make tag' 'support/' 'release/' 'feature/' 'hotfix/'; do grep -q -- \"\$k\" '$DOC' || exit 1; done )"
 t "AC12 the doc offers no model" "! grep -q '\"model\"' '$DOC'"
+t "AC12 the doc warns about linear history and says where a fragment's version goes" "grep -q 'linear history' '$DOC' && grep -q '· 1.4.0 ·' '$DOC' && grep -q 'x.y.z' '$R/changelog.d/README.md'"
 t "AC12 the skill has make tag and no model" "grep -q 'make tag' '$K/promote/SKILL.md' && ! grep -qi 'model' '$K/promote/SKILL.md'"
 t "AC12 research: the page, the plugin and Saúl's decision, dated" "( for k in gitflow-workflow 'git flow init' 'historical purposes' 'toma lo mejor de GitFlow' 2026-11-02; do grep -q -- \"\$k\" '$R/memory/research/branch-flows.md' || exit 1; done )"
 t "AC12 AGENTS.md and epe-3-execute name feature/" "grep -q 'feature/' '$R/AGENTS.md' && grep -q 'feature/' '$K/epe-3-execute/SKILL.md'"
