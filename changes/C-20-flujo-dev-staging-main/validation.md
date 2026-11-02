@@ -146,7 +146,65 @@ dependency — git only, as before.
 | AC8.4 | zero-many | AGENTS.md, skills README, `docs/epe-cycle.md`, `VERSION`, `harness.json`, `changelog.d/`, `memory/meta-improvements/` | each names the flow; 0.4.9 in both; fragment and meta `applied` | PASS | validation/check.txt |
 Not applicable: invalid — documents people read; interruption — nothing runs; permission — no roles.
 
+### AC9 — Two models, one key
+1. Read `docs/branch-flow.md § Which model`.
+- [ ] You can tell which of the three options your project needs, and why Gitflow is not the default.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC9.1 | happy | the gitflow fixture: `status`; `base` on `feature/x`, `hotfix/y`, `release/1.4.0` | exit 0 with `develop → release/* → main`; `develop`; `main`; `main` | pending | validation/check.txt |
+| AC9.2 | invalid | `model: "trunk"`; `staging` under `gitflow`; no `staging` under `environments` | exit 2 naming `branch_flow.model`, `branch_flow.staging`, `branch_flow.staging` | pending | validation/check.txt |
+| AC9.3 | zero-many | no `model` key | `environments`: `status` prints `20.0 → stage → main` | pending | validation/check.txt |
+| AC9.4 | permission | supervised: a push to `develop`, `main`, `release/1.4.0`, `feature/x` | three «BLOCKED», `feature/x` exit 0 | pending | validation/check.txt |
+| AC9.5 | dependency | `orchestrate.sh deny` with the fixture | lists `git push * develop` and `git push * release/*` | pending | validation/check.txt |
+Not applicable: boundary — a model is one of two words; interruption — reading the config writes nothing.
+
+### AC10 — The release branch is the staging stage, with the same gate
+1. Read the G lines of `validation/check.txt`, and the «G body».
+- [ ] You see `release/1.4.0 → main` with the notes, the acceptance and `Version: 1.4.0`.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC10.1 | happy | `promote --to staging --version 1.4.0`, validation ready, check green | `release/1.4.0` on origin at `origin/develop`'s SHA, 0 `pr create` | pending | validation/check.txt |
+| AC10.2 | invalid | a `pending` validation; a failing check; no version; `--version 1.4` | exit 1 each, naming `C-2-b`, `test ! -f`, `VERSION`, `1.4`; no `release/*` on origin | pending | validation/check.txt |
+| AC10.3 | state | a release already open; `main` with a commit `develop` lacks | exit 1 «is open»; exit 1 «backmerge»; no second branch | pending | validation/check.txt |
+| AC10.4 | happy | a fix on the release, `promote --to main --accepted-by "Ana Gómez"` at its head | `--base main --head release/1.4.0`; body `Accepted in staging by Ana Gómez`, `Tested SHA: <head>`, `Version: 1.4.0`, the fragment | pending | validation/check.txt |
+| AC10.5 | permission | no `--accepted-by` | exit 1 «only a person»; 0 `pr create` | pending | validation/check.txt |
+| AC10.6 | zero-many | no release open; several open without a version; no new fragment | exit 1 «make promote TO=staging»; exit 1 naming both; exit 1 `changelog.d/` | pending | validation/check.txt |
+| AC10.7 | dependency | a checkout not at the release's head; a failing check at it | exit 1 `git switch`; exit 1 «check failed»; 0 `pr create` | pending | validation/check.txt |
+| AC10.8 | interruption | the release merged, its fix not on `develop`; `status`, `backmerge`, merged, `backmerge` again | exit 1 `make backmerge`; `--head backmerge/develop-`; «nothing to do» | pending | validation/check.txt |
+| AC10.9 | boundary | a hotfix merged while a release is open | `backmerge` opens one PR to `develop`, one to `release/2.0.0` | pending | validation/check.txt |
+| AC10.10 | invalid | `check-prs`: `release/1.4.0 → main` (head = tested), `develop → main`, `feature/x → release/1.4.0`, `fix/y → release/1.4.0` | «promotion»; ✗ `#2`; ✗ `#3`; no ✗ `#4` | pending | validation/check.txt |
+
+### AC11 — The version tag on main, in both models
+1. Read the T lines of `validation/check.txt`.
+- [ ] You see `v1.4.0` created with its notes, and every refusal.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC11.1 | happy | `tag` after a release merged, no `VERSION` (gitflow: from `release/1.4.0`) | annotated `v1.4.0` on origin at `origin/main`, message holds the fragment | pending | validation/check.txt |
+| AC11.2 | state | `tag` again; `tag --version 1.4.0` after new commits | exit 0 «nothing to tag»; exit 1 «exists» | pending | validation/check.txt |
+| AC11.3 | invalid | `--version nope`; no version anywhere | exit 1 `nope`; exit 1 `VERSION=` | pending | validation/check.txt |
+| AC11.4 | boundary | `environments`: a fragment with `· 2.1.0 ·`; then a `VERSION` file with `2.2.0`; then both a `· 3.0.0 ·` and a `· 3.1.0 ·` | `v2.1.0`; `v2.2.0`; `v3.1.0` | pending | validation/check.txt |
+| AC11.5 | zero-many | `--dry-run`; no `branch_flow` | prints `v…`, no tag on origin; exit 2 «no branch_flow» | pending | validation/check.txt |
+| AC11.6 | dependency | origin rejects the push (a read-only remote) | exit 1, and no local tag left behind | pending | validation/check.txt |
+| AC11.7 | happy | `status` with commits on `main` since the tag | names the tag and the count, `make tag`, and that note alone keeps exit 0 | pending | validation/check.txt |
+Not applicable: interruption — a tag and its push are one step, and AC11.6 covers the failed push; permission — who may push tags
+is the remote's.
+
+### AC12 — Written, with the choice explained
+1. Open `docs/branch-flow.md`.
+- [ ] You find both variants, when to use each, the «legacy» warning and what was left out of Gitflow.
+
+| Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
+|---|---|---|---|---|---|
+| AC12.1 | happy | grep the doc, the skill, the research note, AGENTS.md and `epe-3-execute` | `model`, `gitflow`, `environments`, `legacy`, `make tag`, `support/`; `git flow`, `2026-11-02`; `feature/` | pending | validation/check.txt |
+| AC12.2 | invalid | `git diff origin/main... \| grep -iE` over the known client names | 0 lines | pending | validation/check.txt |
+Not applicable: boundary — documents people read; zero-many — one doc; interruption — nothing runs; permission — no roles;
+dependency — the sources are dated, not fetched by the check.
+
 ## What it does NOT do yet
-- It does not deploy, tag or publish a release: the promotion PR is where it stops; merging stays a person's.
+- It does not deploy or publish a release: the promotion PR is where it stops; merging stays a person's. `make tag` tags `main`
+  once a person has merged.
 - It does not set branch protection on the remote: `docs/branch-flow.md` says how, in the remote's own settings.
 - It does not prove someone looked at staging: it records the name given and the SHA accepted, where the merger reads them.
