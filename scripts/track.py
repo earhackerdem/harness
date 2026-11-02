@@ -23,6 +23,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), ".claude", "hooks"))
+import _config  # noqa: E402
 import _track  # noqa: E402
 
 STORY_AC = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|#{1,6}\s+)AC(\d+)\b", re.M)
@@ -176,12 +177,11 @@ def check(root):
         if flow is None:
             problems.append("no branch_flow in harness.json: the quality lane runs dev → staging → main (C-20, "
                             "docs/branch-flow.md); NO_FLOW was the way to skip it at the switch")
-        elif not isinstance(flow, dict) or not all(isinstance(flow.get(k), str) and flow.get(k).strip()
-                                                   for k in ("dev", "staging", "main")):
-            problems.append("branch_flow must be an object {\"dev\": …, \"staging\": …, \"main\": …, \"checks\": […]} (C-20)")
-        elif not isinstance(flow.get("checks"), list):
+        elif _config.flow_problems(flow):
+            problems += _config.flow_problems(flow)
+        elif "checks" not in flow:
             problems.append("branch_flow has no checks: declare the commands that run your suites before staging "
-                            "([] declares none; C-20's make promote refuses until then)")
+                            "([] declares none; make promote TO=staging refuses until then)")
         owed = _track.open_debt(root)
         if owed:
             warnings.append("%d MVP debt row(s) open in product/debt.md: %s; each is paid by a change that writes its tests"
@@ -277,6 +277,11 @@ def set_lane(root, to, by, no_flow):
             note.append("branch_flow kept")
         else:
             raw["branch_flow"] = {"dev": "dev", "staging": "staging", "main": default_branch(root)}
+            bad = _config.flow_problems(raw["branch_flow"])
+            if bad:  # nothing is written: a flow make flow would refuse is no flow
+                print("✗ %s (your default branch is «%s»). Write branch_flow in harness.json with your branch names "
+                      "(docs/branch-flow.md), or pass NO_FLOW=\"<reason>\", then run this again"
+                      % ("; ".join(bad), raw["branch_flow"]["main"])); return 1
             note.append("branch_flow added (dev, staging, %s; no checks yet)" % raw["branch_flow"]["main"])
     elif current == to:
         note.append("lane chosen by hand in harness.json, recorded")

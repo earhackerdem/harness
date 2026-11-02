@@ -102,5 +102,11 @@ meta-improvement in `applied`.
 - **The design prompt is a deterministic script, not a skill**: generated from the PRD so it never drifts from it; the skill
   decides when to run it. The Claude Artifact is a hosted copy of the committed HTML, published only if the person accepts
   (product-discovery's rule: the repo file is the source of truth).
-- **C-20 is not in `main`** (PR #14 open): the quality lane's branch flow depends on it. `track.py` writes and checks the
-  `branch_flow` key as JSON only, so it does not import C-20's code.
+- **The quality lane runs on C-20's flow**, merged in `main` (0.4.9, PR #14): Saúl decided one main/staging/dev flow with the best
+  of Gitflow (`docs/branch-flow.md`). `track-check` and the switch use that flow's own validator (`_config.flow_problems`), and
+  what the switch writes was run through `make flow` and `make promote DRY_RUN=1`.
+
+### Notes — decisions by Saúl Pérez (author)
+- **2026-11-02, literal: «MVP con pruebas de caso feliz».** The mvp lane keeps the agent-run happy case of each criterion; it defers
+  red before green and the six break categories. This closes the assumption above («what MVP relaxes is the test gates only»),
+  which the first report left for him to confirm.

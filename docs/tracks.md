@@ -21,6 +21,9 @@ For a project of any stack that wants to say, once and on the record, how fast a
 | NFR budget (`product/technical-brief.md`) | recorded | proven: each exploration cites it |
 | review and a human merge | on | on |
 
+**The MVP has happy-case tests.** Saúl Pérez's decision (2026-11-02): «MVP con pruebas de caso feliz». The agent runs the happy
+case of each criterion; the red-before-green discipline and the break categories are what wait for the MVP gate.
+
 **What MVP relaxes is the test gates, nothing else, and never quietly.**
 - A gate relaxes only for a change whose `story.md` says `**Track:** mvp`. `make epe-new` writes that line from `harness.json`,
   so the relaxation is in the diff of every PR.
@@ -45,8 +48,10 @@ For a project of any stack that wants to say, once and on the record, how fast a
 ## The MVP gate, and what the switch does
 `make track TO=quality APPROVED_BY="<name>"`:
 - writes `track: quality` in `harness.json`;
-- adds `branch_flow` with `dev`, `staging` and the default branch, and no `checks`, so C-20's `make promote TO=staging` refuses
-  until the project declares its suites. It keeps a `branch_flow` that exists. `NO_FLOW="<reason>"` skips it, on the record;
+- adds `branch_flow` with `dev`, `staging` and the default branch, and no `checks`, so `make promote TO=staging` refuses
+  until the project declares its suites. It keeps a `branch_flow` that exists. `NO_FLOW="<reason>"` skips it, on the record. A
+  default branch already called `dev` or `staging` is not a valid flow: it refuses, writes nothing, and asks you to write
+  `branch_flow` with your own names;
 - lists every change stamped mvp in `product/debt.md`, with its criteria, `open`;
 - appends a row to `product/track.md`: date, from, to, who approved, the commit;
 - creates and pushes nothing. It prints the branch commands for the person to run, or to approve.
@@ -76,8 +81,15 @@ The same PRD (stories, criteria, NFRs) and tech brief, then the full EPE cycle:
 - execution runs red before green and the agent-run validation with the six break categories (docs/validation.md);
 - change PRs go to dev and promotion PRs to staging and main (`/promote`, `docs/branch-flow.md`).
 
-`make track-check` asks for `harness.json → tests`, an NFR budget row, and `branch_flow` with its `checks`.
-`branch_flow` comes from C-20; until C-20 is merged in the harness you run, the quality lane names the key and cannot use it.
+`make track-check` asks for `harness.json → tests`, an NFR budget row, and `branch_flow` with its `checks`. There is one flow,
+main/staging/dev (`docs/branch-flow.md`):
+1. Create the `dev` and `staging` branches once, as the switch prints.
+2. `make flow` validates what the switch wrote and shows what waits at each stage.
+3. Declare `branch_flow.checks`; until then, `make promote TO=staging` refuses.
+4. `make promote TO=staging` then runs each change's validation and your suites. `DRY_RUN=1` prints the PR body without opening it.
+
+**Open debt travels with the promotion.** A change that still owes its break cases passes the gate, and the promotion's body says
+`deferred (track mvp …)` next to it. Once its debt row says `paid by <change>`, that change needs its cases to be promoted.
 
 ## Boring technology, BMAD-style
 `/product-tech-brief` always asks first what the team already runs, and an existing stack wins. Without one, it proposes 2-3

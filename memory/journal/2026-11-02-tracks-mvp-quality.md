@@ -40,4 +40,16 @@ The other telling one: D19 quoted the orchestrator's «nunca a escondidas» as S
 
 One slip, declared in `evidence.md`: one shell write on `validation.md`.
 
-Result: 252/252 on macOS, 160 WRONG on 0.4.7. The other checks are unchanged (C-10, C-12 and C-13 were already red on `main`).
+Result of the first delivery: 252/252 on macOS, 160 WRONG on 0.4.7.
+
+**Merged with `main` at 0.4.9 (C-19, C-20), same day.** Saúl decided one main/staging/dev flow, with no `branch_flow.model`, and
+«MVP con pruebas de caso feliz», which D19 now records. Running the switch against the real flow in a temp repo (`make flow`,
+`make promote DRY_RUN=1`) found two things no merge conflict shows:
+- the promotion's body said «validation.md ready» for a change that still owes its break cases, which hides the debt in the very PR
+  a person reviews; it now says `deferred (track mvp …)`;
+- a default branch called `dev` wrote a flow that `make flow` refuses; the switch now uses the flow's own validator and writes
+  nothing.
+
+I also corrected myself. I had reported C-10, C-12 and C-13 as failing, and repeated an inbox note saying so. They take
+`.claude/hooks` as their argument, and I passed `.`. With the right argument all three pass, so the note is closed with that
+correction.

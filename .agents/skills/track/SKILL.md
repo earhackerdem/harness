@@ -23,6 +23,8 @@ sources: [docs/tracks.md](../../../docs/tracks.md).
 
 `make track` prints this for the project's lane; `make track-check` says what the lane still lacks.
 
+Saúl Pérez's decision (2026-11-02): «MVP con pruebas de caso feliz». The agent runs the happy case of each criterion in mvp.
+
 ## Choosing (ask once, with the trade-off in one line)
 - **mvp** when the question is «is this the right product?»: a stakeholder must click something before anyone invests in
   quality. Fast, and honest about it: what it does not test is listed, not forgotten.
@@ -49,20 +51,23 @@ Record it: `make track TO=mvp` or `make track TO=quality` (a ledger row in `prod
    loud. A change that should be tested anyway removes its stamp: nothing forbids more quality.
 6. **The MVP gate.** The stakeholder approves the MVP. Then **a person** runs
    `make track TO=quality APPROVED_BY="<their name>"` (or gives their name for this approval). It writes `track: quality`, adds
-   `branch_flow` (`dev`, `staging`, the default branch; no `checks` yet, so C-20's promote asks for them) unless the project has
-   one or passes `NO_FLOW="<reason>"`, lists every mvp change in `product/debt.md` (`open`), and appends the ledger row with the
+   `branch_flow` (`dev`, `staging`, the default branch; no `checks` yet, so `make promote TO=staging` asks for them) unless the
+   project has one or passes `NO_FLOW="<reason>"` (a default branch already called `dev` or `staging` is refused: write
+   `branch_flow` with your names), lists every mvp change in `product/debt.md` (`open`), and appends the ledger row with the
    name and the commit. It creates and pushes nothing: it prints the branch commands. **«MVP approved» is never delegated**: no
    agent writes `APPROVED_BY` with a name the person did not give for this approval, not even under `/epe-autopilot`, and
    `APPROVED_BY` counts only on make's command line (a name exported by the shell is refused).
-7. After the gate: create the stage branches (with the person's go-ahead), declare `branch_flow.checks`, fill
+7. After the gate: create the stage branches (with the person's go-ahead), run `make flow`, declare `branch_flow.checks`, fill
    `harness.json → tests`, and pay the debt: each open row is a quality change that writes the tests of that change's criteria
    red → green and the break categories of its `validation.md`, then sets the row to `paid by <change>`.
 
 ## The Quality lane
 The same PRD (stories, criteria, NFRs) and tech brief, then the full cycle: `/epe-1-explore` starts from the NFR budget,
 `/epe-2-plan` with `test→impl` for code tickets, `/epe-3-execute` with red before green (`make tdd-check`) and the agent-run
-validation with the six break categories (C-18), change PRs to dev and promotions to staging and main (`/promote`, C-20).
+validation with the six break categories (C-18), change PRs to dev, then `make promote TO=staging` and `make promote TO=main`
+(`/promote`, the one main/staging/dev flow of `docs/branch-flow.md`).
 `make track-check` asks for `harness.json → tests`, an NFR budget row, `branch_flow` with its `checks`, and lists open MVP debt.
+A promotion's body says `deferred (track mvp …)` next to a change that still owes its break cases.
 
 ## Rules
 - Any stack. Nothing here assumes a language: the lane changes gates, the stack comes from `/product-tech-brief`.

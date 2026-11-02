@@ -26,8 +26,9 @@ Empirical, not remembered:
   forbids.
 - **[VERIFIED] `make validation-check` over a validation.md with only happy cases** prints one «✗ AC1: boundary — no case and no
   «Not applicable…»» per category, six per criterion, and «NOT ready» (`validation-check.py:322-324`).
-- **[VERIFIED] baseline of every change check on `main`**: C-11, C-14 to C-18 green; C-10 (6 WRONG), C-12 (6), C-13 (4) red before
-  this change, already recorded by C-19 (`memory/inbox/2026-11-02-old-checks-red-on-main.md` on PR #13). C-21 must not add a red.
+- **[VERIFIED] baseline of every change check on `main`**: C-11 and C-14 to C-18 green. C-21 must not add a failure.
+- **Corrected 2026-11-02:** this baseline first listed three more checks as failing. They take the hooks folder as their argument
+  (`check.sh .claude/hooks`), and I had passed `.`; with the right argument C-10, C-12 and C-13 pass 11, 9 and 6.
 
 ## 3. Citer inventory
 - The «criteria at the story, not in the PRD» rule: `product-prd/SKILL.md:28-29`, `product-prd/template.md § 4`,
