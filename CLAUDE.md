@@ -49,3 +49,5 @@ Everything another person or session needs to read goes to the repo's `memory/`.
 `cold-reader` (one section, no context: where it stumbles) and `dod-checker` (checklist against artifact). Their
 results are hypotheses the writer verifies, never the close. `tester` and `implementer` execute one development task
 each side of the barrier (`/epe-3-execute`); you re-run red and green yourself and you commit, they don't.
+`browser-runner` (`model: haiku`) only runs browser or Playwright steps already written and reports what it saw; you look at
+every screenshot and write the result. The optional model profile for this machine: `make model-profile` (docs/models.md).

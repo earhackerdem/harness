@@ -136,15 +136,15 @@ and do the improvement upstream and bring it in before the next phase or story. 
 ```
 harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter)
 AGENTS.md             these rules (single source) · CLAUDE.md, .cursor/, .github/, .agents/rules/: per-IDE bridges (docs/ides.md)
-Makefile              recipes: doctor · profile · epe-new · epe-status · tdd-check · validation-check · orchestrate · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board
+Makefile              recipes: doctor · profile · model-profile · epe-new · epe-status · tdd-check · validation-check · orchestrate · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board
 .agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-orchestrator · epe-memory · session-retro · produce-content · product-* · codebase-context
 .claude/skills/       only symlinks to .agents/skills/* (make skills-link)
 .claude/hooks/        profile · session-guard · inbox · gate-plan · guard-tests · guard-commands · guard-git-add · guard-review-brief · lint · check-journal · memory-compaction · skill-nudge
-.claude/agents/       cold-reader (where a reader without context stumbles) · dod-checker (checklist against artifact) · tester · implementer (development tasks, see epe-3-execute)
+.claude/agents/       cold-reader (where a reader without context stumbles) · dod-checker (checklist against artifact) · tester · implementer (development tasks, see epe-3-execute) · browser-runner (written browser steps, Haiku; docs/models.md)
 memory/               README · decisions/ · research/ · inbox/ · closed/ · meta-improvements/ · journal/ (one file per record)
 changes/              one change folder per change (story → exploration → plan → tasks → evidence → validation)
 product/              optional: brief · prd · technical-brief (stack, NFR budget); make product-init
-docs/                 epe-cycle · validation · memory · ides · flavors · engines · brownfield · updating · board
+docs/                 epe-cycle · validation · models · memory · ides · flavors · engines · brownfield · updating · board
 scripts/              what the Makefile runs
 ```
 

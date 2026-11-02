@@ -94,14 +94,17 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
       the `Fixture:`, and screenshots of real data are masked as `Masking:` says before they are committed. Give the
       script a smoke run against a state known to be good before believing its failures (on the first real run the
       first ones were the script's). A screenshot per case, and **look at every screenshot**: a DOM assertion is not
-      what the eye sees (two of that run's four defects were seen only there).
+      what the eye sees (two of that run's four defects were seen only there). The clicks themselves can go to the
+      `browser-runner` agent (Haiku); you still look at every screenshot and write `Agent result` yourself. Give it
+      the rows, the `Run:` command or the written steps, `Ready when:` and the folder; it reports what it saw per
+      case (Haiku running written steps is not measured yet: docs/models.md).
    c. Write each row's result and evidence: `PASS`; a defect inside the plan gets a red test (as the task's Execution
       says: under `test→impl` the tester writes it from the case row, never from the code), the fix and a re-run →
       `FIXED <commit>`; one that needs human judgment (scope, product, a decision) → `ESCALATED <where>`, then stop
       and ask. Never edit `Expected` to match what happened; if the criterion itself was wrong, `(revised: <reason>)`
       in the cell and in the PR.
    d. Then try to break it beyond the table: odd data, back/forward, phone width, console errors, what the table
-      excused. Each attempt becomes a row.
+      excused. Each attempt becomes a row. You choose the attempts; once written, `browser-runner` can run them.
    e. `make validation-check` → ready, and only then `validation.md` goes to the human. No browser tool and no
       Playwright at hand: those cases are `ESCALATED` with that reason, said in `evidence.md` and in the wrap-up, never
       skipped silently. (Measured in GlobalHealth, 2026-10-20: the pass was skipped after an apply because it lived in

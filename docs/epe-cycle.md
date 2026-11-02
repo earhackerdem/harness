@@ -46,6 +46,9 @@ gate and fixer, archives, and reports the assumptions to veto. Step 7 and the me
 worktree, with a forbidden list taken from `harness.json`. It waits with a heartbeat (every wait returns within 15 min:
 FINISHED, STALLED or HEARTBEAT), reads progress as a few lines, and verifies each PR before reporting.
 
+**Which model** runs all this is yours, not the project's: `make model-profile MODELS=economy` (Sonnet + Opus advisor, on this
+machine only), with the measured numbers and what is still unmeasured in docs/models.md.
+
 ## Guardrails (they don't depend on anyone remembering)
 - `supervised` profile (`make profile`): without an approved plan, `code` isn't edited; push to protected branches,
   force and merge are blocked. `autonomous` profile: the same ones warn.
