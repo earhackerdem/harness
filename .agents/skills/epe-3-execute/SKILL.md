@@ -39,7 +39,9 @@ against 25 % generated independently (https://arxiv.org/abs/2607.05139, 2026-07-
 ## Per-task cycle (tasks.md rules)
 1. Implement the vertical increment (model → interface → criterion test; or section → sources → cold reader).
 2. Run the criterion's test; fix until green. **Truly green** = zero failures, zero errors in the log, zero skipped
-   tests; report the numbers.
+   tests; report the numbers. A change whose story says `**Track:** mvp` (`/track`) runs the happy case of each
+   criterion instead; `make tdd-check` prints `SKIPPED (track mvp)` and `make validation-check` lists the break
+   categories as deferred: copy both lines into `evidence.md` and the PR, so the debt is read, not inferred.
 3. Tick `[x]` in `tasks.md`. Small commit with the house prefix (`AGENTS.md`).
 4. Re-run the plan's **citer inventory** when closing each task: fixes debut their own regressions.
 

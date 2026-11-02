@@ -78,7 +78,7 @@ Four claims of the first pass were corrected (marked ✎).
   `changes/_archive/panel-tablero-por-commit/pase/agente-resultado.md` and `evidence.md` § «Validación ejecutada por el agente»;
   the orchestrator's summary to C-18 · consulted 2026-11-01
 - **Confidence:** [VERIFIED] on the files for the numbers, defects, timings and the script's own failures; the list of four
-  gaps NOT VERIFIED (above). The repository is private (DIC Consultores), so readers outside it cannot re-check. One run, one
+  gaps NOT VERIFIED (above). The repository is private, so readers outside it cannot re-check. One run, one
   project, one session: a first measurement, not a rate.
 - **Re-check if:** a second project runs the method; the numbers of a run with `Fixture:`/`Masking:` from the start.
 

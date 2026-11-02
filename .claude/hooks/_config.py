@@ -31,6 +31,9 @@ Keys:
   lint               true/false: PostToolUse lint.py (py_compile, json, xml, bash -n)
   browser_hosts      extra hosts the browser tools may navigate to (guard-browser.py), besides localhost,
                      127.0.0.1, [::1], *.localhost and *.test; "host" exact or ".domain" with its subdomains
+  track              optional "mvp" | "quality": the project's lane (_track.py, scripts/track.py, docs/tracks.md). mvp defers
+                     red before green and validation's break categories for changes stamped `**Track:** mvp`; the switch
+                     to quality is a person's (make track TO=quality APPROVED_BY=…). Absent, nothing changes (C-21)
 """
 import fnmatch
 import functools

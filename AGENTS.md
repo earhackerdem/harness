@@ -64,13 +64,22 @@ data behind it): the elicitation interview — data catalogs, attributes, relati
 simplification**, closed by a **navigable mock prototype** the stakeholder validates by clicking (its glossary is
 the source of names everywhere else; the matrix is inherited by every change like the NFR budget);
 **`brief.md`** (one page: problem, audience, measurable outcomes, constraints, out of scope);
-**`prd.md`** only when *more than one person must agree on what the product is, or more than one epic must not diverge*
-(technology-agnostic, `FR-###`/`NFR-###`, epics with their stories); **`technical-brief.md`**, which decides *with what*
+**`prd.md`** only when *more than one person must agree on what the product is, or more than one epic must not diverge*,
+or always, when the project picked a lane (below) (technology-agnostic, `FR-###`/`NFR-###`, epics with their stories); **`technical-brief.md`**, which decides *with what*
 and *how well*: it asks **first** whether a team exists and what stack it already uses (an existing stack wins), proposes
 candidates only otherwise, and fixes the **NFR budget** as measurable statements that every change's exploration
 inherits. Stack and platform choices land as ADRs in `memory/decisions/`. Stories carry an `Origin:` line. Existing
 codebases enter with `/codebase-context`: verify conventions into the block below, never document the system
 (`docs/brownfield.md`).
+
+**Two lanes, for any stack** (`harness.json → track`, `/track`, `docs/tracks.md`; without the key, everything as above).
+**`mvp`**: near-waterfall and fast — discovery, the mock (a committed HTML, offered as a Claude Artifact, and
+`make design-prompt` for other AI design tools, generated from the PRD), a PRD with stories, Given/When/Then criteria and
+NFRs, the tech brief biased to boring technology, then build with the **test gates deferred out loud** for each change
+stamped `**Track:** mvp` (`make tdd-check` says SKIPPED, `make validation-check` lists the break categories as deferred).
+**`quality`**: the same PRD, the full cycle with red before green, the agent-run validation and dev → staging → main
+(`branch_flow`). The switch mvp → quality is the **MVP gate**: `make track TO=quality APPROVED_BY="<name>"`, a person's,
+never delegated; it records a row in `product/track.md` and the deferred work in `product/debt.md` (D19).
 
 <!-- harness:context -->
 <!-- /codebase-context writes the verified context of an existing codebase here: frozen paths, conventions that differ from defaults, pitfalls, where work lands. Empty in a greenfield project. -->
@@ -137,7 +146,7 @@ and do the improvement upstream and bring it in before the next phase or story. 
 
 ## Repo map
 ```
-harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter)
+harness.json          configuration: harness_version, flavor, engine (epe | openspec), plan_file, code (gated paths), tests (barrier paths), protected branches, blocked commands, skill hints, python (lint's interpreter), track (mvp | quality)
 AGENTS.md             these rules (single source) · CLAUDE.md, .cursor/, .github/, .agents/rules/: per-IDE bridges (docs/ides.md)
 Makefile              recipes: doctor · profile · model-profile · epe-new · epe-status · tdd-check · validation-check · orchestrate · inbox · closed · changelog · decision-next · memory-migrate · memory-check · retro · check-prs · worktrees · new · adopt · engine-openspec · harness-status · harness-update · harness-harvest · install-hooks · board
 .agents/skills/       ALL the skills (agentskills.io standard): triage · epe-0…6 · epe-autopilot · epe-orchestrator · epe-memory · session-retro · produce-content · product-* · codebase-context
@@ -156,6 +165,7 @@ scripts/              what the Makefile runs
 |---|---|
 | a new request, before anything: which rung does it need? | `triage` (one message, no files) |
 | defining the product before the first story | `product-discovery` (data products: catalogs, roles, mock prototype) → `product-brief` → `product-prd` (only if needed) → `product-tech-brief` |
+| choosing how fast and how safe a project goes: MVP (tests deferred out loud until a person approves it) or Quality | `track` (`make track · track-check · design-prompt`) |
 | an existing codebase (brownfield, monorepo, multirepo) | `codebase-context`, then `epe-0-new` for one bounded change |
 | any new story or brief | `epe-0-new` → `epe-1-explore` → `epe-2-plan` → `epe-3-execute` |
 | writing content for an audience (content flavor) | `produce-content` (inside explore and execute) |

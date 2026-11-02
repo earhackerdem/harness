@@ -363,7 +363,7 @@ import ast, sys
 tree = ast.parse(open(sys.argv[1], encoding='utf-8').read())
 mods = {a.name.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
 mods |= {n.module.split('.')[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
-sys.exit(0 if mods <= {'argparse', 'os', 're', 'subprocess', 'sys'} else 1)
+sys.exit(0 if mods <= {'argparse', 'os', 're', 'subprocess', 'sys', '_track', '_config'} else 1)  # + the harness's own hooks modules, stdlib-only too (C-21: the lane)
 PY"
 t "AC6 the gate parses with the python 3.8 grammar"      "python3 -c \"import ast,sys; ast.parse(open('$G',encoding='utf-8').read(), feature_version=(3, 8))\""
 [ -x /usr/bin/python3 ] && { out=$(cd "$T" && /usr/bin/python3 "$G" "$C" 2>&1) && ok "AC6 runs on the system python ($(/usr/bin/python3 -V 2>&1))" || no "AC6 runs on the system python ($out)"; }

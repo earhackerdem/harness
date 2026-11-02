@@ -363,7 +363,9 @@ def suite_gate(st_at, found, src, src_name, sha):
         if r.returncode != 0:
             bad.append(f"  ✗ {c}: {last or 'validation-check exit ' + str(r.returncode)}")
         else:
-            gate.append(f"- `{name}` — validation.md ready (`make validation-check`)")
+            deferred = next((l for l in r.stdout.splitlines() if "deferred (track mvp" in l), "")  # C-21: said in the PR
+            gate.append(f"- `{name}` — validation.md ready (`make validation-check`)"
+                        + (f"; **{deferred.lstrip('⚠ ').strip()}**" if deferred else ""))
     if bad:
         raise Refused("the validation of a change this promotion brings is not ready (make validation-check CHANGE=…):\n"
                       + "\n".join(bad))

@@ -30,9 +30,13 @@ typo costs as much credibility as code without a story.
 | **codebase-context** | an existing codebase and `AGENTS.md` has no filled context block (`harness.json → code` empty, `make adopt` just ran) | `/codebase-context`, then one bounded change |
 
 5. Development flavor, rung **change** or above: add the **Execution hint** the plan will have to confirm:
-   `test→impl` if the change touches `code` and will have a test; `single` for config/docs; `parallel` never from
-   triage (it needs the plan's interface contract).
+   `test→impl` if the change touches `code` and will have a test; `single` for config/docs;
+   under track mvp always `single` (its red is deferred); `parallel` never from triage (it needs the plan's interface contract).
 6. At most **two** open questions, only if the rung depends on the answer. Otherwise assume and say so.
+7. **The lane** (`harness.json → track`, `/track`): with a lane, the `Track:` line repeats it (a change under mvp gets
+   its test gates deferred out loud). Without one, and only at rung **brief** or **PRD**, one of the open questions is
+   «MVP or Quality? MVP: a mock and a PRD fast, tests deferred until a person approves the MVP. Quality: the full cycle,
+   TDD, dev → staging → main.» Below those rungs, or in the content flavor: `n/a` (no lane is today's harness).
 
 With `engine: openspec` the **change** rung's next command is still `make epe-new SLUG=<id>` (it runs
 `openspec new change`), followed by `/opsx:propose` or `/epe-1-explore`.
@@ -42,6 +46,7 @@ With `engine: openspec` the **change** rung's next command is still `make epe-ne
 Triage: <rung> — <one-line reason, with the signal you saw>
 Next: <command or skill, copy-pasteable>
 Execution hint: <single | test→impl | n/a>
+Track: <mvp | quality (from harness.json → track) · ask: MVP or Quality? · n/a>
 Open questions: <at most two, or none>
 ```
 If the rung is **change** or above and you then open the folder, the story's `**Triage:**` line gets
@@ -52,4 +57,4 @@ If the rung is **change** or above and you then open the folder, the story's `**
 - Lower rung wins when two fit. "nothing" is a legitimate, frequent answer.
 - Never upgrade to look thorough; never downgrade because the person is in a hurry. The reason must name a signal
   from the request or the repo, not a feeling.
-- One message. If you need more than four lines, the request needs `/epe-1-explore`, not more triage.
+- One message. If you need more than the five lines above, the request needs `/epe-1-explore`, not more triage.

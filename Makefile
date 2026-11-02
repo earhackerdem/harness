@@ -73,6 +73,20 @@ board-serve: ## Serve the board on 127.0.0.1 (PORT=8765) so card links open the 
 product-init: ## Create the optional product/ folder (brief → PRD → technical brief) with its README
 	@mkdir -p product && [ -f product/README.md ] || cp .agents/skills/product-brief/product-README.md product/README.md; echo "product/ ready: /product-brief → /product-prd (if needed) → /product-tech-brief"
 
+.PHONY: track track-check design-prompt
+# TO, APPROVED_BY and NO_FLOW reach the script through the environment ("$$VAR"), never pasted into the shell line (C-20's
+# lesson), and count only when given on make's command line: «MVP approved» is a person's gate, a name exported by the shell is
+# nobody's approval of this MVP, and an exported TO must not turn `make track` into a switch. A «$» in them is make syntax:
+# write «$$». A MAKEFLAGS exported by the shell also reads as the command line (memory/closed/, C-21 review) (C-21)
+track: ## The project's lane (harness.json → track: mvp | quality) and what it relaxes. Switch: make track TO=mvp | TO=quality APPROVED_BY="<name>" [NO_FLOW="<reason>"]
+	@to="$(if $(filter command line,$(origin TO)),$$TO)"; if [ -z "$$to" ]; then python3 scripts/track.py status; else python3 scripts/track.py set --to "$$to" --approved-by "$(if $(filter command line,$(origin APPROVED_BY)),$$APPROVED_BY)" --no-flow "$(if $(filter command line,$(origin NO_FLOW)),$$NO_FLOW)"; fi
+
+track-check: ## Is the project ready for its lane? mvp: PRD with criteria and NFRs, mock, fresh design prompt · quality: + NFR budget, tests, branch_flow
+	@python3 scripts/track.py check
+
+design-prompt: ## The mock's prompt for Claude Artifacts, v0, Lovable, Bolt, Figma Make or Stitch, from the PRD → product/design-prompt.md [PRD=…]
+	@python3 scripts/design-prompt.py $(if $(PRD),--prd "$$PRD",)
+
 ## --- memory ---
 inbox: ## The whole inbox in memory/inbox/ (the hook only shows 3)
 	@python3 scripts/inbox.py

@@ -14,10 +14,15 @@ acceptance criteria in `Given / When / Then` with concrete data. Without that, t
 Nothing above `changes/` is required. When there is a product behind the stories, optional artefacts fix intent
 — starting with `/product-discovery` (data catalogs, states, processes, roles matrix, validated with a navigable
 mock) when structured data is behind it —
-once (`make product-init`): `product/brief.md` (`/product-brief`, one page), `product/prd.md` (`/product-prd`, only when
+once (`make product-init`): `product/brief.md` (`/product-brief`, one page), `product/prd.md` (`/product-prd`, always with a lane, otherwise only when
 more than one person must agree or more than one epic must not diverge) and `product/technical-brief.md`
 (`/product-tech-brief`: team and existing stack first, then candidates, then the measurable NFR budget every change
 inherits). Stories carry an `Origin:` line. Existing codebases enter with `/codebase-context` (docs/brownfield.md).
+
+**Two lanes** (`harness.json → track`, `/track`): `mvp` builds from a mock and a PRD with criteria fast, with the test gates
+deferred out loud for each change stamped `**Track:** mvp` until a person approves the MVP (`make track TO=quality
+APPROVED_BY=…`, recorded with its debt); `quality` runs every step below in full. No key, no lane: as below. Detail:
+[tracks.md](tracks.md).
 
 ## Step by step
 1. **Open the change folder**: `make epe-new SLUG=C-01-slug` (or `/epe-0-new`). Fill in `story.md`.

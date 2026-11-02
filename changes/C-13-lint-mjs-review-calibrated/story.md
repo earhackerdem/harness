@@ -1,6 +1,6 @@
 ## C-13: `lint.py` checks `.js/.mjs` with `node --check`, and `/epe-4-review` calibrates its rounds by the diff
 
-**Origin:** odoo-harness (DIC Consultores), 2026-10-29, `memory/meta-improvements/2026-10-29-lint-mjs-y-revision-calibrada.md`
+**Origin:** odoo-harness, 2026-10-29, `memory/meta-improvements/2026-10-29-lint-mjs-y-revision-calibrada.md`
 (status: proposed). Two things seen in the adversarial review of its PR #12 and confirmed in PR #13:
 - the tooling layer gained `scripts/captura/*.mjs` and no hook saw them: a syntax error would only show when running the
   recipe; the project covered it meanwhile with `just captura-check`;
