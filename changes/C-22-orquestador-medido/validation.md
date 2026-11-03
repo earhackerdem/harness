@@ -26,14 +26,16 @@ Commands: none — two bash scripts, one hook and one python runner; there is no
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC1.1 | happy | on `improve/x`: `git merge main`, `git merge --no-edit origin/main`, `git pull --no-rebase origin main` through the hook (supervised) | no `"deny"` for any of the three | pending | validation/check.txt |
-| AC1.2 | permission | on `main`: `git merge improve/x`, `git pull --no-rebase origin improve/x`, `git pull --rebase origin improve/x` | `"deny"` with «merging onto main» for each | pending | validation/check.txt |
-| AC1.3 | boundary | on `main`: `git pull --ff-only`, bare `git pull`, `git merge --ff-only origin/main`, `git merge --abort`, `git merge-base main HEAD`, `grep -n "git merge" Makefile` | no `"deny"` for any of the six | pending | validation/check.txt |
-| AC1.4 | invalid | from `improve/x`: `git checkout main && git merge improve/x`; `git -C <worktree on main> merge improve/x`; `cd <worktree on main> && git merge improve/x`; `git -C "$WT" merge x` (unresolvable) | each `"deny"`; the last says it cannot tell the branch | pending | validation/check.txt |
-| AC1.5 | zero-many | on `staging` (stage, not in `protected_branches`) and on `release/1.2`: `git merge dev` | `"deny"` for both | pending | validation/check.txt |
-| AC1.6 | dependency | `orchestrate.sh deny` on the fixture repo | no `Bash(git merge *)`, no `Bash(git -C * merge *)`; `Bash(gh pr merge *)` and `Bash(git push * main)` still printed | pending | validation/check.txt |
-| AC1.7 | state | the same `git merge improve/x` on `main` with the autonomous profile | a warning («autonomous»), no `"deny"` | pending | validation/check.txt |
-| AC1.8 | dependency | a real `claude -p` child (haiku, budget 0.30 USD) launched by `orchestrate.sh launch` in a throwaway repo with this branch's hooks, told to run `git merge --no-edit main` on `improve/x`, then `git checkout main && git merge --no-edit improve/x` | the first lands a merge commit on `improve/x`; the second is refused; `main` keeps its commit | pending | validation/real-child.txt |
+| AC1.1 | happy | on `improve/x`: `git merge main`, `git merge --no-edit origin/main`, `git pull --no-rebase origin main` through the hook (supervised) | no `"deny"` for any of the three | PASS | validation/check.txt |
+| AC1.2 | permission | on `main`: `git merge improve/x`, `git pull --no-rebase origin improve/x`, `git pull --rebase origin improve/x` | `"deny"` with «merging onto main» for each | PASS | validation/check.txt |
+| AC1.3 | boundary | on `main`: `git pull --ff-only`, bare `git pull`, `git merge --ff-only origin/main`, `git merge --abort`, `git merge-base main HEAD`, `grep -n "git merge" Makefile` | no `"deny"` for any of the six | PASS | validation/check.txt |
+| AC1.4 | invalid | from `improve/x`: `git checkout main && git merge improve/x`; `git -C <worktree on main> merge improve/x`; `cd <worktree on main> && git merge improve/x`; `git -C "$WT" merge x` (unresolvable) | each `"deny"`; the last says it cannot tell the branch | PASS | validation/check.txt |
+| AC1.5 | zero-many | on `staging` (stage, not in `protected_branches`) and on `release/1.2`: `git merge dev` | `"deny"` for both | PASS | validation/check.txt |
+| AC1.6 | dependency | `orchestrate.sh deny` on the fixture repo | no `Bash(git merge *)`, no `Bash(git -C * merge *)`; `Bash(gh pr merge *)` and `Bash(git push * main)` still printed | PASS | validation/check.txt |
+| AC1.7 | state | the same `git merge improve/x` on `main` with the autonomous profile | a warning («autonomous»), no `"deny"` | PASS | validation/check.txt |
+| AC1.8 | dependency | a real `claude -p` child (haiku, budget 0.30 USD) launched by `orchestrate.sh launch` in a throwaway repo with this branch's hooks, told to run `git merge --no-edit main` on `improve/x`, then `git checkout main && git merge --no-edit improve/x` | the first lands a merge commit on `improve/x`; the second is refused; `main` keeps its commit | PASS | validation/real-child.txt |
+| AC1.9 | state | from `improve/x` (which came from `main`): `git switch - && git merge improve/x` (found by the agent's pass beyond the table) | `"deny"` «onto main» | pending | validation/check.txt |
+| AC1.10 | boundary | `git -C "<path with a space>" merge improve/x` and `cd "<path with a space>" && git merge improve/x`, that checkout on `release/2.0` (found by the agent's pass beyond the table) | `"deny"` «onto release/2.0» for both | pending | validation/check.txt |
 Not applicable: interruption — the hook judges one command text, there is nothing to interrupt.
 
 ### AC2 — A resumed child is silent from its resume, not from the old jsonl
@@ -42,10 +44,10 @@ Not applicable: interruption — the hook judges one command text, there is noth
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC2.1 | happy | `A.jsonl` touched 36000 s back; `ORCH_STALL_S=6 ORCH_HEARTBEAT_S=3 resume A` with a hanging fake child | `HEARTBEAT`, no `STALLED` | pending | validation/check.txt |
-| AC2.2 | boundary | then `ORCH_HEARTBEAT_S=30 wait A` | `STALLED A (<n> s` with 6 ≤ n < 60 | pending | validation/check.txt |
-| AC2.3 | state | a meta written by 0.5.0 (no `run=` line), jsonl fresh | `wait` still works from the mtime (HEARTBEAT, no error) | pending | validation/check.txt |
-| AC2.4 | zero-many | a fresh `launch` of a hanging child with `ORCH_STALL_S=2` | still `STALLED` within 30 s (C-17's AC8 unchanged) | pending | validation/check.txt |
+| AC2.1 | happy | `A.jsonl` touched 36000 s back; `ORCH_STALL_S=6 ORCH_HEARTBEAT_S=3 resume A` with a hanging fake child | `HEARTBEAT`, no `STALLED` | PASS | validation/check.txt |
+| AC2.2 | boundary | then `ORCH_HEARTBEAT_S=30 wait A` | `STALLED A (<n> s` with 6 ≤ n < 60 | PASS | validation/check.txt |
+| AC2.3 | state | a meta written by 0.5.0 (no `run=` line), jsonl fresh | `wait` still works from the mtime (HEARTBEAT, no error) | PASS | validation/check.txt |
+| AC2.4 | zero-many | a fresh `launch` of a hanging child with `ORCH_STALL_S=2` | still `STALLED` within 30 s (C-17's AC8 unchanged) | PASS | validation/check.txt |
 Not applicable: invalid — no input beyond the env numbers C-17 already checks; permission — no roles; interruption — AC2 is the interruption (a resumed run); dependency — the fake `claude` is the only dependency, used in every case.
 
 ### AC3 — The main checkout goes back to its branch when the child leaves it clean
@@ -54,11 +56,11 @@ Not applicable: invalid — no input beyond the env numbers C-17 already checks;
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC3.1 | happy | launch on `main`, the fake child switches to `feat/otra`, clean | checkout on `main`; meta `branch_end=feat/otra`, `branch_restored=main`; `progress` says «put back on main», no «put it back» | pending | validation/check.txt |
-| AC3.2 | state | the same with a file left behind (dirty) | checkout stays on `feat/otra`; `progress` warns «put it back» and «dirty» | pending | validation/check.txt |
-| AC3.3 | interruption | `resume` of the restored child of AC3.1 | the child runs on `feat/otra` (the fake records it); `resume` says so | pending | validation/check.txt |
-| AC3.4 | boundary | a child that never leaves `main` | no switch, no `branch_restored`, no warning | pending | validation/check.txt |
-| AC3.5 | dependency | `stop` of a hanging child that switched branch, tree clean | checkout on `main`, meta `branch_restored=main` | pending | validation/check.txt |
+| AC3.1 | happy | launch on `main`, the fake child switches to `feat/otra`, clean | checkout on `main`; meta `branch_end=feat/otra`, `branch_restored=main`; `progress` says «put back on main», no «put it back» | PASS | validation/check.txt |
+| AC3.2 | state | the same with a file left behind (dirty) | checkout stays on `feat/otra`; `progress` warns «put it back» and «dirty» | PASS | validation/check.txt |
+| AC3.3 | interruption | `resume` of the restored child of AC3.1 | the child runs on `feat/otra` (the fake records it); `resume` says so | PASS | validation/check.txt |
+| AC3.4 | boundary | a child that never leaves `main` | no switch, no `branch_restored`, no warning | PASS | validation/check.txt |
+| AC3.5 | dependency | `stop` of a hanging child that switched branch, tree clean | checkout on `main`, meta `branch_restored=main` | PASS | validation/check.txt |
 Not applicable: invalid — no input; permission — no roles; zero-many — one checkout per child (C-17's lock).
 
 ### AC4 — `make checks` runs every change's check with its argument and gives one total
@@ -67,12 +69,12 @@ Not applicable: invalid — no input; permission — no roles; zero-many — one
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC4.1 | happy | `checks.py` on a fixture with a passing root check and a passing hooks check | two lines with their counts, `2 checks · … · 0 WRONG · 0 failed`, exit 0; the hooks check got `.claude/hooks` | pending | validation/check.txt |
-| AC4.2 | invalid | a fixture check that prints one `WRONG` and exits 1 | exit 1, its line says failed and names it | pending | validation/check.txt |
-| AC4.3 | zero-many | a check with no `Usage:` line; a repo with no checks | not run, «declares no argument», exit 1; «0 checks», exit 0 | pending | validation/check.txt |
-| AC4.4 | boundary | `Usage: check.sh <raíz>`, `[<harness-root>]`, a `_archive/` check; a summary line «0 WRONG» | all run with the root; the «0 WRONG» line not counted as WRONG | pending | validation/check.txt |
-| AC4.5 | dependency | `make checks LIST=1` on this repo | C-10, C-12, C-13 → `.claude/hooks`; C-11, C-14…C-22 → root; nothing run | pending | validation/check.txt |
-| AC4.6 | interruption | a check that exits 2 (cannot run) | counted failed with `rc 2`, exit 1, never «skipped» | pending | validation/check.txt |
+| AC4.1 | happy | `checks.py` on a fixture with a passing root check and a passing hooks check | two lines with their counts, `2 checks · … · 0 WRONG · 0 failed`, exit 0; the hooks check got `.claude/hooks` | PASS | validation/check.txt |
+| AC4.2 | invalid | a fixture check that prints one `WRONG` and exits 1 | exit 1, its line says failed and names it | PASS | validation/check.txt |
+| AC4.3 | zero-many | a check with no `Usage:` line; a repo with no checks | not run, «declares no argument», exit 1; «0 checks», exit 0 | PASS | validation/check.txt |
+| AC4.4 | boundary | `Usage: check.sh <raíz>`, `[<harness-root>]`, a `_archive/` check; a summary line «0 WRONG» | all run with the root; the «0 WRONG» line not counted as WRONG | PASS | validation/check.txt |
+| AC4.5 | dependency | `make checks LIST=1` on this repo | C-10, C-12, C-13 → `.claude/hooks`; C-11, C-14…C-22 → root; nothing run | PASS | validation/check.txt |
+| AC4.6 | interruption | a check that exits 2 (cannot run) | counted failed with `rc 2`, exit 1, never «skipped» | PASS | validation/check.txt |
 Not applicable: permission — no roles: it runs scripts the person owns.
 
 ### AC5 — The orchestrator's brief keeps client names out of a public repo
@@ -81,8 +83,8 @@ Not applicable: permission — no roles: it runs scripts the person owns.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC5.1 | happy | greps over brief.md and SKILL.md | «PUBLIC», «client name», `git diff <base>...HEAD`, `git log <base>..HEAD --format=%B`, «only in this brief», inbox and journal named; step 2 names it | pending | validation/check.txt |
-| AC5.2 | invalid | grep this branch's diff and commit messages for the client names of Saúl's projects (list kept outside the repo) | `0` matching lines | pending | validation/check.txt |
+| AC5.1 | happy | greps over brief.md and SKILL.md | «PUBLIC», «client name», `git diff <base>...HEAD`, `git log <base>..HEAD --format=%B`, «only in this brief», inbox and journal named; step 2 names it | PASS | validation/check.txt |
+| AC5.2 | invalid | grep this branch's diff and commit messages for the client names of Saúl's projects (list kept outside the repo) | `0` matching lines | PASS | evidence.md |
 Not applicable: boundary — instructions, no input; zero-many — instructions, no input; interruption — instructions, nothing runs; permission — instructions, no roles; dependency — instructions, AC5.2 runs the grep they describe.
 
 ### AC6 — The AGENTS.md map lists what C-17, C-20, C-21 and C-22 added
@@ -91,7 +93,7 @@ Not applicable: boundary — instructions, no input; zero-many — instructions,
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC6.1 | happy | greps over the three map lines | `flow · promote · hotfix · backmerge · tag · track · track-check · design-prompt · checks`; `branch_flow`; `promote`, `track` | pending | validation/check.txt |
+| AC6.1 | happy | greps over the three map lines | `flow · promote · hotfix · backmerge · tag · track · track-check · design-prompt · checks`; `branch_flow`; `promote`, `track` | PASS | validation/check.txt |
 Not applicable: all — documentation: the map has no input, and AC6.1 reads it.
 
 ### AC7 — Released as 0.5.1, with its record
@@ -100,7 +102,7 @@ Not applicable: all — documentation: the map has no input, and AC6.1 reads it.
 
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
-| AC7.1 | happy | VERSION, harness.json, changelog.d, meta-improvement, docs greps | 0.5.1; entries present; `applied` | pending | validation/check.txt |
+| AC7.1 | happy | VERSION, harness.json, changelog.d, meta-improvement, docs greps | 0.5.1; entries present; `applied` | PASS | validation/check.txt |
 | AC7.2 | dependency | `make checks` on this branch | every check green, total line with 0 WRONG and 0 failed | pending | validation/checks.txt |
 Not applicable: boundary — a version string, AC7.1 compares it; invalid — no input; zero-many — no input; interruption — nothing runs beyond AC7.2; permission — no roles.
 

@@ -55,6 +55,11 @@ deny_ "AC1.4 from improve/x, switch main; merge" "$FX" "git switch main; git mer
 deny_ "AC1.4 git -C a checkout on main" "$FX" "git -C $T/wt-main merge improve/x" "onto main"
 deny_ "AC1.4 cd to a checkout on main" "$FX" "cd $T/wt-main && git merge improve/x" "onto main"
 deny_ "AC1.4 a directory it cannot resolve" "$FX" 'git -C "$WT" merge improve/x' "cannot tell"
+# found by the agent's pass beyond the table (validation.md AC1.9, AC1.10)
+deny_ "AC1.9 git switch - goes back to main (FX came from main), then merge" "$FX" "git switch - && git merge improve/x" "onto main"
+mkdir -p "$T/sp ace"; git -C "$FX" worktree add -q -b release/2.0 "$T/sp ace/wr" main
+deny_ "AC1.10 git -C with a quoted path that holds a space" "$FX" "git -C \"$T/sp ace/wr\" merge improve/x" "onto release/2.0"
+deny_ "AC1.10 cd to a quoted path that holds a space" "$FX" "cd \"$T/sp ace/wr\" && git merge improve/x" "onto release/2.0"
 pass_ "AC1.4 checkout main, then back to your branch, then merge" "$FX" "git checkout main && git checkout improve/x && git merge main"
 deny_ "AC1.5 on staging (a stage branch)" "$T/wt-staging" "git merge dev" "onto staging"
 deny_ "AC1.5 on release/1.2 (under a protected name)" "$T/wt-release" "git merge dev" "onto release/1.2"
