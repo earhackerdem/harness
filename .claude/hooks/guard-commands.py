@@ -146,11 +146,12 @@ def unwatched_wait(cmd, ev):
     return ""
 
 
+ARG = r"(?:\"[^\"]*\"|'[^']*'|\S+)"  # one shell word, quoted paths with spaces included
 GIT_CALL = re.compile(  # a git merge/pull/checkout/switch at the head of a segment, after env, `bash -c "`, `(`
     r"^(?:[({]\s*|(?:env|command|time|exec)\s+|[A-Za-z_]\w*=\S*\s+|(?:ba|z|da|k)?sh\s+-\w*c\s+['\"]?|eval\s+['\"]?)*"
-    r"git((?:\s+(?:-c\s+\S+|-C\s+\S+|--(?:git-dir|work-tree)(?:=|\s+)\S+|--[\w-]+(?:=\S+)?))*)\s+"
-    r"(merge|pull|checkout|switch)(?=\s|$)(.*)$")
-CD = re.compile(r"^(?:[({]\s*)?cd(?:\s+(\S+))?\s*$")
+    r"git((?:\s+(?:-c\s+" + ARG + r"|-C\s+" + ARG + r"|--(?:git-dir|work-tree)(?:=|\s+)" + ARG
+    + r"|--[\w-]+(?:=\S+)?))*)\s+(merge|pull|checkout|switch)(?=\s|$)(.*)$")
+CD = re.compile(r"^(?:[({]\s*)?cd(?:\s+(" + ARG + r"))?\s*$")
 VALUED = {"merge": {"-m", "-s", "-X", "-F", "--message", "--strategy", "--strategy-option", "--file", "--into-name",
                     "--cleanup"},
           "pull": {"-s", "-X", "-o", "--strategy", "--strategy-option", "--depth", "--deepen", "--shallow-since",
@@ -241,7 +242,7 @@ def merge_onto_protected(cmd, cfg, cwd):
             if new is None and "--detach" in rest:
                 new = ""
             if new is None:
-                pos = _positional(rest, set())
+                pos = ["-"] if "-" in rest else _positional(rest, set())  # `switch -`: back to the previous branch
                 if pos:
                     x = pos[0]
                     if x == "-":
