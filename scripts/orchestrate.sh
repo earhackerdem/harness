@@ -6,11 +6,15 @@
 #   worktree <slug> <branch> [--link <path>]...    ../.wt-<repo>-<slug> on a new <branch> from the default branch (dev under
 #                                                  harness.json → branch_flow, main for hotfix/*), with .env,
 #                                                  .claude/profile.env and each --link symlinked from the main checkout
-#   launch <cwd> <brief.md> <name>                 starts the child DETACHED in <cwd>, then waits like `wait <name>`
+#   launch <cwd> <brief.md> <name>                 starts the child DETACHED in <cwd>, then waits like `wait <name>`; when the
+#                                                  child ends with a clean tree on another branch, <cwd> goes back to the
+#                                                  branch it started on (C-22)
 #   wait [<name>...]                               exits within 15 min with ONE line: FINISHED <n> · STALLED <n> · HEARTBEAT
-#                                                  (with a summary per live child) · IDLE; no names = every running child
-#   resume <name> <follow-up.md>                   `claude -p --resume <its session>` with the same rules, then waits
-#   stop <name>                                    kills a child (its whole process group) and records it
+#                                                  (with a summary per live child) · IDLE; no names = every running child;
+#                                                  silence counts from the run's start or the jsonl's last write, the later
+#   resume <name> <follow-up.md>                   `claude -p --resume <its session>` with the same rules (on the child's
+#                                                  branch again if the launcher had put the checkout back), then waits
+#   stop <name>                                    kills a child (its whole process group), records it, puts a clean checkout back
 #   progress <name|file.jsonl> [--final]           the summary (scripts/orchestrate-progress.py)
 # Run launch, wait and resume with the Bash tool's run_in_background: true and a timeout above 15 min (1200000 ms): the
 # notification is the wake-up. Measured with Claude Code 2.1.303 (2026-11-01): a detached child outlives a background
@@ -45,8 +49,10 @@ flow = cfg.get("branch_flow")  # the three stage branches take no direct push ei
 if isinstance(flow, dict):
     protected += [flow[s].strip() for s in ("dev", "staging", "main")
                   if isinstance(flow.get(s), str) and flow[s].strip() and flow[s].strip() not in protected]
-# `git merge *`, not `git merge*` (that would also deny `git merge-base`, which /epe-autopilot step 0 runs)
-git = ["merge *", "push --force*", "push -f *", "push * --force*", "push * -f", "push * -f *", "push * +*",
+# No `git merge *` (C-22): a glob cannot see the branch, so it denied bringing main INTO the child's own branch too, and
+# children did the same merge with `git pull --no-rebase origin main`. The guard-commands hook (supervised in the child)
+# reads the branch and stops a merge or pull onto a protected or stage branch; a push there stays denied below.
+git = ["push --force*", "push -f *", "push * --force*", "push * -f", "push * -f *", "push * +*",
        "reset --hard *", "branch -D *", "branch --delete --force *"]
 git += ["push *--mirror*"]
 for b in protected:
@@ -252,6 +258,20 @@ spawn() {  # spawn <dir> <name> <prompt file> [claude args]: the child in its ow
   printf 'pid=%s\n' "$!" >> "$1/$2.meta"
 }
 
+finish_checkout() {  # finish_checkout <meta>: record where the child left its checkout; clean and moved → back to the start (C-22)
+  local meta=$1 cwd start end dirty
+  cwd=$(getm "$meta" cwd); start=$(getm "$meta" branch_start)
+  end=$(git -C "$cwd" branch --show-current 2>/dev/null || true)
+  dirty=$(git -C "$cwd" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+  printf 'branch_end=%s\ndirty=%s\n' "$end" "$dirty" >> "$meta"
+  [ -n "$start" ] && [ "$end" != "$start" ] && [ "$dirty" = 0 ] || return 0
+  if git -C "$cwd" switch -q "$start" >/dev/null 2>&1; then
+    printf 'branch_restored=%s\n' "$start" >> "$meta"
+  else
+    printf 'branch_restore_failed=%s\n' "$start" >> "$meta"
+  fi
+}
+
 run_child() {  # _run <dir> <name> <prompt file> [claude args]: runs detached; everything it needs is in the meta and .deny
   local dir=$1 name=$2 prompt=$3 meta rc=0 rules=() extra=() r cwd
   shift 3
@@ -264,8 +284,8 @@ run_child() {  # _run <dir> <name> <prompt file> [claude args]: runs detached; e
   (cd "$cwd" && HARNESS_PROFILE="$(getm "$meta" hooks_profile)" "$(getm "$meta" claude)" -p "$(cat "$prompt")" "$@" \
     --permission-mode bypassPermissions --output-format stream-json --verbose ${extra[@]+"${extra[@]}"} \
     --disallowedTools ${rules[@]+"${rules[@]}"}) >> "$dir/$name.jsonl" 2>> "$dir/$name.err" || rc=$?
-  printf 'ended=%s\nbranch_end=%s\ndirty=%s\nrc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git -C "$cwd" branch --show-current)" \
-    "$(git -C "$cwd" status --porcelain | wc -l | tr -d ' ')" "$rc" >> "$meta"
+  finish_checkout "$meta"  # before rc=: a wait that sees the end sees the checkout as it is left
+  printf 'ended=%s\nrc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$rc" >> "$meta"
 }
 
 launch() {
@@ -285,8 +305,8 @@ launch() {
   lock "$dir" "$cwd" "$name"
   deny "$(main_root "$cwd")" > "$dir/$name.deny" 2> "$dir/$name.deny-notes"
   [ ! -s "$dir/$name.deny-notes" ] || cat "$dir/$name.deny-notes"
-  printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nadvisor=%s\nbudget=%s\nclaude=%s\n' \
-    "$name" "$cwd" "$brief" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git -C "$cwd" branch --show-current)" \
+  printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nrun=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nadvisor=%s\nbudget=%s\nclaude=%s\n' \
+    "$name" "$cwd" "$brief" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(date +%s)" "$(git -C "$cwd" branch --show-current)" \
     "${ORCH_HOOKS_PROFILE:-supervised}" "${ORCH_MODEL:-}" "${ORCH_ADVISOR:-}" "${ORCH_BUDGET_USD:-}" "$claude" > "$dir/$name.meta"
   : > "$dir/$name.jsonl"
   spawn "$dir" "$name" "$brief"
@@ -296,7 +316,7 @@ launch() {
 
 resume() {
   local usage="usage: orchestrate.sh resume <name> <follow-up.md>"
-  local name=${1:?$usage} brief=${2:?$usage} dir meta sid
+  local name=${1:?$usage} brief=${2:?$usage} dir meta sid cwd back
   [ -f "$brief" ] || die "follow-up $brief does not exist"
   brief=$(cd "$(dirname "$brief")" && pwd -P)/$(basename "$brief")
   dir=$(cd "$ORCH_DIR" 2>/dev/null && pwd -P) || die "no $ORCH_DIR"
@@ -305,12 +325,23 @@ resume() {
   ! running "$meta" || die "child $name is still running (pid $(getm "$meta" pid)): wait for it, or stop it first"
   sid=$(python3 "$HERE/orchestrate-progress.py" "$dir/$name.jsonl" --session) || sid=""
   [ -n "$sid" ] || die "child $name has no session id in $name.jsonl: launch a new one"
-  lock "$dir" "$(getm "$meta" cwd)" "$name"
-  grep -vE '^(ended|branch_end|dirty|rc|pid|reported)=' "$meta" > "$meta.tmp" && mv "$meta.tmp" "$meta"
-  # offset: the summary reads this run only, not the previous run's result still in the same jsonl
-  printf 'resumed=%s\nsession=%s\noffset=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sid" \
+  cwd=$(getm "$meta" cwd)
+  lock "$dir" "$cwd" "$name"
+  # a checkout put back on its start: the resumed child's context says it was on branch_end, so it goes back there first
+  back=""
+  if [ -n "$(getm "$meta" branch_restored)" ] && [ -n "$(getm "$meta" branch_end)" ] && \
+     [ "$(git -C "$cwd" branch --show-current)" = "$(getm "$meta" branch_restored)" ] && \
+     [ -z "$(git -C "$cwd" status --porcelain)" ]; then
+    git -C "$cwd" switch -q "$(getm "$meta" branch_end)" && back=$(getm "$meta" branch_end)
+  fi
+  grep -vE '^(ended|branch_end|branch_restored|branch_restore_failed|dirty|rc|pid|reported|run)=' "$meta" > "$meta.tmp" && \
+    mv "$meta.tmp" "$meta"
+  # offset: the summary reads this run only, not the previous run's result still in the same jsonl; run: the silence of this
+  # run counts from now, not from the old jsonl's mtime (measured: STALLED at 36403 s right after a resume, C-22)
+  printf 'resumed=%s\nrun=%s\nsession=%s\noffset=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(date +%s)" "$sid" \
     "$(wc -c < "$dir/$name.jsonl" | tr -d ' ')" >> "$meta"
   spawn "$dir" "$name" "$brief" --resume "$sid"
+  [ -z "$back" ] || echo "checkout: $cwd back on $back, where the child left it"
   echo "resumed child $name (session $sid, pid $(getm "$meta" pid))"
   wait_children "$name"
 }
@@ -326,16 +357,20 @@ stop_child() {
     while kill -0 "$pid" 2>/dev/null && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done
     ! kill -0 "$pid" 2>/dev/null || kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
   fi
+  finish_checkout "$meta"
   printf 'ended=%s\nrc=stopped\nreported=1\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$meta"  # whoever stopped it knows
   echo "stopped child $name (pid ${pid:-?}); say why in the report"
+  [ -z "$(getm "$meta" branch_restored)" ] || echo "checkout: put back on $(getm "$meta" branch_restored) (the child left it clean on $(getm "$meta" branch_end))"
 }
 
-silent_for() {  # seconds since <file> last grew (portable: no stat flags, which differ between BSD and GNU)
-  python3 -c 'import os, sys, time; print(int(time.time() - os.path.getmtime(sys.argv[1])))' "$1" 2>/dev/null || echo 0
+silent_for() {  # silent_for <file> [<run start epoch>]: seconds since <file> last grew or the run started, whichever is later
+  # (a resumed child has written nothing yet: the old mtime is not its silence, C-22); portable: no BSD/GNU stat flags
+  python3 -c 'import os, sys, time; print(int(time.time() - max(os.path.getmtime(sys.argv[1]), float(sys.argv[2] or 0))))' \
+    "$1" "${2:-0}" 2>/dev/null || echo 0
 }
 
 brief_of() {  # the lines of the summary a heartbeat needs, never the raw transcript
-  progress "$1" 2>/dev/null | grep -E '^(child|last tool|last text|RESULT|running|ended|the launcher|denied|⚠️)' || true
+  progress "$1" 2>/dev/null | grep -E '^(child|last tool|last text|RESULT|running|ended|the launcher|denied|checkout:|⚠️)' || true
 }
 
 wait_children() {
@@ -367,7 +402,7 @@ wait_children() {
       if ! running "$m"; then
         echo "FINISHED $n (it died without recording an end: read $n.err)"; echo reported=1 >> "$m"; return 0
       fi
-      age=$(silent_for "$dir/$n.jsonl")
+      age=$(silent_for "$dir/$n.jsonl" "$(getm "$m" run)")
       if [ "$age" -ge "$stall" ]; then
         echo "STALLED $n ($age s without writing; ORCH_STALL_S=$stall): look at it; stop it, then resume it or say why not"
         brief_of "$n"; return 0

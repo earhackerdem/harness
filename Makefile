@@ -64,6 +64,11 @@ tdd-check: ## Red before green: the newest `test:` commit exists and harness.jso
 validation-check: ## Is validation.md ready for the human? setup, cases per criterion to break it, the agent's result for each. make validation-check [CHANGE=folder] [STAGE=cases]
 	@python3 scripts/validation-check.py $(if $(STAGE),--stage $(STAGE),) $(CHANGE)
 
+.PHONY: checks
+# ONLY reaches the script through the environment ("$$ONLY"), never pasted into the shell line (C-20's lesson) (C-22)
+checks: ## Every change's check.sh with the argument its Usage: line declares (<hooks-dir> or the root), and one total. make checks [LIST=1] [ONLY=C-17]
+	@python3 scripts/checks.py $(if $(LIST),--list,) $(if $(ONLY),--only "$$ONLY",)
+
 board: ## The board rendered from the change folders: markdown here + .harness/board.html (no state, no network)
 	@python3 scripts/board.py
 

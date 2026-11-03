@@ -42,7 +42,8 @@ git -C "$P" add -A && git -C "$P" commit -qm base
 # AC2 — the forbidden list comes from harness.json
 out=$("$B" "$S" deny "$P" 2>"$T/deny.err"); rc=$?; err=$(cat "$T/deny.err")
 [ "$rc" = 0 ] && ok "AC2 deny exits 0" || no "AC2 deny exits 0 (rc $rc)"
-for p in "Bash(gh pr merge *)" "Bash(git merge *)" "Bash(git push --force*)" "Bash(git push -f *)" "Bash(git push * --force*)" \
+# no deny rule for git merge since C-22: the guard-commands hook stops a merge onto a protected branch, a glob cannot see the branch
+for p in "Bash(gh pr merge *)" "Bash(git push --force*)" "Bash(git push -f *)" "Bash(git push * --force*)" \
          "Bash(git push * -f)" "Bash(git push * -f *)" "Bash(git push * +*)" "Bash(git reset --hard *)" "Bash(git branch -D *)" \
          "Bash(gh repo create *)" "Bash(gh repo delete *)" "Bash(git push * main)" "Bash(git push * *:main)" \
          "Bash(git push * release)" "Bash(git push * *:release *)" "Bash(git -C * reset --hard *)" "Bash(git -C * push * main)" \
@@ -144,7 +145,8 @@ has "AC4 last text"                            "$out" "PR abierto, reviso."
 has "AC4 session id (for --resume)"            "$out" "session s1"
 has "AC4 result line"                          "$out" "success · 4 turns · 2.1 min · 1.23 USD"
 has "AC4 denials listed"                       "$out" "denied: Bash gh pr merge 9"
-has "AC4 warns: ended on another branch"       "$out" "ended on feat/otra"
+# since C-22 a clean checkout left on another branch is put back, and the summary says so instead of warning
+has "AC4 says: left on another branch, put back" "$out" "left it clean on feat/otra"
 hasnt "AC4 no raw JSON line"                   "$out" '{"type"'
 hasnt "AC4 no raw tool output"                 "$out" "SECRET-RAW-OUTPUT"
 hasnt "AC4 without --final, no final message"  "$out" "pull/9"

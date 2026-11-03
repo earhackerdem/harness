@@ -1,6 +1,6 @@
 ---
 name: epe-orchestrator
-description: The main session as an orchestrator of headless sessions: each request goes to a `claude -p` child that runs /epe-autopilot to a PR, in the main checkout or its own worktree, with a brief (literal request, what is verified, where it works, shared files, a fixed delivery contract). The child is launched detached with a forbidden list taken from harness.json (merge, force, reset --hard, protected branches, blocked_commands) and supervised hooks. Every wait returns within 15 minutes (FINISHED, STALLED or HEARTBEAT), progress is read as a few lines (never the raw transcript), and the PR is verified before reporting. Merging stays human. Use when the user says "/epe-orchestrator", "orquestador de orquestadores", "modo headless", "pídele a otra sesión", "delegate to a headless session", or brings several large requests while their context is filling up.
+description: The main session as an orchestrator of headless sessions: each request goes to a `claude -p` child that runs /epe-autopilot to a PR, in the main checkout or its own worktree, with a brief (literal request, what is verified, where it works, shared files, a fixed delivery contract). The child is launched detached with a forbidden list taken from harness.json (gh pr merge, force, reset --hard, pushes to protected branches, blocked_commands) and supervised hooks that stop a merge onto a protected branch. Every wait returns within 15 minutes (FINISHED, STALLED or HEARTBEAT), progress is read as a few lines (never the raw transcript), and the PR is verified before reporting. Merging stays human. Use when the user says "/epe-orchestrator", "orquestador de orquestadores", "modo headless", "pídele a otra sesión", "delegate to a headless session", or brings several large requests while their context is filling up.
 argument-hint: <one or more requests; each becomes one child>
 ---
 
@@ -47,14 +47,20 @@ The main session spent a few thousand tokens per child: the brief, the progress 
      `git status` shows the link.
    - A worktree's hooks read `harness.json` and `profile.env` from the **main** checkout (`.claude/hooks/_config.py`
      `root()`). If the child changes `harness.json`, its own hooks do not see that change until it merges.
-   - A child in the main checkout must leave it on the branch it started from. The launcher records both branches,
-     and the progress summary warns when they differ.
+   - A child in the main checkout should leave it on the branch it started from; four did not (measured 2026-11-02).
+     When a child ends or is stopped with a clean tree on another branch, the launcher puts it back on its starting
+     branch and says so («checkout: put back on main»); `resume` takes it to the child's branch again first. A dirty tree
+     is left as it is, with a warning.
 2. **Write the brief**, one per child, from [the template](brief.md), in the person's language. It holds:
    - the literal request;
    - what you already verified, with `file:line` (spend an Explore subagent here, not the main context);
    - where the child works and what it must not touch;
    - the **shared files** (files another child also edits) and the shared resources;
    - the person's literal constraints;
+   - in a **public repo** (`gh repo view --json visibility` says PUBLIC), the constraint that no client name of any project
+     goes into files, commits, the PR, the inbox or the journal, with the names written only in the brief and a grep of
+     the diff and the commit messages before every push. Measured in this repo (2026-11-02): a child wrote a client's name
+     into an inbox note, because the brief said nothing and AGENTS.md's «nothing confidential» did not reach a note;
    - the assigned number and version, when children each bump one;
    - the **Delivery contract**: fixed sections, `git status` clean and the branch pushed before the report, and
      `BLOCKED:` when something needs a decision only the person can take;
@@ -75,13 +81,18 @@ The main session spent a few thousand tokens per child: the brief, the progress 
      `--permission-mode bypassPermissions`. In a folder whose trust dialog was never accepted, `-p` ignores the
      project's `permissions.allow` (measured: «Ignoring 31 permissions.allow entries … not been trusted»), and
      `acceptEdits` stalls there.
-   - It passes `--disallowedTools` with `orchestrate.sh deny`. That list holds merge, force push, `reset --hard`,
-     `branch -D`, `gh repo create/delete`, a push to each `harness.json → protected_branches` and each
-     `blocked_commands` entry that reduces to a glob. An entry may carry its own `"deny": [globs]`. Deny rules
-     hold in bypass mode.
+   - It passes `--disallowedTools` with `orchestrate.sh deny`. That list holds `gh pr merge` and the `gh api` merge
+     endpoints, force push, `reset --hard`, `branch -D`, `gh repo create/delete`, a push to each
+     `harness.json → protected_branches` (and each `branch_flow` stage) and each `blocked_commands` entry that reduces to a
+     glob. An entry may carry its own `"deny": [globs]`. Deny rules hold in bypass mode.
+   - `git merge` is not in the list (C-22). A glob cannot see the branch, so it also denied bringing main into the child's
+     own branch, and children did that merge anyway with `git pull --no-rebase origin main`. The `guard-commands` hook
+     reads the branch instead: it stops a merge or pull onto a protected or stage branch (following `cd`, `git -C` and a
+     `checkout` earlier in the same command) and lets `git merge main` on the child's branch through.
    - The child's hooks run supervised (`HARNESS_PROFILE=supervised`), so `guard-commands` blocks instead of warning.
      NAME and ROLE still come from the profile. `/epe-autopilot` approves its plan by delegation, so `gate-plan`
-     does not stop it. `ORCH_HOOKS_PROFILE=autonomous` opts out.
+     does not stop it. `ORCH_HOOKS_PROFILE=autonomous` opts out; then a merge onto main only warns, and the push that
+     would publish it stays denied.
    - It refuses a dirty `<cwd>`, a name already used, and a second live child in the same `<cwd>`.
    - `ORCH_BUDGET_USD` caps the child's spend (`--max-budget-usd`). `ORCH_MODEL` picks its model and `ORCH_ADVISOR` its
      advisor (`--advisor`). Without them the child takes the machine's settings, including the optional
@@ -92,7 +103,8 @@ The main session spent a few thousand tokens per child: the brief, the progress 
    foreground command kept a session waiting ~3 hours for a wake-up that never came. A hung child is the other way
    to wait forever: it never writes its result. So `launch`, `resume` and
    `bash scripts/orchestrate.sh wait [<name>...]` exit within **15 min at most** (`ORCH_HEARTBEAT_S`, capped at 900)
-   with one line:
+   with one line. The silence of a run counts from its start or the jsonl's last write, whichever is later, so a resumed
+   child is not «silent» since its previous run (before C-22: STALLED at 36403 s right after a resume):
 
    | Line | Meaning | What you do |
    |---|---|---|
@@ -153,7 +165,10 @@ Deny rules match the command text as written, subcommand by subcommand. They cov
 - `git push origin --delete <branch>`.
 
 The second layer is the `guard-commands` hook, supervised and regex-based. It sees through git's global options and
-bundled force flags. The third is the PR: merging is always a person's.
+bundled force flags, and it is the one that stops a merge onto a protected branch: it reads the branch when the command
+starts, so a script that switches and merges on its own, a git alias, or a branch moved without a merge (`git branch -f`,
+`git update-ref`, `git fetch origin x:main`, a rebase or a commit while on main) gets past it. A merge it cannot place
+(`git -C "$WT" merge x`) is refused. The third is the PR: merging is always a person's.
 
 A `blocked_commands` regex becomes globs, one per alternative, unanchored like the hook's search (`*just deploy-*`).
 One with a lookaround (`(?!test_)`) or a quantified literal does not reduce: it is named at launch and left to the
@@ -165,5 +180,7 @@ hook. The wait rule does not see `tmux new -d` or `screen -d`.
 - two children in one checkout;
 - a brief with no shared files and no delivery contract;
 - reporting what the child said without the step-5 check;
-- a child that ends on a feature branch in the main checkout;
+- a child that ends dirty on a feature branch in the main checkout (clean, the launcher puts it back);
+- running a change's `check.sh` by hand with a guessed argument: `make checks` (or `make checks ONLY=C-17`) gives each one
+  the argument its `Usage:` line declares;
 - a child for a request one session closes in ten turns.

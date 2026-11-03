@@ -25,7 +25,8 @@ cat > "$FX/harness.json" <<'JSON'
 JSON
 printf 'all:\n\techo "git merge"\n' > "$FX/Makefile"
 git -C "$FX" init -q -b main && gitq -C "$FX" add -A && gitq -C "$FX" commit -qm base
-for b in dev staging release/1.2 improve/x; do git -C "$FX" branch -q "$b"; done
+for b in dev staging release/1.2 improve/x feature/main; do git -C "$FX" branch -q "$b"; done
+git -C "$FX" remote add origin "$T/fx.git"  # `origin/main` is a remote's copy only when origin is a remote
 git -C "$FX" switch -q improve/x
 git -C "$FX" worktree add -q "$T/wt-main" main
 git -C "$FX" worktree add -q "$T/wt-staging" staging
@@ -48,6 +49,7 @@ for c in "git pull --ff-only" "git pull" "git pull origin main" "git merge --ff-
          "git merge-base main HEAD" 'grep -n "git merge" Makefile'; do
   pass_ "AC1.3 on main, syncing or reading passes" "$T/wt-main" "$c"
 done
+deny_ "AC1.2 on main, a local branch whose name ends in /main is not main's remote copy" "$T/wt-main" "git merge feature/main" "onto main"
 deny_ "AC1.4 from improve/x, checkout main then merge" "$FX" "git checkout main && git merge improve/x" "onto main"
 deny_ "AC1.4 from improve/x, switch main; merge" "$FX" "git switch main; git merge --no-edit improve/x" "onto main"
 deny_ "AC1.4 git -C a checkout on main" "$FX" "git -C $T/wt-main merge improve/x" "onto main"

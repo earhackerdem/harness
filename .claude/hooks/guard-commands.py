@@ -9,6 +9,8 @@ In both profiles, a Claude Code Bash call that leaves work running past the comm
 for or kill, nohup, disown, setsid) without run_in_background is refused: nothing would wake the session (C-17).
 Base rules see through git's global options (`git -c k=v push`), `refs/heads/<branch>`, `--mirror`, `gh -R … pr
 merge` and the `gh api` merge endpoints.
+A `git merge` or `git pull` that would land another branch ON a protected or stage branch is stopped too, reading the
+branch the command runs on (C-22); merging main INTO your own branch passes.
 Inside a tester/implementer role (agent_type or HARNESS_ROLE) it also stops shell writes into `code` or
 `tests` paths (`>`, `>>`, `tee`, `sed -i`, `cp`, `mv`): the barrier (guard-tests) only sees Edit/Write, so a
 heredoc into src/ would cross it unseen (measured in the lab, 2026-10-08). Write with Edit/Write instead.
@@ -144,8 +146,142 @@ def unwatched_wait(cmd, ev):
     return ""
 
 
+GIT_CALL = re.compile(  # a git merge/pull/checkout/switch at the head of a segment, after env, `bash -c "`, `(`
+    r"^(?:[({]\s*|(?:env|command|time|exec)\s+|[A-Za-z_]\w*=\S*\s+|(?:ba|z|da|k)?sh\s+-\w*c\s+['\"]?|eval\s+['\"]?)*"
+    r"git((?:\s+(?:-c\s+\S+|-C\s+\S+|--(?:git-dir|work-tree)(?:=|\s+)\S+|--[\w-]+(?:=\S+)?))*)\s+"
+    r"(merge|pull|checkout|switch)(?=\s|$)(.*)$")
+CD = re.compile(r"^(?:[({]\s*)?cd(?:\s+(\S+))?\s*$")
+VALUED = {"merge": {"-m", "-s", "-X", "-F", "--message", "--strategy", "--strategy-option", "--file", "--into-name",
+                    "--cleanup"},
+          "pull": {"-s", "-X", "-o", "--strategy", "--strategy-option", "--depth", "--deepen", "--shallow-since",
+                   "--shallow-exclude", "--upload-pack", "--server-option", "-j", "--jobs"}}
+
+
+def _tokens(text):
+    import shlex
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return [t.strip("'\"") for t in text.split()]
+
+
+def _positional(words, valued):
+    out, skip = [], False
+    for w in words:
+        if skip:
+            skip = False
+        elif w.startswith("-"):
+            skip = w in valued
+        else:
+            out.append(w)
+    return out
+
+
+def _git(argv, cwd):
+    """stdout of git in <cwd>, or None when it fails (no repo, no such directory)."""
+    import subprocess
+    try:
+        p = subprocess.run(["git"] + argv, cwd=cwd, capture_output=True, text=True, timeout=5)
+    except Exception:
+        return None
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def _resolve(base, path):
+    if base is None or not path or "$" in path or "`" in path:
+        return None
+    path = os.path.expanduser(path)
+    return os.path.normpath(path if os.path.isabs(path) else os.path.join(base, path))
+
+
+def merge_onto_protected(cmd, cfg, cwd):
+    """Reason if a `git merge` or `git pull` in <cmd> would land another branch on a protected or stage branch (C-22); ''
+    otherwise. A deny glob cannot see the branch, so the orchestrator stopped denying `git merge *` and this rule reads it:
+    the branch of the directory the command runs in, following `cd`, `git -C` and a `checkout`/`switch` earlier in the
+    same command. Bringing main INTO your own branch passes; syncing a protected branch with its own remote (bare `git
+    pull`, `git pull origin main`, `git merge origin/main` while on main) passes; `git merge --abort` passes. A directory it
+    cannot resolve (`git -C "$WT"`) is refused with the reason: one retry costs less than a merge onto main."""
+    protected = cfg.get("protected_branches") or ["main"]
+
+    def guarded(b):
+        return bool(b) and any(b == p or b.startswith(p + "/") for p in protected)
+
+    here, moved = cwd, {}  # moved: directory → branch a checkout/switch in this command put it on
+    for seg in segments(cmd):
+        m = CD.match(seg)
+        if m:
+            here = _resolve(here, (m.group(1) or "~").strip("'\""))
+            continue
+        m = GIT_CALL.match(seg)
+        if not m:
+            continue
+        opts, sub, rest = _tokens(m.group(1)), m.group(2), _tokens(m.group(3))
+        where, extra, i = here, [], 0
+        while i < len(opts):
+            o = opts[i]
+            if o == "-C" and i + 1 < len(opts):
+                where, i = _resolve(where, opts[i + 1]), i + 2
+                continue
+            if o in ("--git-dir", "--work-tree") and i + 1 < len(opts):
+                extra += [o, opts[i + 1]]
+                i += 2
+                continue
+            if o.startswith(("--git-dir=", "--work-tree=")):
+                extra.append(o)
+            i += 1
+        key = (where, tuple(extra))
+        if sub in ("checkout", "switch"):
+            if where is None or "--" in rest:
+                continue
+            new = None
+            for j, w in enumerate(rest):
+                if w in ("-b", "-B", "-c", "-C", "--orphan", "--create", "--force-create") and j + 1 < len(rest):
+                    new = rest[j + 1]
+                    break
+            if new is None and "--detach" in rest:
+                new = ""
+            if new is None:
+                pos = _positional(rest, set())
+                if pos:
+                    x = pos[0]
+                    if x == "-":
+                        new = _git(extra + ["rev-parse", "--abbrev-ref", "@{-1}"], where)
+                    elif guarded(x) or _git(extra + ["show-ref", "--verify", "-q", "refs/heads/" + x], where) is not None:
+                        new = x
+            if new is not None:
+                moved[key] = new
+            continue
+        if sub == "merge" and any(w in ("--abort", "--quit") for w in rest):
+            continue
+        sources = _positional(rest, VALUED[sub])
+        if sub == "pull":
+            sources = sources[1:]  # the first positional is the remote
+        if key in moved:
+            branch = moved[key]
+        else:
+            branch = _git(extra + ["branch", "--show-current"], where) if where else None
+        if branch is None:
+            if not sources:
+                continue  # a sync with whatever branch's own upstream
+            return (f"cannot tell which branch this `git {sub}` lands on ({seg[:80]}): run it from inside the checkout, "
+                    "without a variable path, so the guard can read the branch.")
+        if not guarded(branch):
+            continue
+        own = {branch, "refs/heads/" + branch, branch + ":" + branch, "@{u}", "@{upstream}"}
+        if sub == "merge" and any("/" in s for s in sources):  # origin/main while on main: a remote's copy of itself
+            remotes = set((_git(extra + ["remote"], where) or "").split())
+            own |= {s for s in sources if "/" in s and s.split("/", 1)[0] in remotes and s.split("/", 1)[1] == branch}
+        if sub == "merge" and "--continue" in rest:
+            sources = sources or ["--continue"]
+        if any(s not in own for s in sources):
+            return (f"merging onto {branch} (a protected or stage branch) lands work on it without a PR. Bring {branch} "
+                    f"into your own branch instead (`git merge {branch}` from it), push that branch and let a person "
+                    "merge the PR.")
+    return ""
+
+
 def evaluate(cmd, profile, cfg, cwd=None, who=""):
-    reason = role_write(cmd, cfg, cwd or os.getcwd(), who)
+    reason = role_write(cmd, cfg, cwd or os.getcwd(), who) or merge_onto_protected(cmd, cfg, cwd or os.getcwd())
     if reason:
         if not blocks(profile):
             return "warn", f"Warning (autonomous profile): {reason}"
