@@ -33,7 +33,9 @@ Number and version assigned: <C-NN, X.Y.Z>; another child takes <C-MM, X.Y.Z+1>.
   project (<NAME>'s or anyone's): not in files, commit messages, the PR, the inbox or the journal.
   The names live only in this brief, never in the repo: <client names, separated by |>. Before every push, `git diff <base>...HEAD` and
   `git log <base>..HEAD --format=%B`, each piped to `grep -inE '<the same names>'`, print nothing; if one does, rewrite that
-  line generically («a client», «a project») before you push.
+  line generically («a client», «a project») before you push. The same grep runs over the PR body and every comment (FINDER,
+  VALIDATOR, FIXER) before they go out: write each to a file, grep it, then `gh pr create --body-file` / `gh pr comment
+  --body-file`.
 - One review round; the review brief carries `make closed`.
 - The PR against `python3 scripts/branch-flow.py base` (the dev branch under `branch_flow`), never against staging or main.
 - The change archived (or closed, per the repo's convention) as the last commit of the PR.

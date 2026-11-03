@@ -261,10 +261,11 @@ spawn() {  # spawn <dir> <name> <prompt file> [claude args]: the child in its ow
 finish_checkout() {  # finish_checkout <meta>: record where the child left its checkout; clean and moved → back to the start (C-22)
   local meta=$1 cwd start end dirty
   cwd=$(getm "$meta" cwd); start=$(getm "$meta" branch_start)
+  # never let set -e stop here: a checkout that is gone must still leave the end recorded (C-22 review)
   end=$(git -C "$cwd" branch --show-current 2>/dev/null || true)
-  dirty=$(git -C "$cwd" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+  dirty=$( (git -C "$cwd" status --porcelain 2>/dev/null || true) | wc -l | tr -d ' ')
   printf 'branch_end=%s\ndirty=%s\n' "$end" "$dirty" >> "$meta"
-  [ -n "$start" ] && [ "$end" != "$start" ] && [ "$dirty" = 0 ] || return 0
+  [ -n "$start" ] && [ -n "$end" ] && [ "$end" != "$start" ] && [ "$dirty" = 0 ] || return 0
   if git -C "$cwd" switch -q "$start" >/dev/null 2>&1; then
     printf 'branch_restored=%s\n' "$start" >> "$meta"
   else

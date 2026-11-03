@@ -16,7 +16,7 @@ merged into their bases, not into `main`), so step 0 now checks it.
 ## What the delegation covers, and what it never does
 | Delegated (write "by delegation of <NAME>, <ROLE>" each time) | Never, even under delegation |
 |---|---|
-| accept the exploration matrix | merge, deploy, push to a protected branch, `--force` |
+| accept the exploration matrix | merge a PR or onto a protected or stage branch (bringing the base INTO your own branch is fine), deploy, push to a protected branch, `--force` |
 | in the mvp lane, defer the test gates of a change stamped `**Track:** mvp` and say so (`/track`) | «MVP approved»: `make track TO=quality APPROVED_BY=…` takes a name the person gave for this approval, never one the agent writes |
 | `Status: APPROVED` in `plan.md` | anything in `harness.json → blocked_commands` |
 | the review gate: confirm / reject / defer each finding | delete data the person did not point at; create repos or resources outside the repo |

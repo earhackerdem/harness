@@ -146,24 +146,115 @@ def unwatched_wait(cmd, ev):
     return ""
 
 
-ARG = r"(?:\"[^\"]*\"|'[^']*'|\S+)"  # one shell word, quoted paths with spaces included
-GIT_CALL = re.compile(  # a git merge/pull/checkout/switch at the head of a segment, after env, `bash -c "`, `(`
-    r"^(?:[({]\s*|(?:env|command|time|exec)\s+|[A-Za-z_]\w*=\S*\s+|(?:ba|z|da|k)?sh\s+-\w*c\s+['\"]?|eval\s+['\"]?)*"
-    r"git((?:\s+(?:-c\s+" + ARG + r"|-C\s+" + ARG + r"|--(?:git-dir|work-tree)(?:=|\s+)" + ARG
-    + r"|--[\w-]+(?:=\S+)?))*)\s+(merge|pull|checkout|switch)(?=\s|$)(.*)$")
-CD = re.compile(r"^(?:[({]\s*)?cd(?:\s+(" + ARG + r"))?\s*$")
+KEYWORDS = {"if", "then", "else", "elif", "fi", "do", "done", "while", "until", "!", "{", "}", "time", "nohup", "exec",
+            "command", "builtin", "nice", "sudo", "doas", "timeout", "xargs", "env", "stdbuf", "caffeinate"}
+WRAP_VALUED = {"timeout": {"-s", "--signal", "-k", "--kill-after"}, "nice": {"-n", "--adjustment"},
+               "sudo": {"-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t"}, "env": {"-u", "-C", "-S"},
+               "xargs": {"-n", "-L", "-I", "-P", "-d", "-E", "-s", "-a"}, "stdbuf": {"-i", "-o", "-e"}}
+REDIRECT = re.compile(r"^\d*(?:[<>]{1,2}|&>{1,2}|>&|<&)(.*)$")
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 VALUED = {"merge": {"-m", "-s", "-X", "-F", "--message", "--strategy", "--strategy-option", "--file", "--into-name",
                     "--cleanup"},
           "pull": {"-s", "-X", "-o", "--strategy", "--strategy-option", "--depth", "--deepen", "--shallow-since",
                    "--shallow-exclude", "--upload-pack", "--server-option", "-j", "--jobs"}}
 
 
-def _tokens(text):
-    import shlex
-    try:
-        return shlex.split(text)
-    except ValueError:
-        return [t.strip("'\"") for t in text.split()]
+def shell_commands(cmd):
+    """The simple commands of <cmd> as word lists, quote-aware (C-22 review): a `;`, `|`, `&&` or newline inside a quoted
+    `-m` message does not split the command, and heredoc bodies are dropped first (`-m "$(cat <<'EOF' …)"`, the house
+    style). `(` and `)` come out as their own entries, so a subshell's `cd` can be undone."""
+    text = HEREDOC.sub("", cmd)
+    out, words, word, has, quote, i, n = [], [], [], False, "", 0, len(text)
+
+    def end_word():
+        nonlocal word, has
+        if has:
+            words.append("".join(word))
+        word, has = [], False
+
+    def end_cmd():
+        nonlocal words
+        end_word()
+        if words:
+            out.append(words)
+        words = []
+
+    while i < n:
+        c = text[i]
+        if quote == "'":
+            quote = "" if c == "'" else quote
+            if quote:
+                word.append(c)
+        elif quote == '"':
+            if c == "\\" and i + 1 < n and text[i + 1] in '"\\$`':
+                word.append(text[i + 1])
+                i += 1
+            elif c == '"':
+                quote = ""
+            else:
+                word.append(c)
+        elif c in "'\"":
+            quote, has = c, True
+        elif c == "\\":
+            if i + 1 < n and text[i + 1] != "\n":
+                word.append(text[i + 1])
+                has = True
+            i += 1
+        elif c == "#" and not has:
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        elif c in " \t":
+            end_word()
+        elif c == "&" and ((i + 1 < n and text[i + 1] == ">") or (word and word[-1] in "<>")):
+            word.append(c)  # &> and 2>&1 are redirections, not a background job
+            has = True
+        elif c in ";&|\n`":
+            end_cmd()
+        elif c in "()":
+            if c == "(" and word and word[-1] == "$":  # $( … ) opens a command of its own
+                word.pop()
+            end_cmd()
+            out.append([c])
+        else:
+            word.append(c)
+            has = True
+        i += 1
+    end_cmd()
+    return out
+
+
+def _strip(words):
+    """(VAR=value assignments, the words left) once shell keywords, wrappers (timeout, nice, sudo, xargs, env…) and
+    redirections are taken off."""
+    env, i = {}, 0
+    while i < len(words):
+        w = words[i]
+        if re.match(r"^[A-Za-z_]\w*=", w):
+            k, _, v = w.partition("=")
+            env[k] = v
+            i += 1
+            continue
+        base = os.path.basename(w)
+        if base not in KEYWORDS:
+            break
+        i += 1
+        valued = WRAP_VALUED.get(base, set())
+        while i < len(words) and words[i].startswith("-") and words[i] != "-":
+            i += 2 if words[i] in valued else 1
+        if base == "timeout" and i < len(words) and re.match(r"^\d", words[i]):
+            i += 1
+    clean, skip = [], False
+    for w in words[i:]:
+        if skip:
+            skip = False
+            continue
+        m = REDIRECT.match(w)
+        if m:
+            skip = not m.group(1)
+            continue
+        clean.append(w)
+    return env, clean
 
 
 def _positional(words, valued):
@@ -178,11 +269,12 @@ def _positional(words, valued):
     return out
 
 
-def _git(argv, cwd):
-    """stdout of git in <cwd>, or None when it fails (no repo, no such directory)."""
+def _git(argv, cwd, env=None):
+    """stdout of git in <cwd> (with the command's GIT_DIR/GIT_WORK_TREE), or None when it fails."""
     import subprocess
     try:
-        p = subprocess.run(["git"] + argv, cwd=cwd, capture_output=True, text=True, timeout=5)
+        p = subprocess.run(["git"] + argv, cwd=cwd, capture_output=True, text=True, timeout=5,
+                           env=dict(os.environ, **env) if env else None)
     except Exception:
         return None
     return p.stdout.strip() if p.returncode == 0 else None
@@ -201,83 +293,178 @@ def merge_onto_protected(cmd, cfg, cwd):
     the branch of the directory the command runs in, following `cd`, `git -C` and a `checkout`/`switch` earlier in the
     same command. Bringing main INTO your own branch passes; syncing a protected branch with its own remote (bare `git
     pull`, `git pull origin main`, `git merge origin/main` while on main) passes; `git merge --abort` passes. A directory it
-    cannot resolve (`git -C "$WT"`) is refused with the reason: one retry costs less than a merge onto main."""
-    protected = cfg.get("protected_branches") or ["main"]
+    cannot resolve (`git -C "$WT"`) is refused with the reason: one retry costs less than a merge onto main.
+    The command is read quote-aware, past shell keywords and wrappers (`if`, `!`, `timeout`, `sudo`, `xargs`…), into
+    `sh -c '…'` and `eval`, and a subshell's `cd` is undone at its `)` (C-22 review)."""
+    names = [p for p in (cfg.get("protected_branches") or ["main"]) if isinstance(p, str) and p.strip()]
+    flow = cfg.get("branch_flow")
+    if isinstance(flow, dict):  # a branch_flow with a broken key still names its stages (_config drops it whole)
+        names += [flow[s] for s in ("dev", "staging", "main") if isinstance(flow.get(s), str) and flow[s].strip()]
+    names = [p.strip().lower() for p in names]  # `git checkout Main` lands on main on a case-insensitive disk
 
     def guarded(b):
-        return bool(b) and any(b == p or b.startswith(p + "/") for p in protected)
+        b = (b or "").lower()
+        return bool(b) and any(b == p or b.startswith(p + "/") for p in names)
 
-    here, moved = cwd, {}  # moved: directory → branch a checkout/switch in this command put it on
-    for seg in segments(cmd):
-        m = CD.match(seg)
-        if m:
-            here = _resolve(here, (m.group(1) or "~").strip("'\""))
+    state = {"here": cwd, "subshells": [], "pushd": [], "moved": {}}  # moved: checkout → branch this command put it on
+    return _walk(shell_commands(cmd), state, guarded, 0)
+
+
+def _key(where, extra, genv):
+    """A checkout's identity: its top level (so `cd sub` or `-C sub` is the same checkout), else the path itself."""
+    top = _git(extra + ["rev-parse", "--show-toplevel"], where, genv) if where else None
+    return (top or where, tuple(extra), tuple(sorted(genv.items())))
+
+
+def _walk(commands, state, guarded, depth):
+    for words in commands:
+        if words == ["("]:
+            state["subshells"].append(state["here"])
             continue
-        m = GIT_CALL.match(seg)
-        if not m:
+        if words == [")"]:
+            if state["subshells"]:
+                state["here"] = state["subshells"].pop()
             continue
-        opts, sub, rest = _tokens(m.group(1)), m.group(2), _tokens(m.group(3))
-        where, extra, i = here, [], 0
-        while i < len(opts):
-            o = opts[i]
-            if o == "-C" and i + 1 < len(opts):
-                where, i = _resolve(where, opts[i + 1]), i + 2
+        env, words = _strip(words)
+        if not words:
+            continue
+        base = os.path.basename(words[0])
+        if base in ("cd", "pushd", "popd"):
+            if base == "popd":
+                state["here"] = state["pushd"].pop() if state["pushd"] else None
                 continue
-            if o in ("--git-dir", "--work-tree") and i + 1 < len(opts):
-                extra += [o, opts[i + 1]]
-                i += 2
-                continue
-            if o.startswith(("--git-dir=", "--work-tree=")):
-                extra.append(o)
-            i += 1
-        key = (where, tuple(extra))
-        if sub in ("checkout", "switch"):
-            if where is None or "--" in rest:
-                continue
-            new = None
-            for j, w in enumerate(rest):
-                if w in ("-b", "-B", "-c", "-C", "--orphan", "--create", "--force-create") and j + 1 < len(rest):
-                    new = rest[j + 1]
+            args = [w for w in words[1:] if w == "-" or not w.startswith("-")]
+            if base == "pushd":
+                state["pushd"].append(state["here"])
+            target = args[0] if args else "~"
+            state["here"] = None if target == "-" else _resolve(state["here"], target)
+            continue
+        if base in SHELLS and depth < 3:
+            for j, w in enumerate(words[1:-1], 1):
+                if re.match(r"^-[A-Za-z]*c[A-Za-z]*$", w):
+                    saved = state["here"]
+                    reason = _walk(shell_commands(words[j + 1]), state, guarded, depth + 1)
+                    state["here"] = saved
+                    if reason:
+                        return reason
                     break
-            if new is None and "--detach" in rest:
+            continue
+        if base == "eval" and depth < 3:
+            reason = _walk(shell_commands(" ".join(words[1:])), state, guarded, depth + 1)
+            if reason:
+                return reason
+            continue
+        if base != "git":
+            continue
+        reason = _git_call(words, env, state, guarded)
+        if reason:
+            return reason
+    return ""
+
+
+def _git_call(words, env, state, guarded):
+    """Reason for one `git …` simple command, updating where this command's checkouts stand."""
+    genv = {k: v for k, v in env.items() if k in ("GIT_DIR", "GIT_WORK_TREE")}
+    where, extra, i = state["here"], [], 1
+    while i < len(words) and words[i].startswith("-"):
+        o = words[i]
+        if o == "-C":
+            where, i = (_resolve(where, words[i + 1]) if i + 1 < len(words) else None), i + 2
+            continue
+        if o in ("--git-dir", "--work-tree"):
+            extra += words[i:i + 2]
+            i += 2
+            continue
+        if o == "-c":
+            i += 2
+            continue
+        if o.startswith(("--git-dir=", "--work-tree=")):
+            extra.append(o)
+        i += 1
+    if i >= len(words):
+        return ""
+    sub, rest = words[i], words[i + 1:]
+
+    def local(x):
+        return _git(extra + ["show-ref", "--verify", "-q", "refs/heads/" + x], where, genv) is not None
+
+    if sub == "worktree" and rest[:1] == ["add"]:
+        new, pos, j, args = None, [], 0, rest[1:]
+        while j < len(args):
+            w = args[j]
+            if w in ("-b", "-B") and j + 1 < len(args):
+                new, j = args[j + 1], j + 2
+                continue
+            if w == "--reason":
+                j += 2
+                continue
+            if w == "--detach":
                 new = ""
+            elif not w.startswith("-"):
+                pos.append(w)
+            j += 1
+        path = _resolve(where, pos[0]) if pos else None
+        if path:
             if new is None:
-                pos = ["-"] if "-" in rest else _positional(rest, set())  # `switch -`: back to the previous branch
-                if pos:
-                    x = pos[0]
-                    if x == "-":
-                        new = _git(extra + ["rev-parse", "--abbrev-ref", "@{-1}"], where)
-                    elif guarded(x) or _git(extra + ["show-ref", "--verify", "-q", "refs/heads/" + x], where) is not None:
-                        new = x
-            if new is not None:
-                moved[key] = new
-            continue
-        if sub == "merge" and any(w in ("--abort", "--quit") for w in rest):
-            continue
-        sources = _positional(rest, VALUED[sub])
-        if sub == "pull":
-            sources = sources[1:]  # the first positional is the remote
-        if key in moved:
-            branch = moved[key]
-        else:
-            branch = _git(extra + ["branch", "--show-current"], where) if where else None
-        if branch is None:
-            if not sources:
-                continue  # a sync with whatever branch's own upstream
-            return (f"cannot tell which branch this `git {sub}` lands on ({seg[:80]}): run it from inside the checkout, "
-                    "without a variable path, so the guard can read the branch.")
-        if not guarded(branch):
-            continue
-        own = {branch, "refs/heads/" + branch, branch + ":" + branch, "@{u}", "@{upstream}"}
-        if sub == "merge" and any("/" in s for s in sources):  # origin/main while on main: a remote's copy of itself
-            remotes = set((_git(extra + ["remote"], where) or "").split())
-            own |= {s for s in sources if "/" in s and s.split("/", 1)[0] in remotes and s.split("/", 1)[1] == branch}
-        if sub == "merge" and "--continue" in rest:
-            sources = sources or ["--continue"]
-        if any(s not in own for s in sources):
-            return (f"merging onto {branch} (a protected or stage branch) lands work on it without a PR. Bring {branch} "
-                    f"into your own branch instead (`git merge {branch}` from it), push that branch and let a person "
-                    "merge the PR.")
+                new = pos[1] if len(pos) > 1 else os.path.basename(path)  # git's default: a branch named like the folder
+            state["moved"][(path, (), ())] = new
+        return ""
+    key = _key(where, extra, genv)
+    if sub in ("checkout", "switch"):
+        if where is None and not genv or "--" in rest:
+            return ""
+        new = None
+        for j, w in enumerate(rest):
+            if w in ("-b", "-B", "-c", "-C", "--orphan", "--create", "--force-create") and j + 1 < len(rest):
+                new = rest[j + 1]
+                break
+        if new is None:
+            for j, w in enumerate(rest):
+                if w in ("-t", "--track") and j + 1 < len(rest) and not rest[j + 1].startswith("-"):
+                    x = rest[j + 1]
+                    new = x.split("/", 1)[1] if "/" in x else x  # --track origin/staging → a local staging
+                    break
+        if new is None and "--detach" in rest:
+            new = ""
+        if new is None:
+            pos = ["-"] if "-" in rest else _positional(rest, set())
+            if pos:
+                x = pos[0]
+                if x == "-" or x.startswith("@{-"):  # back to the previous branch
+                    new = _git(extra + ["rev-parse", "--abbrev-ref", "@{-1}" if x == "-" else x], where, genv)
+                elif guarded(x) or local(x):
+                    new = x
+        if new is not None:
+            state["moved"][key] = new
+        return ""
+    if sub not in ("merge", "pull"):
+        return ""
+    if sub == "merge" and any(w in ("--abort", "--quit") for w in rest):
+        return ""
+    sources = _positional(rest, VALUED[sub])
+    if sub == "pull":
+        sources = sources[1:]  # the first positional is the remote
+    if key in state["moved"]:
+        branch = state["moved"][key]
+    else:
+        branch = _git(extra + ["branch", "--show-current"], where, genv) if where or genv else None
+    if branch is None:
+        if not sources:
+            return ""  # a sync with whatever branch's own upstream
+        return (f"cannot tell which branch this `git {sub}` lands on ({' '.join(words)[:80]}): run it from inside the "
+                "checkout, without a variable path, so the guard can read the branch.")
+    if not guarded(branch):
+        return ""
+    own = {branch, "refs/heads/" + branch, branch + ":" + branch, "@{u}", "@{upstream}"}
+    if sub == "merge" and any("/" in s for s in sources):  # origin/main while on main: a remote's copy of itself
+        remotes = set((_git(extra + ["remote"], where, genv) or "").split())
+        own |= {s for s in sources if "/" in s and s.split("/", 1)[0] in remotes and s.split("/", 1)[1] == branch}
+    if sub == "merge" and "--continue" in rest:
+        sources = sources or ["--continue"]
+    if any(s not in own for s in sources):
+        return (f"merging onto {branch} (a protected or stage branch) lands work on it without a PR. Bring {branch} "
+                f"into your own branch instead (`git merge {branch}` from it), push that branch and let a person "
+                "merge the PR.")
     return ""
 
 

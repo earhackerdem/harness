@@ -4,7 +4,8 @@
 Born from measured runs (Saúl Pérez, 2026-11-02): C-10, C-12 and C-13 take `<hooks-dir>` and the rest the repo root, and
 children and the orchestrator ran them with the wrong one several times, even reporting failures that were not there.
 
-Finds `<changes_dir>/*/check.sh` and `<changes_dir>/_archive/*/check.sh` (`openspec/changes/…` under engine openspec). Each
+Finds `<changes_dir>/*/check.sh` and `<changes_dir>/_archive/*/check.sh` (`openspec/changes/` and its `archive/` under engine
+openspec). Each
 check declares its argument on its `Usage:` line, in its first 15 lines:
   # Usage: check.sh <hooks-dir>          → <root>/.claude/hooks
   # Usage: check.sh <harness root>       → <root>   (also `[<harness-root>]`, `<root>`, `<raíz>`; `Uso:` works too)
@@ -32,7 +33,9 @@ def changes_dirs(root):
     except Exception:
         cfg = {}
     cfg = cfg if isinstance(cfg, dict) else {}
-    base = "openspec/changes" if cfg.get("engine") == "openspec" else (cfg.get("changes_dir") or "changes").strip("/")
+    if cfg.get("engine") == "openspec":  # OpenSpec archives into changes/archive/<date>-<id>/ (scripts/board.py)
+        return [os.path.join(root, "openspec", "changes"), os.path.join(root, "openspec", "changes", "archive")]
+    base = (cfg.get("changes_dir") or "changes").strip("/")
     return [os.path.join(root, base), os.path.join(root, base, "_archive")]
 
 
@@ -45,7 +48,7 @@ def find(root):
             continue
         for n in names:
             p = os.path.join(d, n, "check.sh")
-            if n != "_archive" and os.path.isfile(p):
+            if n not in ("_archive", "archive") and os.path.isfile(p):
                 out.append((n, p))
     return out
 

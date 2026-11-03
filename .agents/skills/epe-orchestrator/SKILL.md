@@ -152,8 +152,9 @@ The main session spent a few thousand tokens per child: the brief, the progress 
   other child, and the report gives the merge order. Version bumps and change numbers are assigned up front, one per
   child (C-17 → 0.4.6 and C-18 → 0.4.7 ran this way in the mother). A conflict is reported in the PR, never resolved
   by stacking PRs or rebasing on the other child's branch.
-- `ORCH_DIR` holds `<name>.jsonl`, `.err`, `.meta` and `.deny`. Put it in the orchestrator's scratchpad, or under
-  `.harness/orchestrate/` (ignored) by default, never inside a child's checkout.
+- `ORCH_DIR` holds `<name>.jsonl`, `.err`, `.meta` and `.deny`. Put it in the orchestrator's scratchpad.
+  Note that the default `.harness/orchestrate` sits inside the main checkout. It is ignored by git, but a child working there can read the other children's transcripts, and with
+  them their briefs (client names included). So set `ORCH_DIR` whenever a child runs in the main checkout.
 
 ## What the guardrails do not catch
 Deny rules match the command text as written, subcommand by subcommand. They cover `refs/heads/<branch>`, `--mirror`,
@@ -166,8 +167,9 @@ Deny rules match the command text as written, subcommand by subcommand. They cov
 
 The second layer is the `guard-commands` hook, supervised and regex-based. It sees through git's global options and
 bundled force flags, and it is the one that stops a merge onto a protected branch: it reads the branch when the command
-starts, so a script that switches and merges on its own, a git alias, or a branch moved without a merge (`git branch -f`,
-`git update-ref`, `git fetch origin x:main`, a rebase or a commit while on main) gets past it. A merge it cannot place
+starts, so a script that switches and merges on its own, a git alias, a source read from stdin (`… | xargs git merge`),
+or a branch moved without a merge (`git branch -f`, `git update-ref`, `git fetch origin x:main`, a rebase, a cherry-pick
+or a commit while on main) gets past it. A merge it cannot place
 (`git -C "$WT" merge x`) is refused. The third is the PR: merging is always a person's.
 
 A `blocked_commands` regex becomes globs, one per alternative, unanchored like the hook's search (`*just deploy-*`).
