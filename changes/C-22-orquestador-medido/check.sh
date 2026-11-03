@@ -72,6 +72,43 @@ for p in "Bash(gh pr merge *)" "Bash(git push * main)" "Bash(git push * staging)
   line "AC1.6 deny still prints $p" "$out" "$p"
 done
 
+# ---------- review (one round, 2026-11-03): merges the first parser let through ----------
+WM="$T/wt-main"; mkdir -p "$FX/sub"
+deny_ "R1 a -m heredoc message (the house style)" "$WM" "git merge --no-ff -m \"\$(cat <<'EOF'
+Merge improve/x
+
+Co-Authored-By: x
+EOF
+)\" improve/x" "onto main"
+for c in 'git merge --no-ff -m "sync; release prep" improve/x' 'git merge -m "a | b" improve/x' 'git merge -m "a && b" improve/x' \
+         'git merge -m "Merge main; resolve conflicts" improve/x' "git merge -m 'two
+lines' improve/x"; do
+  deny_ "R1 a separator inside a quoted message" "$WM" "$c" "onto main"
+done
+for c in "timeout 120 git merge improve/x" "nice git merge improve/x" "sudo git merge improve/x" "! git merge improve/x" \
+         "if git merge improve/x; then echo ok; fi" "git fetch origin && if ! git merge --no-edit improve/x; then git merge --abort; fi" \
+         'for b in improve/x; do git merge "$b"; done' "xargs -n1 git merge improve/x"; do
+  deny_ "R2 a wrapper or shell keyword before git" "$WM" "$c" "onto main"
+done
+for c in "cd $WM 2>/dev/null && git merge improve/x" "cd $WM >/dev/null && git merge improve/x" "cd -- $WM && git merge improve/x" \
+         "pushd $WM && git merge improve/x" "sh -c 'cd $WM && git merge improve/x'" "git checkout main && cd sub && git merge improve/x" \
+         "git switch main && git -C sub merge improve/x" "git checkout @{-1} && git merge improve/x"; do
+  deny_ "R3 a directory or branch change the first parser missed" "$FX" "$c" "onto main"
+done
+pass_ "R3 a subshell's cd does not leak" "$FX" "(cd $WM && git status); git merge main"
+for c in "git checkout --track origin/staging && git merge dev" "git checkout -t origin/release/2.0 && git merge improve/x" \
+         "git switch --track origin/release/2.0 && git merge improve/x" "git checkout -q Main && git merge improve/x"; do
+  deny_ "R4 --track, -t and a branch name in other case" "$FX" "$c" "onto"
+done
+GD=$(git -C "$WM" rev-parse --absolute-git-dir)
+deny_ "R5 GIT_DIR= prefix pointing at a checkout on main" "$FX" "GIT_DIR=$GD git merge improve/x" "onto main"
+pass_ "R8 a new worktree on a new branch, then merge main there" "$FX" "git worktree add -b nueva $T/w2 main && cd $T/w2 && git merge main"
+deny_ "R8 a new worktree on release/1.2, then merge there" "$FX" "git worktree add $T/w3 release/1.2 && git -C $T/w3 merge dev" "onto release/1.2"
+FX2="$T/fx2"; mkdir -p "$FX2"
+printf '{"protected_branches": ["main"], "branch_flow": {"dev": "dev", "staging": "staging", "main": "main", "checks": "make test"}}\n' > "$FX2/harness.json"
+git -C "$FX2" init -q -b main && gitq -C "$FX2" add -A && gitq -C "$FX2" commit -qm base && git -C "$FX2" branch -q staging && git -C "$FX2" switch -qc feat
+deny_ "R6 a branch_flow with a broken key still protects its stages" "$FX2" "git checkout -q staging && git merge feat" "onto staging"
+
 # ---------- orchestrate fixtures: a fake claude that records its branch ----------
 mkdir -p "$T/bin" "$T/fake"
 cat > "$T/bin/claude" <<'SH'
@@ -128,7 +165,7 @@ has "AC3.1 progress says «put back on main»" "$pr" "put back on main"
 hasnt "AC3.1 … and no «put it back» warning" "$pr" "put it back"
 out=$(run "$B" "$S" resume C "$T/brief.md" 2>&1)
 [ "$(cat "$T/fake/branch")" = feat/otra ] && ok "AC3.3 resume runs the child on feat/otra again" || no "AC3.3 resume runs on feat/otra (ran on $(cat "$T/fake/branch"))"
-has "AC3.3 resume says where it put the checkout" "$out" "feat/otra"
+has "AC3.3 resume says where it put the checkout" "$out" "back on feat/otra, where the child left it"
 [ "$(cur)" = main ] && ok "AC3.3 … and back on main when it ends" || no "AC3.3 back on main after the resume (on $(cur))"
 run "$B" "$S" launch "$P" "$T/brief.md" N >/dev/null 2>&1
 t "AC3.4 a child that stays on main: no branch_restored" "! grep -q '^branch_restored=' '$O/N.meta'"
@@ -143,6 +180,12 @@ pr=$(run "$B" "$S" progress D 2>&1)
 has "AC3.2 progress warns «put it back»" "$pr" "put it back"
 has "AC3.2 … and dirty" "$pr" "dirty"
 t "AC3.2 … no branch_restored" "! grep -q '^branch_restored=' '$O/D.meta'"
+rm -f "$P/left-behind.txt"; git -C "$P" switch -q main
+P9="$T/gone"; git clone -q "$P" "$P9"
+run env FAKE_MODE=hang ORCH_STALL_S=2 "$B" "$S" launch "$P9" "$T/brief.md" G9 >/dev/null 2>&1
+rm -rf "$P9"; out=$(run "$B" "$S" stop G9 2>&1); rc=$?
+[ "$rc" = 0 ] && has "R9 stop when the checkout is gone still records the end" "$out" "stopped child G9" || no "R9 stop with the checkout gone (rc $rc: $out)"
+t "R9 … rc=stopped in the meta" "grep -qx 'rc=stopped' '$O/G9.meta'"
 
 # ---------- AC4: make checks ----------
 C="$T/cr"; mkdir -p "$C/changes/A-root" "$C/changes/B-hooks" "$C/changes/_archive/Z-old" "$C/changes/E-es" "$C/.claude/hooks"
@@ -154,7 +197,7 @@ printf '#!/usr/bin/env bash\n# E. Uso: check.sh <raíz>\n[ -f "$1/harness.json" 
 out=$(python3 "$R/scripts/checks.py" --root "$C" 2>&1); rc=$?
 [ "$rc" = 0 ] && ok "AC4.1 all pass → exit 0" || no "AC4.1 all pass → exit 0 (rc $rc: $out)"
 has "AC4.1 total line" "$out" "4 checks · 5 ok · 0 WRONG · 0 failed"
-has "AC4.1 per-check line with counts" "$out" "A-root"
+printf '%s\n' "$out" | grep -qE '^PASS +A-root +2 ok · 0 WRONG · rc 0 · [0-9]+ s$' && ok "AC4.1 per-check line with counts and rc" || no "AC4.1 per-check line with counts and rc ($out)"
 has "AC4.4 «0 WRONG» in a summary line is not a WRONG" "$out" "0 WRONG · 0 failed"
 has "AC4.4 the _archive check ran" "$out" "Z-old"
 mkdir -p "$C/changes/F-fails"
@@ -176,6 +219,11 @@ hasnt "AC4.6 … never «skipped»" "$out" "skipped"
 mkdir -p "$T/none"; printf '{}\n' > "$T/none/harness.json"
 out=$(python3 "$R/scripts/checks.py" --root "$T/none" 2>&1); rc=$?
 [ "$rc" = 0 ] && has "AC4.3 a repo with no checks → 0 checks, exit 0" "$out" "0 checks" || no "AC4.3 no checks (rc $rc: $out)"
+OS="$T/os"; mkdir -p "$OS/openspec/changes/y" "$OS/openspec/changes/archive/2026-01-01-x"
+printf '{"engine": "openspec"}\n' > "$OS/harness.json"
+for d in y archive/2026-01-01-x; do printf '#!/usr/bin/env bash\n# Usage: check.sh <harness root>\necho "ok     o"\n' > "$OS/openspec/changes/$d/check.sh"; done
+out=$(python3 "$R/scripts/checks.py" --root "$OS" 2>&1)
+has "R11 engine openspec: its archive/ checks run too" "$out" "2 checks · 2 ok"
 out=$(cd "$R" && make -s checks LIST=1 2>&1); rc=$?
 [ "$rc" = 0 ] || no "AC4.5 make checks LIST=1 exits 0 (rc $rc)"
 for c in C-10-worktree-gate C-12-lint-project-python C-13-lint-mjs-review-calibrated; do
@@ -194,6 +242,13 @@ for w in "PUBLIC" "client name" "git diff <base>...HEAD" "git log <base>..HEAD -
   has "AC5.1 brief.md says: $w" "$BR" "$w"
 done
 has "AC5.1 SKILL.md step 2 names the public-repo constraint" "$SK" "client name"
+has "AC5.1 brief.md: the whole list, in one sentence" "$BR" "not in files, commit messages, the PR, the inbox or the journal"
+has "R12 brief.md: the PR body and the review comments are grepped before they go out" "$BR" "the PR body and every comment"
+has "R12 SKILL.md: the default ORCH_DIR sits in the main checkout" "$SK" "the default \`.harness/orchestrate\` sits inside"
+t "R12 epe-autopilot's «never» column: merging onto a protected or stage branch, not every merge" \
+  "grep -q 'merge a PR or onto a protected or stage branch' '$R/.agents/skills/epe-autopilot/SKILL.md'"
+t "R12 docs/branch-flow.md: guard-commands also stops a merge onto a stage branch" \
+  "grep -q 'a merge onto any of them' '$R/docs/branch-flow.md'"
 
 # ---------- AC6: the AGENTS.md map ----------
 mk=$(grep -E '^Makefile +recipes:' "$R/AGENTS.md"); hj=$(grep -E '^harness.json +configuration:' "$R/AGENTS.md")
