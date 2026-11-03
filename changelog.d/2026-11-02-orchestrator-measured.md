@@ -4,7 +4,9 @@
     denies `git merge *`: a glob cannot see the branch, so it also blocked `git merge main` on the child's own branch, and two
     children did the same merge with `git pull --no-rebase origin main`. The `guard-commands` hook now reads the branch a
     `git merge` or `git pull` lands on (following `cd`, `git -C` and a `checkout` earlier in the command) and stops it on a
-    protected or `branch_flow` stage branch. Syncing a branch with its own remote and `git merge --abort` pass.
+    protected or `branch_flow` stage branch. Syncing a branch with its own remote and `git merge --abort` pass. It reads the
+    command quote-aware: a `-m "$(cat <<'EOF' …)"` message does not hide the branch. It also reads past `if`, `!`,
+    `timeout`, `sudo` and `xargs`, and into `sh -c` and `eval`.
   - **A resumed child is no longer STALLED at once.** Silence counts from the run's start or the jsonl's last write, whichever
     is later (measured before: 36403 s and 35984 s right after a resume).
   - **The main checkout goes back to its branch.** When a child ends or is stopped with a clean tree on another branch, the

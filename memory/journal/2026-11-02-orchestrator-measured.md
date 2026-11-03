@@ -21,4 +21,12 @@ Decided by delegation, his to veto (`story.md § Notes`):
 - **`make checks` reads each check's existing `Usage:` line.** No new declaration format: all 12 already had one. A check without
   it fails unrun, and exit 2 is a failure, not a skip.
 
+What the run taught: the first parser was a regex over segments split without quotes, and it was **less** safe than the
+`git merge *` it replaced. The review (one round, three finders) found 16 real defects. The two high ones were a merge onto
+main hidden by a heredoc `-m` message, the house style for commit messages, and one hidden by `timeout`/`if`/`!` before
+`git`. The hook now tokenizes quote-aware and strips keywords and wrappers (150/150; 53 of the security finder's 55 payloads
+blocked, the other 2 are named limits). One real haiku child (0.01 USD), run in a throwaway repo, confirmed the rule end to
+end: `git merge main` on its own branch landed, and the merge onto main was refused. A guard moved from a deny glob to a parser
+needs an adversarial pass with real payloads before it ships; this change had one.
+
 Out of scope, named in the skill: a protected branch moved without a merge (`branch -f`, `update-ref`, `fetch x:main`, a rebase).
