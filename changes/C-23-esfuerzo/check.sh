@@ -73,6 +73,13 @@ has "AC1.7 local general beats user per-model (measured 2026-11-04) → medium" 
 printf '{"model": "opus"}\n' > "$L"; printf '{"effortLevel": "high"}\n' > "$U"
 out=$(mp show)
 has "AC1.8 Opus: the user's general level does not count → the model's default" "$out" "the model's default"
+# found by the real pass (2026-11-04): the user's model is the alias `opus` and its modelSettings keys are full ids
+printf '{}\n' > "$L"; printf '{"model": "opus", "effortLevel": "low", "modelSettings": {"claude-opus-5-5": {"effortLevel": "high"}}}\n' > "$U"
+out=$(mp show)
+has "AC1.12 alias opus + modelSettings.claude-opus-5-5 high → high (as /effort status said)" "$out" "effort in effect: high"
+printf '{"model": "sonnet[1m]", "modelSettings": {"claude-sonnet-5-5": {"effortLevel": "low"}}}\n' > "$U"
+out=$(mp show)
+has "AC1.12 alias sonnet[1m] → claude-sonnet-5-5 → low" "$out" "effort in effect: low"
 printf '{}\n' > "$L"; printf '{"effortLevel": "max"}\n' > "$U"
 out=$(mp show)
 has "AC1.8 max is not accepted in settings → the model's default" "$out" "the model's default"
