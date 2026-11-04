@@ -174,6 +174,15 @@ printf '{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"seven_d
 out=$(python3 "$PG" "$T/odd.jsonl" 2>&1); rc=$?
 t "AC3.9 events without a five_hour window or malformed lines do not crash" "[ $rc = 0 ]"
 hasnt "AC3.9 … and print no window" "$out" "5h window"
+# found by the review (finder, 2026-11-04): a non-finite or out-of-range utilization
+printf '{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":NaN}}}}\n{"type":"result","subtype":"success","num_turns":1,"duration_ms":60000,"total_cost_usd":0.5,"result":"ok"}\n' > "$T/nan.jsonl"
+out=$(python3 "$PG" "$T/nan.jsonl" 2>&1); rc=$?
+t "AC3.11 a NaN utilization does not crash progress" "[ $rc = 0 ]"
+has "AC3.11 … the RESULT line still prints" "$out" "RESULT: success"
+hasnt "AC3.11 … and no window line from NaN" "$out" "5h window"
+printf '{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":13}}}}\n' > "$T/pct.jsonl"
+out=$(python3 "$PG" "$T/pct.jsonl" 2>&1)
+hasnt "AC3.11 a value outside 0..1 is not printed as 1300%" "$out" "1300%"
 t "AC3.10 the script runs on bash 3.2 (no bash 4 constructs added)" "! grep -nE '\\$\\{[a-zA-Z_]+(,,|\\^\\^)|declare -A|mapfile|readarray|\\|&' '$S'"
 
 # ---------- AC4: docs/models.md and the research record ----------
@@ -201,6 +210,19 @@ t "AC6.2 a changelog.d fragment says 0.5.2" "grep -l '0\\.5\\.2' '$R'/changelog.
 t "AC6.2 a meta-improvement entry with status: applied" "grep -l 'C-23' '$R'/memory/meta-improvements/*.md | xargs grep -l '^status: applied'"
 t "AC6.2 the journal has C-23" "grep -l 'C-23' '$R'/memory/journal/*.md"
 t "AC6.3 AGENTS.md or CLAUDE.md name the effort where they describe the profile" "grep -il 'effort' '$R/AGENTS.md' '$R/CLAUDE.md'"
+# found by the review: three places still described the profile as model + advisor only
+t "AC6.4 the Makefile help line names the effort" "grep -n '^model-profile:' '$R/Makefile' | grep -qi 'effort'"
+t "AC6.4 the script's usage error names the effort" "grep -n 'unknown value' '$M' | grep -qi 'effort'"
+t "AC6.4 docs/epe-cycle.md's model-profile line names the effort" "grep 'make model-profile MODELS=economy' '$R/docs/epe-cycle.md' | grep -qi 'effort'"
+t "AC4.6 the docs do not say «measured above» for the 11-01 arms" "! gq '$D' 'every arm measured above'"
+# a user general level with no model resolved: the Opus caveat is named, not silently skipped
+printf '{}\n' > "$L"; printf '{"effortLevel": "high"}\n' > "$U"
+out=$(mp show)
+has "AC1.13 no model resolved: the estimate says the Opus caveat" "$out" "Opus"
+# AC7.2, stronger than a grep: every mode leaves a fake HOME's settings byte-identical
+printf '{"model": "opus", "effortLevel": "high"}\n' > "$U"; cp "$U" "$T/user.before"; rm -f "$L"
+for mode in economy show default; do mp $mode >/dev/null; done
+t "AC7.3 economy, show and default leave the user's settings byte-identical" "cmp -s '$U' '$T/user.before'"
 
 # ---------- AC7: what does not enter ----------
 if git -C "$R" rev-parse -q --verify origin/main >/dev/null 2>&1; then

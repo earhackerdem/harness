@@ -5,7 +5,7 @@ its raw stream-json (born as avance.py in odoo-harness, Saúl Pérez, 2026-11-01
 
 Prints: messages and tools by count; tokens counted ONCE per message.id (stream-json repeats the same usage on every
 content block of a message); the last tool and the last text; the result (turns, minutes, USD) or that it is still running;
-each permission denial (a forbidden command the child tried); the session id (for `claude -p --resume <id>`); a warning if the checkout ended on another branch or dirty.
+the plan's 5-hour window, first → last `rate_limit_event` of the run (C-23); each permission denial (a forbidden command the child tried); the session id (for `claude -p --resume <id>`); a warning if the checkout ended on another branch or dirty.
 --final adds the child's final message (its delivery contract); --session prints only the session id. Exit 1 if the child
 does not exist.
 
