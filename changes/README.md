@@ -13,3 +13,8 @@ Each change lives in a `<slug>/` folder that moves through these steps in order,
 | 6 | folder to `_archive/`, line in `CHANGELOG.md` | `/epe-6-archive` | after the merge |
 
 `make epe-new SLUG=<slug>` opens the change folder and marks it active (`.epe/active`); `make epe-status` shows it.
+
+A change may carry a reproducible `check.sh` (one `ok`/`WRONG` line per case, exit 1 if any is wrong). It declares its argument
+in its first lines, as `# Usage: check.sh <harness root>` or `# Usage: check.sh <hooks-dir>`. `make checks` runs every one with
+that argument and prints one total (`make checks LIST=1` shows the arguments, `ONLY=C-17` narrows it); a check without the line
+is not run and counts as failed (C-22).

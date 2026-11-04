@@ -27,7 +27,15 @@ Number and version assigned: <C-NN, X.Y.Z>; another child takes <C-MM, X.Y.Z+1>.
 
 ## Hard constraints (<NAME>'s, literal)
 - Write files ONLY with Edit/Write (the hooks only see those tools).
-- No merge, no force push, no new repos, nothing in blocked_commands.
+- No merge onto a protected or stage branch, no `gh pr merge`, no force push, no new repos, nothing in blocked_commands.
+  Bringing `<base>` INTO your own branch (`git merge <base>`) is allowed.
+- <keep this bullet when `gh repo view --json visibility` says PUBLIC> This repo is PUBLIC. Write no client name of any
+  project (<NAME>'s or anyone's): not in files, commit messages, the PR, the inbox or the journal.
+  The names live only in this brief, never in the repo: <client names, separated by |>. Before every push, `git diff <base>...HEAD` and
+  `git log <base>..HEAD --format=%B`, each piped to `grep -inE '<the same names>'`, print nothing; if one does, rewrite that
+  line generically («a client», «a project») before you push. The same grep runs over the PR body and every comment (FINDER,
+  VALIDATOR, FIXER) before they go out: write each to a file, grep it, then `gh pr create --body-file` / `gh pr comment
+  --body-file`.
 - One review round; the review brief carries `make closed`.
 - The PR against `python3 scripts/branch-flow.py base` (the dev branch under `branch_flow`), never against staging or main.
 - The change archived (or closed, per the repo's convention) as the last commit of the PR.

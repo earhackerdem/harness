@@ -1,0 +1,157 @@
+ok     AC1.1 on improve/x, integrating main passes: git merge main
+ok     AC1.1 on improve/x, integrating main passes: git merge --no-edit origin/main
+ok     AC1.1 on improve/x, integrating main passes: git pull --no-rebase origin main
+ok     AC1.2 on main, merging another branch is blocked: git merge improve/x
+ok     AC1.2 on main, merging another branch is blocked: git pull --no-rebase origin improve/x
+ok     AC1.2 on main, merging another branch is blocked: git pull --rebase origin improve/x
+ok     AC1.3 on main, syncing or reading passes: git pull --ff-only
+ok     AC1.3 on main, syncing or reading passes: git pull
+ok     AC1.3 on main, syncing or reading passes: git pull origin main
+ok     AC1.3 on main, syncing or reading passes: git merge --ff-only origin/main
+ok     AC1.3 on main, syncing or reading passes: git merge --abort
+ok     AC1.3 on main, syncing or reading passes: git merge-base main HEAD
+ok     AC1.3 on main, syncing or reading passes: grep -n "git merge" Makefile
+ok     AC1.2 on main, a local branch whose name ends in /main is not main's remote copy: git merge feature/main
+ok     AC1.4 from improve/x, checkout main then merge: git checkout main && git merge improve/x
+ok     AC1.4 from improve/x, switch main; merge: git switch main; git merge --no-edit improve/x
+ok     AC1.4 git -C a checkout on main: git -C /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/wt-main merge improve/x
+ok     AC1.4 cd to a checkout on main: cd /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/wt-main && git merge improve/x
+ok     AC1.4 a directory it cannot resolve: git -C "$WT" merge improve/x
+ok     AC1.9 git switch - goes back to main (FX came from main), then merge: git switch - && git merge improve/x
+ok     AC1.10 git -C with a quoted path that holds a space: git -C "/private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/sp ace/wr" merge improve/x
+ok     AC1.10 cd to a quoted path that holds a space: cd "/private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/sp ace/wr" && git merge improve/x
+ok     AC1.4 checkout main, then back to your branch, then merge: git checkout main && git checkout improve/x && git merge main
+ok     AC1.5 on staging (a stage branch): git merge dev
+ok     AC1.5 on release/1.2 (under a protected name): git merge dev
+ok     AC1.7 autonomous warns, does not block
+ok     AC1.6 deny no longer prints Bash(git merge *)
+ok     AC1.6 … nor Bash(git -C * merge *)
+ok     AC1.6 deny still prints Bash(gh pr merge *)
+ok     AC1.6 deny still prints Bash(git push * main)
+ok     AC1.6 deny still prints Bash(git push * staging)
+ok     AC1.6 deny still prints Bash(gh api *pulls/*/merge*)
+ok     R1 a -m heredoc message (the house style): git merge --no-ff -m "$(cat <<'EOF'
+Merge improve/x
+
+Co-Authored-By: x
+EOF
+)" improve/x
+ok     R1 a separator inside a quoted message: git merge --no-ff -m "sync; release prep" improve/x
+ok     R1 a separator inside a quoted message: git merge -m "a | b" improve/x
+ok     R1 a separator inside a quoted message: git merge -m "a && b" improve/x
+ok     R1 a separator inside a quoted message: git merge -m "Merge main; resolve conflicts" improve/x
+ok     R1 a separator inside a quoted message: git merge -m 'two
+lines' improve/x
+ok     R2 a wrapper or shell keyword before git: timeout 120 git merge improve/x
+ok     R2 a wrapper or shell keyword before git: nice git merge improve/x
+ok     R2 a wrapper or shell keyword before git: sudo git merge improve/x
+ok     R2 a wrapper or shell keyword before git: ! git merge improve/x
+ok     R2 a wrapper or shell keyword before git: if git merge improve/x; then echo ok; fi
+ok     R2 a wrapper or shell keyword before git: git fetch origin && if ! git merge --no-edit improve/x; then git merge --abort; fi
+ok     R2 a wrapper or shell keyword before git: for b in improve/x; do git merge "$b"; done
+ok     R2 a wrapper or shell keyword before git: xargs -n1 git merge improve/x
+ok     R3 a directory or branch change the first parser missed: cd /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/wt-main 2>/dev/null && git merge improve/x
+ok     R3 a directory or branch change the first parser missed: cd /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/wt-main >/dev/null && git merge improve/x
+ok     R3 a directory or branch change the first parser missed: cd -- /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/wt-main && git merge improve/x
+ok     R3 a directory or branch change the first parser missed: pushd /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/wt-main && git merge improve/x
+ok     R3 a directory or branch change the first parser missed: sh -c 'cd /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/wt-main && git merge improve/x'
+ok     R3 a directory or branch change the first parser missed: git checkout main && cd sub && git merge improve/x
+ok     R3 a directory or branch change the first parser missed: git switch main && git -C sub merge improve/x
+ok     R3 a directory or branch change the first parser missed: git checkout @{-1} && git merge improve/x
+ok     R3 a subshell's cd does not leak: (cd /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/wt-main && git status); git merge main
+ok     R4 --track, -t and a branch name in other case: git checkout --track origin/staging && git merge dev
+ok     R4 --track, -t and a branch name in other case: git checkout -t origin/release/2.0 && git merge improve/x
+ok     R4 --track, -t and a branch name in other case: git switch --track origin/release/2.0 && git merge improve/x
+ok     R4 --track, -t and a branch name in other case: git checkout -q Main && git merge improve/x
+ok     R5 GIT_DIR= prefix pointing at a checkout on main: GIT_DIR=/private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/fx/.git/worktrees/wt-main git merge improve/x
+ok     R8 a new worktree on a new branch, then merge main there: git worktree add -b nueva /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/w2 main && cd /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/w2 && git merge main
+ok     R8 a new worktree on release/1.2, then merge there: git worktree add /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/w3 release/1.2 && git -C /private/var/folders/v1/qjhg8x6x5mz70nkjd9mkw7pw0000gn/T/tmp.YKKG5nLq5E/w3 merge dev
+ok     R6 a branch_flow with a broken key still protects its stages: git checkout -q staging && git merge feat
+ok     AC2.1 resume of a child whose jsonl is 10 h old → HEARTBEAT
+ok     AC2.1 … not STALLED at once
+ok     AC2.1 … the meta records the run's start
+ok     AC2.2 later wait → STALLED A (7 s), counted from the resume
+ok     AC2.3 a 0.5.0 meta (no run=) still waits from the mtime
+ok     AC2.4 a fresh hung launch → STALLED H
+ok     AC2.4 … within 30 s
+ok     AC3.1 clean child on feat/otra → checkout back on main
+ok     AC3.1 meta branch_end=feat/otra
+ok     AC3.1 meta branch_restored=main
+ok     AC3.1 the wait says it put the checkout back
+ok     AC3.1 progress says «put back on main»
+ok     AC3.1 … and no «put it back» warning
+ok     AC3.3 resume runs the child on feat/otra again
+ok     AC3.3 resume says where it put the checkout
+ok     AC3.3 … and back on main when it ends
+ok     AC3.4 a child that stays on main: no branch_restored
+ok     AC3.4 … and no checkout line
+ok     AC3.5 stop of a clean child on feat/parada → back on main
+ok     AC3.5 … recorded
+ok     AC3.2 dirty child → checkout stays on feat/sucia
+ok     AC3.2 progress warns «put it back»
+ok     AC3.2 … and dirty
+ok     AC3.2 … no branch_restored
+ok     R9 stop when the checkout is gone still records the end
+ok     R9 … rc=stopped in the meta
+ok     AC4.1 all pass → exit 0
+ok     AC4.1 total line
+ok     AC4.1 per-check line with counts and rc
+ok     AC4.4 «0 WRONG» in a summary line is not a WRONG
+ok     AC4.4 the _archive check ran
+ok     AC4.2 a failing check → exit 1
+ok     AC4.2 … names it as failed
+ok     AC4.2 total counts its WRONG
+ok     AC4.3 no Usage line → «declares no argument», exit 1
+ok     AC4.3 … and it is not run
+ok     AC4.6 a check that exits 2 → failed with rc 2
+ok     AC4.6 … never «skipped»
+ok     AC4.3 a repo with no checks → 0 checks, exit 0
+ok     R11 engine openspec: its archive/ checks run too
+ok     AC4.5 C-10-worktree-gate → .claude/hooks
+ok     AC4.5 C-12-lint-project-python → .claude/hooks
+ok     AC4.5 C-13-lint-mjs-review-calibrated → .claude/hooks
+ok     AC4.5 C-11-memory-per-entry → the root (.)
+ok     AC4.5 C-14-epe-autopilot → the root (.)
+ok     AC4.5 C-17-orquestador-headless → the root (.)
+ok     AC4.5 C-21-carriles-mvp-y-calidad → the root (.)
+ok     AC4.5 C-22-orquestador-medido → the root (.)
+ok     AC4.5 LIST runs nothing
+ok     AC4 the recipe is in make's list
+ok     AC5.1 brief.md says: PUBLIC
+ok     AC5.1 brief.md says: client name
+ok     AC5.1 brief.md says: git diff <base>...HEAD
+ok     AC5.1 brief.md says: git log <base>..HEAD --format=%B
+ok     AC5.1 brief.md says: only in this brief
+ok     AC5.1 brief.md says: inbox
+ok     AC5.1 brief.md says: journal
+ok     AC5.1 brief.md says: gh repo view --json visibility
+ok     AC5.1 SKILL.md step 2 names the public-repo constraint
+ok     AC5.1 brief.md: the whole list, in one sentence
+ok     R12 brief.md: the PR body and the review comments are grepped before they go out
+ok     R12 SKILL.md: the default ORCH_DIR sits in the main checkout
+ok     R12 epe-autopilot's «never» column: merging onto a protected or stage branch, not every merge
+ok     R12 docs/branch-flow.md: guard-commands also stops a merge onto a stage branch
+ok     AC6.1 Makefile line names flow
+ok     AC6.1 Makefile line names promote
+ok     AC6.1 Makefile line names hotfix
+ok     AC6.1 Makefile line names backmerge
+ok     AC6.1 Makefile line names tag
+ok     AC6.1 Makefile line names track
+ok     AC6.1 Makefile line names track-check
+ok     AC6.1 Makefile line names design-prompt
+ok     AC6.1 Makefile line names checks
+ok     AC6.1 Makefile line names orchestrate
+ok     AC6.1 harness.json line names branch_flow
+ok     AC6.1 skills line names promote
+ok     AC6.1 skills line names track
+ok     AC7.1 VERSION ≥ 0.5.1
+ok     AC7.1 harness.json ≥ 0.5.1
+ok     AC7.1 changelog.d names C-22
+ok     AC7.1 meta-improvement applied for C-22
+ok     AC7.1 CLAUDE.md guard-commands row names merging onto a protected branch
+ok     AC7.1 the skill no longer says the deny list holds merge
+ok     AC7.1 the skill says the hook stops merging onto a protected branch
+ok     AC7.1 the skill says the checkout is put back
+ok     AC7.1 C-17's check no longer expects Bash(git merge *)
+ok     AC7.1 changes/README.md names the Usage line and make checks
+C-22: all ok

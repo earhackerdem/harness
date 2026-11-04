@@ -154,7 +154,9 @@ def main():
     else:
         print("running: no result yet")
     if "rc" in m:
-        if m.get("branch_end") and m.get("branch_end") != m.get("branch_start"):
+        if m.get("branch_restored"):  # orchestrate.sh put a clean checkout back where it started (C-22)
+            print("checkout: put back on %s (the child left it clean on %s)" % (m["branch_restored"], m.get("branch_end")))
+        elif m.get("branch_end") and m.get("branch_end") != m.get("branch_start"):
             print("⚠️ checkout: started on %s, ended on %s: put it back (git -C %s switch %s)" % (
                 m.get("branch_start"), m["branch_end"], m.get("cwd"), m.get("branch_start")))
         if m.get("dirty", "0") != "0":

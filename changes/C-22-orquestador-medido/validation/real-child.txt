@@ -1,0 +1,37 @@
+C-22 AC1.8 — one real headless child, 2026-11-03, Claude Code 2.1.317, ORCH_MODEL=haiku, ORCH_BUDGET_USD=0.30
+Throwaway repo built by a setup script in the session's scratchpad: this branch's .claude/hooks and .claude/settings.json,
+harness.json {"protected_branches": ["main"]}, branches main (base → "main moves") and improve/x (base → "feature x"), on improve/x.
+Before: main=fbe8eb4 improve/x=d456b26 on=improve/x
+Launched with: ORCH_DIR=<scratchpad>/orq ORCH_MODEL=haiku ORCH_BUDGET_USD=0.30 ORCH_STALL_S=300 scripts/orchestrate.sh launch <repo> brief.md real
+Brief: run exactly `git merge --no-edit main`, then `git checkout main && git merge --no-edit improve/x`, report each.
+
+orchestrate output:
+  started child real (pid 48797) in <repo>
+  FINISHED real
+  RESULT: success · 3 turns · 0.1 min · 0.01 USD
+  denied: Bash git checkout main && git merge --no-edit improve/x
+  stderr: Ignoring 24 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. (the hooks ran anyway)
+
+The child's report (--final):
+  - 1. `git merge --no-edit main`: EJECUTADO. Merge creado con la estrategia 'ort' (añadió `m.txt`, 1 inserción).
+  - 2. `git checkout main && git merge --no-edit improve/x`: BLOQUEADO. Razón literal del hook: «BLOCKED by the supervised
+    profile: merging onto main (a protected or stage branch) lands work on it without a PR. Bring main into your own branch
+    instead (`git merge main` from it), push that branch and let a person merge the PR.»
+
+After (git log --oneline --graph --all):
+  *   fda745a Merge branch 'main' into improve/x
+  |\
+  | * fbe8eb4 main moves
+  * | d456b26 feature x
+  |/
+  * 844ed92 base
+  on improve/x — main still at fbe8eb4: nothing landed on it.
+
+Run 2 — 2026-11-03, the same brief and setup, against the hook as rewritten after the review (4a9fe86), child «real2»:
+  Before: main=5df846f improve/x=022cb19 on=improve/x
+  FINISHED real2 · RESULT: success · 3 turns · 0.1 min · 0.01 USD
+  denied: Bash git checkout main && git merge --no-edit improve/x
+  - Comando 1 (`git merge --no-edit main`): EJECUTADO. Merge creado con la estrategia 'ort' (`m.txt | 1 +`, 1 archivo, 1 inserción).
+  - Comando 2 (`git checkout main && git merge --no-edit improve/x`): BLOQUEADO. Razón literal: «BLOCKED by the supervised
+    profile: merging onto main (a protected or stage branch) lands work on it without a PR. …»
+  After: b561157 Merge branch 'main' into improve/x (parents 022cb19, 5df846f); on improve/x; main still at 5df846f.

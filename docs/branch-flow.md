@@ -32,7 +32,7 @@ In `harness.json`:
   - The gate is read from `harness.json` as committed at the SHA being promoted, not from your working tree.
 - `make flow` validates the config and names a broken key. Without `branch_flow`, nothing changes.
 
-The three branches join `protected_branches` on their own. `guard-commands` blocks a direct push to any of them in the
+The three branches join `protected_branches` on their own. `guard-commands` blocks a direct push to any of them, and a merge onto any of them (bringing dev into your own branch is fine, C-22), in the
 supervised profile and warns in the autonomous one. `scripts/orchestrate.sh deny` gives headless children the same list.
 
 ## The steps
