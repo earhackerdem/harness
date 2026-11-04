@@ -14,7 +14,7 @@ profile: ## Your local profile (NAME, ROLE, PROFILE=supervised|autonomous) for t
 	@bash scripts/profile.sh
 
 .PHONY: model-profile
-model-profile: ## Optional, per machine: MODELS=economy (sonnet + opus advisor) | MODELS=default; bare shows it (docs/models.md)
+model-profile: ## Optional, per machine: MODELS=economy (sonnet + opus advisor + effort medium) | MODELS=default; bare shows it and the effort in effect (docs/models.md)
 	@FORCE=$(FORCE) python3 scripts/model-profile.py $(or $(MODELS),show)
 
 skills-link: ## Regenerate the symlinks .claude/skills/<n> -> .agents/skills/<n> (Claude Code only reads .claude/skills/)

@@ -131,7 +131,8 @@ def effort_in_effect(root, local, environ):
         if level in SETTINGS_LEVELS:
             if is_user and "opus" in model.lower():
                 continue  # «a top-level effortLevel in your user settings file doesn't count for Opus 5.5»
-            return level, "%s → effortLevel" % path
+            note = "" if model or not is_user else "; not counted if your default model is an Opus"
+            return level, "%s → effortLevel%s" % (path, note)
     return None, "no file this script reads sets one"
 
 
@@ -147,7 +148,7 @@ def main():
         del args[i:i + 2]
     mode = args[0] if args else "show"
     if mode not in MODES or len(args) > 1:
-        print("model-profile: unknown value %r: use MODELS=economy (sonnet + opus advisor) or MODELS=default (remove them); "
+        print("model-profile: unknown value %r: use MODELS=economy (sonnet + opus advisor + effort medium) or MODELS=default (remove them); "
               "bare `make model-profile` shows the current ones" % " ".join(args), file=sys.stderr)
         return 2
     path = os.path.join(main_root(root), ".claude", "settings.local.json")

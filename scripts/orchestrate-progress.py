@@ -61,7 +61,8 @@ def five_hour(ev):
     that time is in the number too."""
     try:
         v = ev["rate_limit_info"]["unifiedWindows"]["five_hour"]["utilization"]
-        return float(v) if not isinstance(v, bool) else None
+        v = float(v) if not isinstance(v, bool) else None
+        return v if v is not None and 0.0 <= v <= 1.0 else None  # NaN and inf fail the comparison; 13 is not a fraction
     except (KeyError, TypeError, ValueError):
         return None
 

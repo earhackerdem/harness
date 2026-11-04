@@ -55,7 +55,7 @@ The same client case (5 requirements, a replica instance, headless), once per co
 The model is one dial; the **effort** (`low`, `medium`, `high`, `xhigh`, `max`) is the other, and nothing in the harness set it.
 `economy` wrote only `model` and `advisorModel`, so a session ran at whatever the person's own settings said. **[VERIFIED]**
 on the author's machine (Claude Code 2.1.317, 2026-11-04): that was `high` — set in `~/.claude/settings.json` and unannounced —
-while the default of Opus, Sonnet and Haiku 5.5 is `medium`. Every headless child and every arm measured above ran at `high`.
+while the default of Opus, Sonnet and Haiku 5.5 is `medium`. Every headless child and every arm of the 2026-11-01 experiment above ran at `high`.
 
 **Precedence** (official doc, https://code.claude.com/docs/en/model-config, read 2026-11-04), first match wins:
 1. the `CLAUDE_CODE_EFFORT_LEVEL` environment variable;

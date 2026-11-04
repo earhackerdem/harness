@@ -82,6 +82,10 @@ ok     AC3.8 … not the previous run's 13%
 ok     AC3.9 a single event → 7% → 7% (a straight read, no crash)
 ok     AC3.9 events without a five_hour window or malformed lines do not crash
 ok     AC3.9 … and print no window
+ok     AC3.11 a NaN utilization does not crash progress
+ok     AC3.11 … the RESULT line still prints
+ok     AC3.11 … and no window line from NaN
+ok     AC3.11 a value outside 0..1 is not printed as 1300%
 ok     AC3.10 the script runs on bash 3.2 (no bash 4 constructs added)
 ok     AC4.1 docs/models.md has «CLAUDE_CODE_EFFORT_LEVEL»
 ok     AC4.1 docs/models.md has «/effort»
@@ -117,6 +121,12 @@ ok     AC6.2 a changelog.d fragment says 0.5.2
 ok     AC6.2 a meta-improvement entry with status: applied
 ok     AC6.2 the journal has C-23
 ok     AC6.3 AGENTS.md or CLAUDE.md name the effort where they describe the profile
+ok     AC6.4 the Makefile help line names the effort
+ok     AC6.4 the script's usage error names the effort
+ok     AC6.4 docs/epe-cycle.md's model-profile line names the effort
+ok     AC4.6 the docs do not say «measured above» for the 11-01 arms
+ok     AC1.13 no model resolved: the estimate says the Opus caveat
+ok     AC7.3 economy, show and default leave the user's settings byte-identical
 ok     AC7.1 epe-4-review untouched against origin/main
 ok     AC7.2 the script writes under HOME nowhere (read only)
 RESULT: all ok
