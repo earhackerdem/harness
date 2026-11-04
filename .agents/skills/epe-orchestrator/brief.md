@@ -14,6 +14,8 @@ Do not write in <other checkouts>; you may READ <paths> by absolute path. Do not
 Shared files: <file> is also edited by child <X> (<its lines or section>); touch only <yours>, and say so in the PR.
 Shared resources: <e.g. no more than 4 Docker builds up at once; only 127.0.0.1>.
 Number and version assigned: <C-NN, X.Y.Z>; another child takes <C-MM, X.Y.Z+1>.
+Model and effort: <model + advisor>, effort <medium | high when an error costs: security, data, money | xhigh>. Consult your
+advisor before guessing; do not change either one yourself.
 
 ## <NAME>'s request, literal (<date>, <where>)
 «<the request, word for word>»

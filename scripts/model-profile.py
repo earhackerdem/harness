@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """model-profile.py [economy | default | show] [--root DIR] — an OPTIONAL model profile for this machine (C-19, Saúl Pérez,
-2026-11-02). `economy` writes `model: sonnet` and `advisorModel: opus` into the main checkout's `.claude/settings.local.json`
-(ignored by git, read by Claude Code also from a worktree); `default` removes them again, but only while they still hold the
-values `economy` wrote, so a model set by hand survives; `show` prints both. `economy` refuses to replace a value set by hand
+2026-11-02; the effort level added by C-23, 2026-11-04). `economy` writes `model: sonnet`, `advisorModel: opus` and `effortLevel:
+medium` into the main checkout's `.claude/settings.local.json` (ignored by git, read by Claude Code also from a worktree);
+`default` removes them again, but only while they still hold the values `economy` wrote, so a value set by hand survives; `show`
+prints them and the effort that resolves from what this script can read (environment, local, project and user files). `economy`
+refuses to replace a value set by hand
 unless FORCE=1 (then `default` cannot restore it, and says so). The committed `.claude/settings.json` is never touched: the
 project does not impose a model. What was measured and what was not: docs/models.md.
 
@@ -15,8 +17,12 @@ import subprocess
 import sys
 import tempfile
 
-ECONOMY = {"model": "sonnet", "advisorModel": "opus"}
+ECONOMY = {"model": "sonnet", "advisorModel": "opus", "effortLevel": "medium"}
 MODES = ("economy", "default", "show")
+SETTINGS_LEVELS = ("low", "medium", "high", "xhigh")  # `max` is accepted in neither settings key (model-config, 2026-11-04)
+ENV_LEVELS = SETTINGS_LEVELS + ("max",)
+# what the aliases resolve to on the Anthropic API (model-config version history, 2026-11-04: Claude Code ≥ 2.1.293)
+ALIASES = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
 NO_FETCH = "turns feature-flag fetching off, and with it the advisor"
 THIRD_PARTY = "selects a third-party provider, where the advisor is not available"
 WARN = (  # variables that silently change what the profile does (code.claude.com/docs/en/env-vars, 2026-11-02)
@@ -31,6 +37,8 @@ WARN = (  # variables that silently change what the profile does (code.claude.co
     ("CLAUDE_CODE_USE_VERTEX", False, THIRD_PARTY),
     ("CLAUDE_CODE_USE_FOUNDRY", False, THIRD_PARTY),
     ("CLAUDE_CODE_USE_ANTHROPIC_AWS", False, THIRD_PARTY),
+    ("CLAUDE_CODE_EFFORT_LEVEL", True,
+     "overrides every `effortLevel`, the /effort choice and the agents' `effort:` (browser-runner would not run at low)"),
     ("CLAUDE_CODE_SUBAGENT_MODEL_FORCE", False,
      "makes Claude Code ignore every agent's `model:` (browser-runner would not run on haiku)"),
 )
@@ -82,6 +90,52 @@ def save(path, data):
         raise
 
 
+def read_quiet(path):
+    """A settings file as a dict; {} when it is missing or unreadable (show never fails on someone else's file)."""
+    try:
+        return load(path)
+    except (ValueError, UnicodeDecodeError, OSError):
+        return {}
+
+
+def effort_in_effect(root, local, environ):
+    """(level, source) the effort resolves to from what a script can read, or (None, why). Order (code.claude.com/docs/en/
+    model-config, 2026-11-04): CLAUDE_CODE_EFFORT_LEVEL, then settings; across files the project's local file, the committed
+    project file, the user's ~/.claude/settings.json (the local file beats the user's: measured 2026-11-04, Claude Code
+    2.1.317); inside a file the level saved for the model before the general `effortLevel` (assumed: the doc defers the rule to
+    its `modelSettings` reference). `max` is not accepted in settings; the user's general level does not count for Opus 5.5
+    (doc). /effort in a session and --effort are invisible here."""
+    env = environ.get("CLAUDE_CODE_EFFORT_LEVEL", "").strip()
+    if env:
+        return (env.lower(), "CLAUDE_CODE_EFFORT_LEVEL") if env.lower() in ENV_LEVELS else (None, "CLAUDE_CODE_EFFORT_LEVEL=%s is not a level" % env)
+    home = os.path.expanduser("~")
+    files = [(os.path.join(root, ".claude", "settings.local.json"), local, False),
+             (os.path.join(root, ".claude", "settings.json"), read_quiet(os.path.join(root, ".claude", "settings.json")), False),
+             (os.path.join(home, ".claude", "settings.json"), read_quiet(os.path.join(home, ".claude", "settings.json")), True)]
+    model = environ.get("ANTHROPIC_MODEL", "").strip()
+    for _, data, _u in files:
+        model = model or (data.get("model") if isinstance(data.get("model"), str) else "")
+    base = model.split("[")[0].strip()  # `sonnet[1m]` is sonnet
+    # modelSettings is keyed by full id (measured 2026-11-04: `claude-opus-5-5`), the `model` setting is often an alias
+    names = [n for n in (model, base, ALIASES.get(base.lower(), "")) if n]
+    for path, data, is_user in files:
+        per, hit = data.get("modelSettings"), None
+        for name in names:
+            if isinstance(per, dict) and isinstance(per.get(name), dict):
+                hit = name
+                break
+        level = per[hit].get("effortLevel") if hit else None
+        if level in SETTINGS_LEVELS:
+            return level, "%s → modelSettings.%s.effortLevel" % (path, hit)
+        level = data.get("effortLevel")
+        if level in SETTINGS_LEVELS:
+            if is_user and "opus" in model.lower():
+                continue  # «a top-level effortLevel in your user settings file doesn't count for Opus 5.5»
+            note = "" if model or not is_user else "; not counted if your default model is an Opus"
+            return level, "%s → effortLevel%s" % (path, note)
+    return None, "no file this script reads sets one"
+
+
 def main():
     args = sys.argv[1:]
     root = os.getcwd()
@@ -94,7 +148,7 @@ def main():
         del args[i:i + 2]
     mode = args[0] if args else "show"
     if mode not in MODES or len(args) > 1:
-        print("model-profile: unknown value %r: use MODELS=economy (sonnet + opus advisor) or MODELS=default (remove them); "
+        print("model-profile: unknown value %r: use MODELS=economy (sonnet + opus advisor + effort medium) or MODELS=default (remove them); "
               "bare `make model-profile` shows the current ones" % " ".join(args), file=sys.stderr)
         return 2
     path = os.path.join(main_root(root), ".claude", "settings.local.json")
@@ -109,6 +163,10 @@ def main():
         for k in ECONOMY:
             print("%s: %s" % (k, data.get(k, "(unset)")))
         print("(from %s; user and project settings may still set them: /status shows what loaded)" % path)
+        level, source = effort_in_effect(os.path.dirname(os.path.dirname(path)), data, os.environ)
+        print("effort in effect: %s" % ("%s (%s)" % (level, source) if level else "the model's default (%s)" % source))
+        print("(an estimate from the environment, the project's files and ~/.claude/settings.json: /effort in a session and "
+              "--effort are invisible here; `claude -p \"/effort status\"` prints the real level without spending tokens)")
         return 0
 
     for var, any_value, why in WARN:
@@ -142,8 +200,8 @@ def main():
     except OSError as e:
         print("model-profile: cannot write %s (%s); nothing was changed" % (path, e.strerror or e), file=sys.stderr)
         return 2
-    print("model-profile %s: %s written (model: %s · advisorModel: %s); new sessions pick it up" % (
-        mode, path, data.get("model", "(unset)"), data.get("advisorModel", "(unset)")))
+    print("model-profile %s: %s written (model: %s · advisorModel: %s · effortLevel: %s); new sessions pick it up" % (
+        mode, path, data.get("model", "(unset)"), data.get("advisorModel", "(unset)"), data.get("effortLevel", "(unset)")))
     return 0
 
 

@@ -94,9 +94,17 @@ The main session spent a few thousand tokens per child: the brief, the progress 
      does not stop it. `ORCH_HOOKS_PROFILE=autonomous` opts out; then a merge onto main only warns, and the push that
      would publish it stays denied.
    - It refuses a dirty `<cwd>`, a name already used, and a second live child in the same `<cwd>`.
-   - `ORCH_BUDGET_USD` caps the child's spend (`--max-budget-usd`). `ORCH_MODEL` picks its model and `ORCH_ADVISOR` its
-     advisor (`--advisor`). Without them the child takes the machine's settings, including the optional
-     `make model-profile MODELS=economy` (docs/models.md), which a worktree reads from the main checkout.
+   - `ORCH_BUDGET_USD` caps the child's spend (`--max-budget-usd`). `ORCH_MODEL` picks its model, `ORCH_ADVISOR` its
+     advisor (`--advisor`) and `ORCH_EFFORT` its effort (`--effort low|medium|high|xhigh|max`; another value exits 2 before
+     anything starts; `resume` runs the same level). Without them the child takes the machine's settings, including the
+     optional `make model-profile MODELS=economy` (docs/models.md), which a worktree reads from the main checkout.
+   - **Say model and effort, in the launch and in the brief** (C-23, Saúl Pérez, 2026-11-04). A child with no `ORCH_EFFORT`
+     ran at the person's own level, which on the author's machine was `high`, unannounced. Launch with `ORCH_EFFORT=medium` by
+     default: measured, `high` found nothing `medium` missed in a review and cost 50 % more tokens (docs/models.md § effort).
+     Use `high` only when an error costs: security, data, money. `xhigh` for a long, hard, critical task you will leave alone.
+     The brief's «Model and effort» line says which, so the child and the report agree. `CLAUDE_CODE_EFFORT_LEVEL` in the
+     environment overrides all of it. `progress` and the heartbeat show `5h window: a% → b%`, the plan's 5-hour utilization
+     over the run (the account is shared, so other sessions count).
 
    Then **wait for the notification without polling**: no `sleep` loops, and no reading of `<name>.jsonl`.
 4. **Every wait has a heartbeat.** Born in odoo-harness (Saúl Pérez, 2026-11-01): suites launched with `&` inside a

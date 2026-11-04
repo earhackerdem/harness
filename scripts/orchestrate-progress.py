@@ -5,7 +5,7 @@ its raw stream-json (born as avance.py in odoo-harness, Saúl Pérez, 2026-11-01
 
 Prints: messages and tools by count; tokens counted ONCE per message.id (stream-json repeats the same usage on every
 content block of a message); the last tool and the last text; the result (turns, minutes, USD) or that it is still running;
-each permission denial (a forbidden command the child tried); the session id (for `claude -p --resume <id>`); a warning if the checkout ended on another branch or dirty.
+the plan's 5-hour window, first → last `rate_limit_event` of the run (C-23); each permission denial (a forbidden command the child tried); the session id (for `claude -p --resume <id>`); a warning if the checkout ended on another branch or dirty.
 --final adds the child's final message (its delivery contract); --session prints only the session id. Exit 1 if the child
 does not exist.
 
@@ -55,6 +55,18 @@ def short(result):
     return len(text.splitlines()) <= 3 and not text.startswith("BLOCKED")
 
 
+def five_hour(ev):
+    """The 5-hour window's utilization (a 0-1 fraction) of a rate_limit_event, or None: rate_limit_info.unifiedWindows.
+    five_hour.utilization, moving about every 1 % (measured 2026-11-04). The account is shared: whatever else runs on it in
+    that time is in the number too."""
+    try:
+        v = ev["rate_limit_info"]["unifiedWindows"]["five_hour"]["utilization"]
+        v = float(v) if not isinstance(v, bool) else None
+        return v if v is not None and 0.0 <= v <= 1.0 else None  # NaN and inf fail the comparison; 13 is not a fraction
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def cost(result):
     try:
         return float(result.get("total_cost_usd") or 0)
@@ -83,6 +95,7 @@ def main():
         offset = 0 if only_session else int(m.get("offset") or 0)
     except ValueError:
         offset = 0
+    window = []  # the plan's 5-hour utilization at each rate_limit_event of this run (C-23)
     prior = None  # the last result before this run: its cumulative cost is where this run's started
     with open(path, "rb") as f:
         for raw in f.read(offset).splitlines() if offset else []:
@@ -117,6 +130,9 @@ def main():
                         last_tool = label(c)
             elif ev.get("type") == "result":
                 results.append(ev)
+            elif ev.get("type") == "rate_limit_event":
+                window.append(five_hour(ev))
+    window = [w for w in window if w is not None]
     result = results[-1] if results else None
 
     if only_session:  # for `orchestrate.sh resume`
@@ -134,6 +150,9 @@ def main():
         usage["cache_creation_input_tokens"]))
     print("last tool: %s" % (last_tool or "none"))
     print("last text: %s" % (last_text.replace("\n", " ")[-400:] or "none"))
+    if window:
+        print("5h window: %d%% → %d%% (the plan's 5-hour utilization over this run; the account is shared)" % (
+            round(window[0] * 100), round(window[-1] * 100)))
     if result:
         total = cost(result)
         # a total below the previous one means the counter restarted: the run's own total is then its cost
