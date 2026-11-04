@@ -3,6 +3,7 @@ name: browser-runner
 description: Runs browser or Playwright steps that someone ALREADY WROTE (a validation.md case's attempt, a script under <change>/validation/, the exploratory attempts the main session listed) and reports, per case, what it did, what it saw and where the screenshot is. Clicks only, on Haiku. Never gives a verdict, never fixes, never decides product: the main session looks at every screenshot and writes the result. Its report is a hypothesis the main session verifies.
 tools: Read, Glob, Grep, Bash, Write, mcp__claude-in-chrome__*
 model: haiku
+effort: low
 maxTurns: 40
 ---
 

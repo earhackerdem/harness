@@ -21,7 +21,8 @@
 # command that EXITS, and dies with one the tool KILLS at its timeout; hence the cap below the timeout.
 # Environment: ORCH_DIR (where <name>.jsonl/.err/.meta/.deny go; default .harness/orchestrate of the current dir),
 # ORCH_HEARTBEAT_S (900, never more), ORCH_STALL_S (1500: silent this long = stalled; set it above the child's longest
-# tool run, a suite writes nothing while it runs), ORCH_POLL_S (30), ORCH_MODEL (--model), ORCH_ADVISOR (--advisor), ORCH_BUDGET_USD
+# tool run, a suite writes nothing while it runs), ORCH_POLL_S (30), ORCH_MODEL (--model), ORCH_ADVISOR (--advisor), ORCH_EFFORT (--effort: low|medium|high|xhigh|max,
+# anything else exits 2; kept in the meta so `resume` runs the same level; empty passes nothing, the skill's default is medium), ORCH_BUDGET_USD
 # (--max-budget-usd), ORCH_HOOKS_PROFILE (the child's hooks; default supervised: they block, not warn), ORCH_ALLOW_DIRTY=1,
 # ORCH_BASE (worktree base), ORCH_CLAUDE (the binary). Portable to bash 3.2 (macOS), Linux and WSL: the C-17 check greps out
 # the GNU-only and bash 4 constructs.
@@ -281,6 +282,7 @@ run_child() {  # _run <dir> <name> <prompt file> [claude args]: runs detached; e
   [ -z "$(getm "$meta" model)" ] || extra+=(--model "$(getm "$meta" model)")
   [ -z "$(getm "$meta" advisor)" ] || extra+=(--advisor "$(getm "$meta" advisor)")
   [ -z "$(getm "$meta" budget)" ] || extra+=(--max-budget-usd "$(getm "$meta" budget)")
+  [ -z "$(getm "$meta" effort)" ] || extra+=(--effort "$(getm "$meta" effort)")  # C-23; resume keeps the meta's, so the same level
   # --disallowedTools is variadic: it goes last. Deny rules hold in bypassPermissions; the hooks still run in -p.
   (cd "$cwd" && HARNESS_PROFILE="$(getm "$meta" hooks_profile)" "$(getm "$meta" claude)" -p "$(cat "$prompt")" "$@" \
     --permission-mode bypassPermissions --output-format stream-json --verbose ${extra[@]+"${extra[@]}"} \
@@ -296,6 +298,8 @@ launch() {
   [ -f "$brief" ] || die "brief $brief does not exist"
   brief=$(cd "$(dirname "$brief")" && pwd -P)/$(basename "$brief")
   case "$name" in ''|*[!A-Za-z0-9._-]*) die "name: letters, digits, . _ - only";; esac
+  # before any file or process exists (C-23); empty passes nothing, like ORCH_MODEL
+  case "${ORCH_EFFORT:-}" in ''|low|medium|high|xhigh|max) ;; *) die "ORCH_EFFORT='$ORCH_EFFORT': accepted low|medium|high|xhigh|max";; esac
   git -C "$cwd" rev-parse --git-dir >/dev/null 2>&1 || die "$cwd is not a git checkout"
   claude=$(command -v "${ORCH_CLAUDE:-claude}") || die "${ORCH_CLAUDE:-claude} is not in the PATH"
   mkdir -p "$ORCH_DIR"; dir=$(cd "$ORCH_DIR" && pwd -P); ignore_dir "$dir"
@@ -306,9 +310,10 @@ launch() {
   lock "$dir" "$cwd" "$name"
   deny "$(main_root "$cwd")" > "$dir/$name.deny" 2> "$dir/$name.deny-notes"
   [ ! -s "$dir/$name.deny-notes" ] || cat "$dir/$name.deny-notes"
-  printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nrun=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nadvisor=%s\nbudget=%s\nclaude=%s\n' \
+  printf 'name=%s\ncwd=%s\nbrief=%s\nstarted=%s\nrun=%s\nbranch_start=%s\nhooks_profile=%s\nmodel=%s\nadvisor=%s\nbudget=%s\nclaude=%s\neffort=%s\n' \
     "$name" "$cwd" "$brief" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(date +%s)" "$(git -C "$cwd" branch --show-current)" \
-    "${ORCH_HOOKS_PROFILE:-supervised}" "${ORCH_MODEL:-}" "${ORCH_ADVISOR:-}" "${ORCH_BUDGET_USD:-}" "$claude" > "$dir/$name.meta"
+    "${ORCH_HOOKS_PROFILE:-supervised}" "${ORCH_MODEL:-}" "${ORCH_ADVISOR:-}" "${ORCH_BUDGET_USD:-}" "$claude" \
+    "${ORCH_EFFORT:-}" > "$dir/$name.meta"
   : > "$dir/$name.jsonl"
   spawn "$dir" "$name" "$brief"
   echo "started child $name (pid $(getm "$dir/$name.meta" pid)) in $cwd"
@@ -371,7 +376,7 @@ silent_for() {  # silent_for <file> [<run start epoch>]: seconds since <file> la
 }
 
 brief_of() {  # the lines of the summary a heartbeat needs, never the raw transcript
-  progress "$1" 2>/dev/null | grep -E '^(child|last tool|last text|RESULT|running|ended|the launcher|denied|checkout:|⚠️)' || true
+  progress "$1" 2>/dev/null | grep -E '^(child|last tool|last text|RESULT|5h window|running|ended|the launcher|denied|checkout:|⚠️)' || true
 }
 
 wait_children() {
