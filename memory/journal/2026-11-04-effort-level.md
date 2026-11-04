@@ -14,4 +14,11 @@ orchestrator skill at `medium` by default; the release.
 C-19's check (`AC4.4 without it, no --advisor`) then fails on a clean tree — an environmental WRONG, not a regression; with the `ORCH_*`
 variables unset it is 201/201. C-23's own check unsets them. C-19's check could do the same (not touched here).
 
+**Real pass:** found what the check lacked — `show` said «the model's default» where `/effort status` said `high`: the user's `model`
+is an alias and `modelSettings` is keyed by full id. Red, then fixed (aliases map to ids).
+
+**Review (one round, agent as gate by delegation):** 7 raw; 5 confirmed and fixed (red 15e1d8c, fix 4aaa471: `progress` crashed on a
+NaN utilization, three stale «model + advisor» descriptions, a caveat, a wording, a weak case), 1 rejected and 1 deferred in
+`memory/closed/`. check 131/131; `make checks` 14 checks · 1458 ok · 0 WRONG · 0 failed.
+
 **Assumptions by delegation (vetoable):** see `changes/C-23-esfuerzo/story.md § Notes`.

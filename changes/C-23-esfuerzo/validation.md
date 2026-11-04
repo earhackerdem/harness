@@ -56,6 +56,7 @@ Not applicable: all — one frontmatter key, no input; AC2.1 reads it.
 | AC3.4 | interruption | `resume` of an `effort=high` child; a second run's window after a resume | `--effort high` again with `--resume`; the window counts only the resumed run (30% → 35%, not 13%) | PASS | validation/check.txt |
 | AC3.5 | zero-many | a transcript with no `rate_limit_event`; one with a single event; events without `five_hour` and a malformed line | no window line and exit 0; `7% → 7%`; no crash | PASS | validation/check.txt |
 | AC3.6 | dependency | `launch` with a fake child emitting 0.13, 0.17, 0.21; and a real `claude -p` child at `ORCH_EFFORT=low` | the FINISHED summary and `progress` show `5h window: 13% → 21%`; the real child answered `/effort status` with `low` | PASS | validation/real-pass.txt |
+| AC3.7 | hostile-string | a transcript whose utilization is `NaN`, and one whose value is `13` (found by the review) | `progress` exits 0 and prints its RESULT line; no `5h window` line, never `1300%` | FIXED 4aaa471 (red 15e1d8c) | validation/check.txt |
 Not applicable: permission — no roles; the child's deny list and hooks are C-17/C-22's and unchanged.
 
 ### AC4 — `docs/models.md` has an effort section
@@ -83,7 +84,8 @@ Not applicable: all — instructions: no input; AC5.1 reads them.
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
 | AC6.1 | happy | VERSION, harness.json, changelog.d, meta-improvement (`applied`), journal, CLAUDE.md greps | 0.5.2; entries present | PASS | validation/check.txt |
-| AC6.2 | dependency | `make checks`, `ORCH_*` unset | the total line `14 checks · 1448 ok · 0 WRONG · 0 failed` | PASS | validation/checks.txt |
+| AC6.2 | dependency | `make checks`, `ORCH_*` unset | the total line `14 checks · 1458 ok · 0 WRONG · 0 failed` (revised: the review added 10 cases to C-23's check, 1448 → 1458) | PASS | validation/checks.txt |
+| AC6.3 | state | the Makefile help, the script's usage error and `docs/epe-cycle.md` that described the profile as model + advisor (found by the review) | each says `effort` (Makefile, usage error, epe-cycle.md) | FIXED 4aaa471 (red 15e1d8c) | validation/check.txt |
 Not applicable: boundary — a version string; invalid — no input; zero-many — no input; interruption — nothing runs beyond AC6.2; permission — no roles.
 
 ### AC7 — What does not enter stays out
