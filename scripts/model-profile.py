@@ -21,6 +21,8 @@ ECONOMY = {"model": "sonnet", "advisorModel": "opus", "effortLevel": "medium"}
 MODES = ("economy", "default", "show")
 SETTINGS_LEVELS = ("low", "medium", "high", "xhigh")  # `max` is accepted in neither settings key (model-config, 2026-11-04)
 ENV_LEVELS = SETTINGS_LEVELS + ("max",)
+# what the aliases resolve to on the Anthropic API (model-config version history, 2026-11-04: Claude Code ≥ 2.1.293)
+ALIASES = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
 NO_FETCH = "turns feature-flag fetching off, and with it the advisor"
 THIRD_PARTY = "selects a third-party provider, where the advisor is not available"
 WARN = (  # variables that silently change what the profile does (code.claude.com/docs/en/env-vars, 2026-11-02)
@@ -113,12 +115,18 @@ def effort_in_effect(root, local, environ):
     model = environ.get("ANTHROPIC_MODEL", "").strip()
     for _, data, _u in files:
         model = model or (data.get("model") if isinstance(data.get("model"), str) else "")
+    base = model.split("[")[0].strip()  # `sonnet[1m]` is sonnet
+    # modelSettings is keyed by full id (measured 2026-11-04: `claude-opus-5-5`), the `model` setting is often an alias
+    names = [n for n in (model, base, ALIASES.get(base.lower(), "")) if n]
     for path, data, is_user in files:
-        per = data.get("modelSettings")
-        per = per.get(model) if model and isinstance(per, dict) else None
-        level = per.get("effortLevel") if isinstance(per, dict) else None
+        per, hit = data.get("modelSettings"), None
+        for name in names:
+            if isinstance(per, dict) and isinstance(per.get(name), dict):
+                hit = name
+                break
+        level = per[hit].get("effortLevel") if hit else None
         if level in SETTINGS_LEVELS:
-            return level, "%s → modelSettings.%s.effortLevel" % (path, model)
+            return level, "%s → modelSettings.%s.effortLevel" % (path, hit)
         level = data.get("effortLevel")
         if level in SETTINGS_LEVELS:
             if is_user and "opus" in model.lower():
