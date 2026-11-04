@@ -1,0 +1,122 @@
+ok     AC1.1 economy exits 0
+ok     AC1.1 model: sonnet
+ok     AC1.1 advisorModel: opus
+ok     AC1.1 effortLevel: medium
+ok     AC1.1 the written line names the effort
+ok     AC1.1 the user's settings.json is untouched
+ok     AC1.1 again: nothing to change
+ok     AC1.4 default removes effortLevel it wrote
+ok     AC1.2 a hand-set effortLevel: economy exits 2
+ok     AC1.2 … names it
+ok     AC1.2 … and writes nothing
+ok     AC1.5 default keeps a hand-set effortLevel: high
+ok     AC1.5 … and names it
+ok     AC1.3 FORCE=1 replaces it
+ok     AC1.3 … and says default will not restore it
+ok     AC1.3 the permission kept
+ok     AC1.6 show prints effortLevel: (unset)
+ok     AC1.6 only the user file at high → high
+ok     AC1.6 … from the user's settings
+ok     AC1.6 show prints effortLevel: medium
+ok     AC1.6 local medium beats user high → medium
+ok     AC1.6 … from the local file
+ok     AC1.7 user per-model beats user general → high
+ok     AC1.7 local general beats user per-model (measured 2026-11-04) → medium
+ok     AC1.8 Opus: the user's general level does not count → the model's default
+ok     AC1.12 alias opus + modelSettings.claude-opus-5-5 high → high (as /effort status said)
+ok     AC1.12 alias sonnet[1m] → claude-sonnet-5-5 → low
+ok     AC1.8 max is not accepted in settings → the model's default
+ok     AC1.9 the variable at low wins → low
+ok     AC1.9 … from CLAUDE_CODE_EFFORT_LEVEL
+ok     AC1.9 nothing set → the model's default
+ok     AC1.9 show says /effort status is the authority
+ok     AC1.9 show says it cannot see --effort
+ok     AC1.10 economy warns about CLAUDE_CODE_EFFORT_LEVEL
+ok     AC1.10 default warns about CLAUDE_CODE_EFFORT_LEVEL
+ok     AC1.10 the warning says it overrides the agents' effort:
+ok     AC1.10 any non-empty value counts (0 too)
+ok     AC1.11 WARN names the variable in the script
+ok     AC1.11 no network or claude call in the script
+ok     AC2.1 browser-runner frontmatter has effort: low
+ok     AC2.1 … next to model: haiku
+ok     AC2.2 cold-reader frontmatter unchanged (no effort:)
+ok     AC2.2 dod-checker frontmatter unchanged (no effort:)
+ok     AC2.2 tester frontmatter unchanged (no effort:)
+ok     AC2.2 implementer frontmatter unchanged (no effort:)
+ok     AC2.3 nothing in the hooks or scripts validates an agent's frontmatter keys
+ok     AC3.1 ORCH_EFFORT=low accepted, → --effort low
+ok     AC3.1 … and effort=low in the meta
+ok     AC3.1 ORCH_EFFORT=medium accepted, → --effort medium
+ok     AC3.1 … and effort=medium in the meta
+ok     AC3.1 ORCH_EFFORT=high accepted, → --effort high
+ok     AC3.1 … and effort=high in the meta
+ok     AC3.1 ORCH_EFFORT=xhigh accepted, → --effort xhigh
+ok     AC3.1 … and effort=xhigh in the meta
+ok     AC3.1 ORCH_EFFORT=max accepted, → --effort max
+ok     AC3.1 … and effort=max in the meta
+ok     AC3.2 unset → no --effort
+ok     AC3.2 empty → no --effort
+ok     AC3.3 ORCH_EFFORT='extreme' exits 2
+ok     AC3.3 … and says what is accepted
+ok     AC3.3 … before any meta, jsonl or child
+ok     AC3.3 ORCH_EFFORT='HIGH' exits 2
+ok     AC3.3 … and says what is accepted
+ok     AC3.3 … before any meta, jsonl or child
+ok     AC3.3 ORCH_EFFORT='3' exits 2
+ok     AC3.3 … and says what is accepted
+ok     AC3.3 … before any meta, jsonl or child
+ok     AC3.3 ORCH_EFFORT='high low' exits 2
+ok     AC3.3 … and says what is accepted
+ok     AC3.3 … before any meta, jsonl or child
+ok     AC3.4 resume of an effort=high child runs --effort high again
+ok     AC3.4 … with --resume
+ok     AC3.4 the meta still says effort=high
+ok     AC3.5 the header lists ORCH_EFFORT
+ok     AC3.5 the script comments name it
+ok     AC3.6 launch's FINISHED summary carries the window
+ok     AC3.6 progress prints first → last
+ok     AC3.7 no rate_limit_event → no window line
+ok     AC3.7 … and no error
+ok     AC3.8 after a resume only this run's events: 30% → 35%
+ok     AC3.8 … not the previous run's 13%
+ok     AC3.9 a single event → 7% → 7% (a straight read, no crash)
+ok     AC3.9 events without a five_hour window or malformed lines do not crash
+ok     AC3.9 … and print no window
+ok     AC3.10 the script runs on bash 3.2 (no bash 4 constructs added)
+ok     AC4.1 docs/models.md has «CLAUDE_CODE_EFFORT_LEVEL»
+ok     AC4.1 docs/models.md has «/effort»
+ok     AC4.1 docs/models.md has «--effort»
+ok     AC4.1 docs/models.md has «n = 2»
+ok     AC4.1 docs/models.md has «[VERIFIED]»
+ok     AC4.1 docs/models.md has «[OPINION]»
+ok     AC4.1 docs/models.md has «xhigh»
+ok     AC4.1 docs/models.md has «four questions»
+ok     AC4.1 docs/models.md has «https://code.claude.com/docs/en/model-config»
+ok     AC4.1 docs/models.md has «https://claude.dev/blog/spending-your-effort»
+ok     AC4.1 docs/models.md has «2026-09-25»
+ok     AC4.1 docs/models.md has «2026-11-04»
+ok     AC4.1 docs/models.md has «Thariq Shihipar»
+ok     AC4.1 docs/models.md has «50 %»
+ok     AC4.1 docs/models.md has «24 %»
+ok     AC4.1 docs/models.md has «epe-4-review»
+ok     AC4.1 docs/models.md has «effort in effect»
+ok     AC4.1 docs/models.md has «five_hour»
+ok     AC4.1 docs/models.md has «effort: low»
+ok     AC4.2 the section is headed Effort
+ok     AC4.3 a line ties browser-runner to low
+ok     AC4.4 the research record carries the effort facts
+ok     AC4.5 the research record cites the official doc
+ok     AC5.1 SKILL.md lists ORCH_EFFORT
+ok     AC5.1 … default medium
+ok     AC5.1 … high when an error costs
+ok     AC5.2 brief.md has a model and effort line
+ok     AC5.3 docs/models.md's headless line mentions ORCH_EFFORT
+ok     AC6.1 VERSION is 0.5.2
+ok     AC6.1 harness.json harness_version is 0.5.2
+ok     AC6.2 a changelog.d fragment says 0.5.2
+ok     AC6.2 a meta-improvement entry with status: applied
+ok     AC6.2 the journal has C-23
+ok     AC6.3 AGENTS.md or CLAUDE.md name the effort where they describe the profile
+ok     AC7.1 epe-4-review untouched against origin/main
+ok     AC7.2 the script writes under HOME nowhere (read only)
+RESULT: all ok

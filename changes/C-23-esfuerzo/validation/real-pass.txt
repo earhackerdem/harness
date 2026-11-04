@@ -1,0 +1,21 @@
+C-23 real pass — 2026-11-04, Claude Code 2.1.317 (Claude Code), macOS. No model tokens spent: `/effort status` is free.
+
+1. This machine's real settings (user file read-only): model: opus (an alias), effortLevel: high, modelSettings keyed by FULL ids
+   (claude-opus-5-5, claude-sonnet-5-5: high). Before the fix, `model-profile.py show` said «the model's default»; `claude -p
+   "/effort status"` said «Current effort level: high». FOUND by this pass → red check case AC1.12 (commit "test(C-23): red for what
+   the real pass found"), then fixed: show maps an alias to its full id (ALIASES) → now:
+   effort in effect: high (~/.claude/settings.json → modelSettings.claude-opus-5-5.effortLevel)
+   (matches /effort status: high)
+
+2. A scratch root (never this repo, never ~/.claude): `model-profile.py economy --root <scratch>` then `show` and, from that folder,
+   `claude -p "/effort status"`:
+   effortLevel: medium
+   effort in effect: medium (<scratch>/realroot/.claude/settings.local.json → effortLevel)
+   claude: Current effort level: medium (Balanced approach with standar
+   (the project's local effortLevel: medium wins over the user's high, as measured by Saúl Pérez on 2026-11-04)
+
+3. A real headless child (`orchestrate.sh launch`, `ORCH_EFFORT=low ORCH_MODEL=haiku ORCH_BUDGET_USD=0.30`, a throwaway repo, brief =
+   `/effort status`): the meta has `effort=low`, and the child answered «Current effort level: low (Quick, straightforward
+   implementation with minimal overhead)» — `--effort` reaches the child. 0 turns, 0.00 USD. That run produced no
+   `rate_limit_event` (no model call), so the 5h window line is checked on a synthetic transcript in the real event's shape
+   (read 2026-11-04 from a stream-json of another project), not on this run.

@@ -1,0 +1,15 @@
+PASS  C-10-worktree-gate                11 ok · 0 WRONG · rc 0 · 1 s
+PASS  C-11-memory-per-entry             35 ok · 0 WRONG · rc 0 · 4 s
+PASS  C-12-lint-project-python           9 ok · 0 WRONG · rc 0 · 1 s
+PASS  C-13-lint-mjs-review-calibrated    6 ok · 0 WRONG · rc 0 · 0 s
+PASS  C-14-epe-autopilot                24 ok · 0 WRONG · rc 0 · 0 s
+PASS  C-15-meta-applied-same-pr         22 ok · 0 WRONG · rc 0 · 0 s
+PASS  C-16-memory-format-hook           38 ok · 0 WRONG · rc 0 · 6 s
+PASS  C-17-orquestador-headless        211 ok · 0 WRONG · rc 0 · 37 s
+PASS  C-18-agent-run-validation        144 ok · 0 WRONG · rc 0 · 8 s
+PASS  C-19-perfil-de-modelos           201 ok · 0 WRONG · rc 0 · 8 s
+PASS  C-20-flujo-dev-staging-main      202 ok · 0 WRONG · rc 0 · 39 s
+PASS  C-21-carriles-mvp-y-calidad      274 ok · 0 WRONG · rc 0 · 12 s
+PASS  C-22-orquestador-medido          150 ok · 0 WRONG · rc 0 · 31 s
+PASS  C-23-esfuerzo                    121 ok · 0 WRONG · rc 0 · 18 s
+14 checks · 1448 ok · 0 WRONG · 0 failed
