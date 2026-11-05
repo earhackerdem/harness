@@ -83,6 +83,11 @@ fresh; printf 'garbage line\n{"broken": \n' >> "$LOG"; row 01 '"S"'; printf '\n'
 out=$(run "$(J '"S"')"); rc=$?
 [ "$rc" = 0 ] && ok "AC1.6 garbage lines in the log: exit 0" || no "AC1.6 garbage lines (rc $rc)"
 has "AC1.6 … and the good rows still count" "$out" "3 compactions in this session"
+# found by the review: a row whose "when" is not a string made the comparison raise and silenced the whole notice
+fresh; printf '{"when": 5, "session_id": "S", "transcript": "/x"}\n{"session_id": "S"}\n' >> "$LOG"; row 03 '"S"'; printf '2026-11-04T09:00:00' > "$D/last-sweep"
+out=$(run "$(J '"S"')"); rc=$?
+[ "$rc" = 0 ] && ok "AC1.9 a row with a non-string «when»: exit 0" || no "AC1.9 non-string when (rc $rc)"
+has "AC1.9 … and the session line still shows" "$out" "3 compactions in this session"
 rm -f "$LOG"; out=$(run "$(J '"S"')"); rc=$?
 [ "$rc" = 0 ] && [ -z "$out" ] && ok "AC1.6 no log: silent, exit 0" || no "AC1.6 no log (rc $rc, out: $out)"
 rm -rf "$H"; out=$(run "$(J '"S"')"); rc=$?
@@ -96,10 +101,16 @@ t "AC1.7 swept still writes last-sweep" "[ -s '$D/last-sweep' ]"
 t "AC1.8 the docstring no longer says «only if a sweep is pending»" "! gq '$HK' 'only if a sweep is pending'"
 
 # ---------- AC2: the orchestrator closes the main session too ----------
-t "AC2.1 SKILL.md proposes /epe-memory + /clear for the main session" "gq '$K' '/clear' && grep -i 'main session' '$K' | grep -q ."
-t "AC2.1 … at 3 compactions or from the second batch" "grep -i 'compaction' '$K' | grep -q '3' && grep -qi 'second batch\\|more than one batch\\|not its first batch' '$K'"
-t "AC2.2 … only with no child live, naming ORCH_DIR" "grep -i 'no child' '$K' | grep -q . && grep -i 'clear' '$K' | grep -q . && grep -c 'ORCH_DIR' '$K' | grep -qv '^0\$'"
-t "AC2.3 … the next batch starts in a new session that reads the repo" "grep -i 'new session' '$K' | grep -qi 'repo'"
+# everything is asserted over the NEW paragraph only (it starts at «close the main session too»), not over the whole file
+PAR=$(sed -n '/close the main session too/,/^$/p' "$K" | tr '\n' ' ')
+[ -n "$PAR" ] && ok "AC2.0 the paragraph «close the main session too» exists" || no "AC2.0 the paragraph «close the main session too» exists"
+has "AC2.1 it proposes /epe-memory" "$PAR" "/epe-memory"
+has "AC2.1 … and /clear" "$PAR" "/clear"
+has "AC2.1 … at ≥ 3 compactions" "$PAR" "≥ 3 compactions"
+has "AC2.1 … or when it is not the first batch" "$PAR" "not its first batch"
+has "AC2.2 … only when no child is still live" "$PAR" "no child is still live"
+has "AC2.2 … naming the ORCH_DIR" "$PAR" "ORCH_DIR"
+has "AC2.3 … the next batch starts in a new session that reads the repo" "$PAR" "new session that reads the repo"
 
 # ---------- AC3: the skill-list cap, on record ----------
 SEC=$(sed -n '/^## The skill list/,$p' "$N")
@@ -112,6 +123,9 @@ t "AC3.3 it says name-only chooses what is visible, it does not save tokens" "pr
 # ---------- AC4: citers and release ----------
 t "AC4.1 docs/memory.md says the session count" "grep -i 'compaction' '$R/docs/memory.md' | grep -qi 'session'"
 t "AC4.1 … and /clear" "grep -i 'compaction' '$R/docs/memory.md' | grep -q '/clear'"
+# found by the review: «Cursor sends no session_id» was asserted, not verified; what is true is that nothing writes rows under Cursor (no PreCompact there)
+t "AC4.1 the docs do not claim what was not verified about Cursor's input" "! grep -q 'Cursor sends none' '$R/docs/memory.md' '$R'/changelog.d/*sesion-larga.md"
+t "AC4.1 … and say rows come from the PreCompact hook" "grep -i 'without a .session_id' '$R/docs/memory.md' | grep -qi 'PreCompact'"
 t "AC4.2 CLAUDE.md's notify row says the long session" "grep 'memory-compaction.py notify' '$R/CLAUDE.md' | grep -qi 'session'"
 t "AC4.3 VERSION is 0.5.3" "[ \"\$(tr -d ' \\n' < '$R/VERSION')\" = 0.5.3 ]"
 t "AC4.3 harness.json harness_version is 0.5.3" "python3 -c 'import json,sys;sys.exit(json.load(open(sys.argv[1]))[\"harness_version\"]!=\"0.5.3\")' '$R/harness.json'"
