@@ -62,7 +62,7 @@ Not applicable: all — documentation.
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
 | AC4.1 | happy | docs/memory.md, CLAUDE.md row, docstring, VERSION, harness.json, changelog.d, meta-improvement `applied`, journal; the C-23 check accepts later versions | all say 0.5.3 / the new behaviour | PASS | validation/check.txt |
-| AC4.2 | regression | `make checks` | 15 checks · 1533 ok · 0 WRONG · 0 failed | PASS | validation/checks.txt |
+| AC4.2 | regression | `make checks` | 15 checks · 1525 ok · 0 WRONG · 0 failed (revised: the review added 8 cases, so it is now 1533 ok; the 0 WRONG · 0 failed part is the criterion) | PASS | validation/checks.txt |
 Not applicable: all — release bookkeeping; the suite run is the regression case.
 
 ### AC5 — The repo stays public-clean
