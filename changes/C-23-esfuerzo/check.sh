@@ -204,8 +204,10 @@ t "AC5.2 brief.md has a model and effort line" "grep -i 'effort' '$K/brief.md' |
 t "AC5.3 docs/models.md's headless line mentions ORCH_EFFORT" "grep 'Headless children' '$D' | grep -q 'ORCH_EFFORT'"
 
 # ---------- AC6: 0.5.2 and its record ----------
-t "AC6.1 VERSION is 0.5.2" "[ \"\$(tr -d ' \\n' < '$R/VERSION')\" = 0.5.2 ]"
-t "AC6.1 harness.json harness_version is 0.5.2" "python3 -c 'import json,sys;sys.exit(json.load(open(sys.argv[1]))[\"harness_version\"]!=\"0.5.2\")' '$R/harness.json'"
+# later releases move the version on (C-24 → 0.5.3): this asserts "0.5.2 or later", not "exactly 0.5.2"
+vge() { python3 -c 'import sys; a=[int(x) for x in sys.argv[1].split(".")]; sys.exit(0 if a >= [0,5,2] else 1)' "$1"; }
+t "AC6.1 VERSION is 0.5.2 or later" "vge \"\$(tr -d ' \\n' < '$R/VERSION')\""
+t "AC6.1 harness.json harness_version is 0.5.2 or later" "vge \"\$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))[\"harness_version\"])' '$R/harness.json')\""
 t "AC6.2 a changelog.d fragment says 0.5.2" "grep -l '0\\.5\\.2' '$R'/changelog.d/*.md"
 t "AC6.2 a meta-improvement entry with status: applied" "grep -l 'C-23' '$R'/memory/meta-improvements/*.md | xargs grep -l '^status: applied'"
 t "AC6.2 the journal has C-23" "grep -l 'C-23' '$R'/memory/journal/*.md"

@@ -16,7 +16,7 @@ substantive, name the assumption, verify it and offer an alternative. It's the r
 | SessionStart | `profile.py` | who you work with and their PROFILE (supervised blocks / autonomous warns); the project's lane (`harness.json → track`): what it defers and the MVP gate |
 | SessionStart | `session-guard.py` | branch, live/zombie worktrees, dirty tree from someone else (snapshot for `guard-git-add`) |
 | SessionStart | `inbox.py` | up to 3 open items from `memory/inbox/` |
-| SessionStart | `memory-compaction.py notify` | unswept compactions (`/epe-memory`) |
+| SessionStart | `memory-compaction.py notify` | unswept compactions (`/epe-memory`); from 3 compactions in THIS session (by `session_id`), a line asking you to tell the person `/epe-memory` then `/clear` at the end of the step |
 | UserPromptSubmit | `skill-nudge.py` | suggests the skill for the topic (`harness.json` → `skill_hints`), once per session |
 | PreToolUse Bash | `guard-commands.py` | push to protected branches, force, `gh pr merge`, a `git merge`/`pull` that would merge onto a protected or stage branch (main into your own branch passes), reset --hard, rm -rf, plus `blocked_commands`; in both profiles, work left running past the command (`&` not waited for, `nohup`, `disown`, `setsid`) without `run_in_background` |
 | PreToolUse Bash | `guard-git-add.py` | blocks `git add -A`/`commit -a` if you started with someone else's changes |

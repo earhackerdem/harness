@@ -107,7 +107,7 @@ SEC=$(sed -n '/^## The skill list/,$p' "$N")
 for k in "10k" "1 260" "160" "9.9k" "name-only" "2.1.317" "16k" "2026-11-04" "code.claude.com/docs/en/skills" "[VERIFIED]" "[OPINION]" "n = 1"; do
   has "AC3.2 the section holds «${k}»" "$SEC" "$k"
 done
-t "AC3.3 it says name-only chooses what is visible, it does not save tokens" "printf '%s' \"\$SEC\" | tr '\\n' ' ' | grep -qi 'does not save'"
+t "AC3.3 it says name-only chooses what is visible, it does not save tokens" "printf '%s' \"\$SEC\" | tr '\\n' ' ' | grep -qi 'not save tokens'"
 
 # ---------- AC4: citers and release ----------
 t "AC4.1 docs/memory.md says the session count" "grep -i 'compaction' '$R/docs/memory.md' | grep -qi 'session'"
