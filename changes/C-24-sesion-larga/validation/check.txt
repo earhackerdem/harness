@@ -1,0 +1,68 @@
+ok     AC1.1 3 rows of S: exits 0
+ok     AC1.0 positive control: the fixture is read (old sweep notice shows)
+ok     AC1.1 the session line says the number
+ok     AC1.1 … asks for /epe-memory
+ok     AC1.1 … and /clear or a new session
+ok     AC1.1 … because the state lives in the repo
+ok     AC1.1 … at the close of the step in progress
+ok     AC1.1 the threshold is a named constant = 3
+ok     AC1.2 2 rows of S: the sweep notice still shows
+ok     AC1.2 … and no session line
+ok     AC1.2 2 rows of S (byte-identical to 0.5.2)
+ok     AC1.1b 5 rows: the line says 5
+ok     AC1.3 swept after the rows: no sweep notice
+ok     AC1.3 … but the session line stays
+ok     AC1.4 rows of another session only: nothing new
+ok     AC1.4 other session only (byte-identical to 0.5.2)
+ok     AC1.5 session_id null: nothing new
+ok     AC1.5 session_id null (byte-identical to 0.5.2)
+ok     AC1.5 session_id 123: nothing new
+ok     AC1.5 session_id 123 (byte-identical to 0.5.2)
+ok     AC1.5 session_id ["S"]: nothing new
+ok     AC1.5 session_id ["S"] (byte-identical to 0.5.2)
+ok     AC1.5 session_id "": nothing new
+ok     AC1.5 session_id "" (byte-identical to 0.5.2)
+ok     AC1.5 session_id {"a":1}: nothing new
+ok     AC1.5 session_id {"a":1} (byte-identical to 0.5.2)
+ok     AC1.5 no session_id key: nothing new
+ok     AC1.5 no session_id key (byte-identical to 0.5.2)
+ok     AC1.5 rows with a null or numeric id do not count
+ok     AC1.6 garbage stdin: exit 0
+ok     AC1.6 garbage lines in the log: exit 0
+ok     AC1.6 … and the good rows still count
+ok     AC1.6 no log: silent, exit 0
+ok     AC1.6 no state dir: silent, exit 0
+ok     AC1.7 mark still appends a row with the session_id
+ok     AC1.7 swept still writes last-sweep
+ok     AC1.8 the docstring no longer says «only if a sweep is pending»
+ok     AC2.1 SKILL.md proposes /epe-memory + /clear for the main session
+ok     AC2.1 … at 3 compactions or from the second batch
+ok     AC2.2 … only with no child live, naming ORCH_DIR
+ok     AC2.3 … the next batch starts in a new session that reads the repo
+ok     AC3.1 a section «The skill list…» exists
+ok     AC3.2 the section holds «10k»
+ok     AC3.2 the section holds «1 260»
+ok     AC3.2 the section holds «160»
+ok     AC3.2 the section holds «9.9k»
+ok     AC3.2 the section holds «name-only»
+ok     AC3.2 the section holds «2.1.317»
+ok     AC3.2 the section holds «16k»
+ok     AC3.2 the section holds «2026-11-04»
+ok     AC3.2 the section holds «code.claude.com/docs/en/skills»
+ok     AC3.2 the section holds «[VERIFIED]»
+ok     AC3.2 the section holds «[OPINION]»
+ok     AC3.2 the section holds «n = 1»
+ok     AC3.3 it says name-only chooses what is visible, it does not save tokens
+ok     AC4.1 docs/memory.md says the session count
+ok     AC4.1 … and /clear
+ok     AC4.2 CLAUDE.md's notify row says the long session
+ok     AC4.3 VERSION is 0.5.3
+ok     AC4.3 harness.json harness_version is 0.5.3
+ok     AC4.4 a changelog.d fragment says 0.5.3
+ok     AC4.4 a meta-improvement entry with status: applied
+ok     AC4.4 the journal has C-24
+ok     AC4.5 the C-23 check accepts a later version
+ok     AC5.1 no client or company name in the changed files
+ok     AC5.2 none in the commit messages
+ok     AC5.3 epe-4-review untouched against origin/main
+RESULT: all ok

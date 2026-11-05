@@ -1,0 +1,13 @@
+# real pass — C-24, 2026-11-04
+# 1. the real log (read-only, path masked): one row, a real session_id
+{'when': '2026-10-28T22:18:34', 'trigger': 'auto', 'session_id': '384d3624-2f28-4435-afb4-1f24f3e32c92', 'transcript': '<masked>'}
+# 2. real row shape x3 in a scratch HOME, same session_id: expect sweep notice + session line
+🧠 3 compactions without a memory sweep since the last one.
+   Raw transcript of the latest: <masked>
+   If this session closes substantial work, invoke /epe-memory. It is not a task on its own.
+⏳ 3 compactions in this session (threshold 3). When you close the step in progress, tell the person to run /epe-memory and then /clear (or start a new session): the state lives in the repo, and a session that keeps compacting costs more than a fresh one. Do not interrupt a step to say it.
+rc=0
+# 3. a different session id: expect only the sweep notice
+🧠 3 compactions without a memory sweep since the last one.
+   Raw transcript of the latest: <masked>
+   If this session closes substantial work, invoke /epe-memory. It is not a task on its own.
