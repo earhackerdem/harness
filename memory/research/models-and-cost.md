@@ -123,3 +123,37 @@ official doc's, read again that day.
 - **Source:** https://claude.dev/blog/spending-your-effort · fetched 2026-11-04
 - **Confidence:** [OPINION] — advice, not a measurement
 - **Re-check if:** the article or the guide is revised.
+
+## The skill list has a cap, and a long session is the lever (verified 2026-11-04)
+For C-24 (`changes/C-24-sesion-larga/`). Measured by the orchestrating session in a derived project on 2026-11-04, Claude Code
+2.1.317, from Saúl Pérez's usage report («Turn off skills you don't use · 16k tokens per request» 18 %; «Start fresh when you switch
+tasks» 73 %; «Stop sessions you no longer need · some ran 8 hours or more» 39 %).
+
+### Where the 24 hours went
+- **Fact:** weighting tokens by type (input 1, cache write 1.25, cache read 0.1, output 5, each `message.id` once), the orchestrating
+  main session, on Opus with **21 compactions**, was **34 %** of the day's spend; its transcript was 111 MB, the next one 8 MB. The
+  headless children already ran on Sonnet: 29.5 % and 9 % for the two largest. The lever is the long session, not the children.
+- **Source:** the orchestrator's measurement over the transcripts of one machine, 2026-11-04
+- **Confidence:** [VERIFIED] as measured; n = 1 machine, 1 day. The weights are the author's approximation of the price ratios, not the invoice.
+- **Re-check if:** a day without a long orchestrating session is measured, or the cache prices change.
+
+### The list of skills fills a fixed budget
+- **Fact:** `claude -p "/context"` shows «Skills 10k» of 1M (≈ 1 %). Setting `skillOverrides` to `name-only` for 8 skills unused in that
+  project (product-*, produce-content, track, promote, codebase-context) took those 8 from 1 260 to 160 tokens, but the total stayed at
+  ~10k: descriptions that had been truncated (three other skills) grew into the freed room. Turning one plugin off as well left 9.9k:
+  the skills of claude.ai filled it. The report's «16k tokens per request» is a different figure from `/context`'s 10k and is **not
+  reconciled here** (it may count more than the skill list).
+- **Hence:** `skillOverrides: name-only` (values `on` · `name-only` · `user-invocable-only` · `off`, in user, project or local settings)
+  decides **which descriptions the model sees**; it does **not save tokens** while the list fills its cap. Not a reason to switch skills off
+  to save money; a reason only when a skill's description is crowding out a more useful one.
+- **Source:** Claude Code 2.1.317, `/context` before and after, 2026-11-04 (n = 1 project); https://code.claude.com/docs/en/skills for
+  the settings and the 1 536-character description truncation, as read by the orchestrator on 2026-11-04 (not re-fetched for this record)
+- **Confidence:** [VERIFIED] for the figures in that project; [OPINION] as a rule for other projects (the cap and the truncation may
+  change with a release, and a project with few skills would not fill it)
+- **Re-check if:** a release changes the cap or the truncation, or `/context` in a project with few skills shows a total that falls when a skill is switched off.
+
+### What the harness does about it
+Nothing on skills. On the session: `memory-compaction.py notify` counts the compactions of the **current** session (by `session_id`,
+with or without a sweep) and from `LONG_SESSION_COMPACTIONS = 3` (an assumption: one measurement) asks the agent to tell the person to
+run `/epe-memory` and `/clear` at the end of the step; `epe-orchestrator` does the same when it reports a batch. Cheaper subagents
+for a case are C-19's subject (Haiku only in the clicks agent: no saving, 8.27 USD against 6.32, in a derived project).

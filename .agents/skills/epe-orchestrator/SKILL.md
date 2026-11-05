@@ -151,6 +151,14 @@ The main session spent a few thousand tokens per child: the brief, the progress 
    delegation (vetoable), its cost, and what is left for the person. List the merges in order: which PR goes first
    and where two PRs will conflict.
 
+   **Then close the main session too.** A long orchestrating session is the costliest thing in the room: measured 2026-11-04 in
+   a derived project, one on Opus with 21 compactions was 34 % of a day's spend, more than any child (`memory-compaction.py notify`
+   now prints `N compactions in this session` from 3). When you report a batch and the session carries ≥ 3 compactions or this is
+   not its first batch, propose to the person `/epe-memory` and then `/clear`. The next batch starts in a new session that reads the repo
+   (`make inbox`, the PRs, the journal), not this one's memory. Only when **no child is still live**, because `wait` and
+   `resume` need the `ORCH_DIR` of this session: if the scratchpad goes away with it, say in the report which `ORCH_DIR` the next
+   session must use (or that every child is FINISHED and verified, so none is needed).
+
 ## Concurrency
 - **One child per checkout.** The launcher refuses a second live child in the same `<cwd>`. Every extra child gets
   a worktree.
