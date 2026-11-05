@@ -61,8 +61,9 @@ versions; `make checks` is green with its total.
 **Assumptions by delegation (Saúl Pérez, author):**
 - The threshold 3 is the author's guess from one measurement (21 compactions, 34 %); by delegation the constant is named so it is one
   edit to change. Why not 5+: by then the cost is spent; why not 1-2: one compaction is normal.
-- The count is by `session_id` of the SessionStart input; when it is absent (Cursor sends none; older Claude Code) the line simply does
-  not appear. The other option, falling back to the transcript path, was rejected: it is not in SessionStart input.
+- The count is by `session_id` of the SessionStart input; when it is absent, or the log has no rows of that session (Cursor's wiring
+  here has no PreCompact hook, so nothing writes rows; corrected after the review, which found the first wording unverified), the line
+  simply does not appear. The other option, falling back to the transcript path, was rejected: it is not in SessionStart input.
 - The notice goes to the agent, not the person (hooks cannot talk to the person), so the line asks the agent to relay it at a natural
   stop rather than interrupt a step.
 - Not in scope: cheaper models for subagents (measured in a derived project: no saving; `models-and-cost.md` has the generic part),

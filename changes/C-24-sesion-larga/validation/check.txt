@@ -30,14 +30,20 @@ ok     AC1.5 rows with a null or numeric id do not count
 ok     AC1.6 garbage stdin: exit 0
 ok     AC1.6 garbage lines in the log: exit 0
 ok     AC1.6 … and the good rows still count
+ok     AC1.9 a row with a non-string «when»: exit 0
+ok     AC1.9 … and the session line still shows
 ok     AC1.6 no log: silent, exit 0
 ok     AC1.6 no state dir: silent, exit 0
 ok     AC1.7 mark still appends a row with the session_id
 ok     AC1.7 swept still writes last-sweep
 ok     AC1.8 the docstring no longer says «only if a sweep is pending»
-ok     AC2.1 SKILL.md proposes /epe-memory + /clear for the main session
-ok     AC2.1 … at 3 compactions or from the second batch
-ok     AC2.2 … only with no child live, naming ORCH_DIR
+ok     AC2.0 the paragraph «close the main session too» exists
+ok     AC2.1 it proposes /epe-memory
+ok     AC2.1 … and /clear
+ok     AC2.1 … at ≥ 3 compactions
+ok     AC2.1 … or when it is not the first batch
+ok     AC2.2 … only when no child is still live
+ok     AC2.2 … naming the ORCH_DIR
 ok     AC2.3 … the next batch starts in a new session that reads the repo
 ok     AC3.1 a section «The skill list…» exists
 ok     AC3.2 the section holds «10k»
@@ -55,6 +61,8 @@ ok     AC3.2 the section holds «n = 1»
 ok     AC3.3 it says name-only chooses what is visible, it does not save tokens
 ok     AC4.1 docs/memory.md says the session count
 ok     AC4.1 … and /clear
+ok     AC4.1 the docs do not claim what was not verified about Cursor's input
+ok     AC4.1 … and say rows come from the PreCompact hook
 ok     AC4.2 CLAUDE.md's notify row says the long session
 ok     AC4.3 VERSION is 0.5.3
 ok     AC4.3 harness.json harness_version is 0.5.3

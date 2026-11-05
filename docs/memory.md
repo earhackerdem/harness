@@ -59,5 +59,6 @@ injected on every startup. The `PreCompact` hook leaves a breadcrumb per compact
 transcript. At startup, `memory-compaction.py notify` also counts the compactions of the *current* session (by `session_id`,
 swept or not) and, from `LONG_SESSION_COMPACTIONS` (3), asks the agent to tell the person `/epe-memory` and then `/clear` at the
 end of the step in progress: the state lives in the repo, and a long session that keeps compacting is the costliest thing on the
-machine (`memory/research/models-and-cost.md`). Without a `session_id` (Cursor sends none) the line does not appear. The private memory is optional: if everything it holds is already in `memory/`, deleting it loses nothing;
+machine (`memory/research/models-and-cost.md`). Without a `session_id`, or without rows of that session (the rows come from the `PreCompact` hook, which Cursor's wiring here
+does not have), the line does not appear. The private memory is optional: if everything it holds is already in `memory/`, deleting it loses nothing;
 check file by file before doing so.

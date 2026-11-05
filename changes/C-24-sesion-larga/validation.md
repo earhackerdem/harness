@@ -62,7 +62,7 @@ Not applicable: all — documentation.
 | Case | Technique | Attempt | Expected (from the criterion) | Agent result | Evidence |
 |---|---|---|---|---|---|
 | AC4.1 | happy | docs/memory.md, CLAUDE.md row, docstring, VERSION, harness.json, changelog.d, meta-improvement `applied`, journal; the C-23 check accepts later versions | all say 0.5.3 / the new behaviour | PASS | validation/check.txt |
-| AC4.2 | regression | `make checks` | 15 checks · 1525 ok · 0 WRONG · 0 failed | PASS | validation/checks.txt |
+| AC4.2 | regression | `make checks` | 15 checks · 1533 ok · 0 WRONG · 0 failed | PASS | validation/checks.txt |
 Not applicable: all — release bookkeeping; the suite run is the regression case.
 
 ### AC5 — The repo stays public-clean
@@ -77,7 +77,7 @@ Not applicable: all — a negative scope: AC5.1 proves the absence.
 ## Assumptions to correct
 - Threshold **3** is a guess from one measurement; it is one constant (`LONG_SESSION_COMPACTIONS`) in the hook.
 - The line is for the agent to relay at the end of a step, not an interruption; a hook cannot speak to you directly.
-- Cursor sends no `session_id`, so there the line never appears.
+- Under Cursor nothing writes the compaction rows (no PreCompact hook in its wiring), so there the line never appears.
 
 ## What this does NOT do yet, and how to report a problem
 - It does not stop a session or `/clear` by itself; it asks. Nothing measures yet whether the line changes behaviour.

@@ -60,7 +60,8 @@ def main():
             continue
         if not isinstance(row, dict):
             continue
-        if not since or row.get("when", "") > since:
+        when = row.get("when")
+        if not since or (isinstance(when, str) and when > since):
             pending.append(row)
         if sid and row.get("session_id") == sid:
             in_session += 1
