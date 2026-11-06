@@ -40,6 +40,7 @@ story's `Triage:` line. Lower rung wins; over-process is a defect too.
 | Work | What it needs |
 |---|---|
 | typo, broken link, memory entry | nothing: edit and verify |
+| a defect with a stated expected behavior, one apparent cause | the **fix** recipe in `/triage` (red, fix, green, the stale-data line; one commit, no folder), autonomous profile |
 | one change | a story with acceptance criteria (`make epe-new SLUG=…`) |
 | several stories with a product behind them | `/product-discovery` first if structured data is behind it, then `product/brief.md` (`/product-brief`) |
 | several people must agree, or several epics must not diverge | `product/prd.md` (`/product-prd`), then `product/technical-brief.md` (`/product-tech-brief`) |
