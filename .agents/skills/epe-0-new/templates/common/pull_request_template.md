@@ -14,6 +14,10 @@
 
 Step-by-step script in `validation.md`.
 
+## Provenance
+
+<!-- paste `make provenance`: harness version, profile, flow, agent, model and effort of each commit; «without provenance trailers» = a commit made by hand or before `make install-hooks` -->
+
 ## Checklist
 
 - [ ] Tests truly green (0 failures, 0 errors in log, 0 skipped) with numbers in `evidence.md`

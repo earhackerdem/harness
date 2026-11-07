@@ -27,6 +27,7 @@ substantive, name the assumption, verify it and offer an alternative. It's the r
 | PostToolUse Edit/Write | `lint.py` | py_compile (with the project's Python: `harness.json → python`, else the nearest `.venv`) · json · xml · bash -n · node --check (.js/.mjs, silent without node) over `code` and the agentic layer; a memory entry's frontmatter after each edit (C-16) |
 | Stop | `check-journal.py` | if you wrote work but no journal entry, blocks the close once; at the close, also for a memory entry the branch touched with a broken frontmatter, written by any tool, once per set of problems (C-16) |
 | PreCompact | `memory-compaction.py mark` | leaves the breadcrumb to sweep later |
+| SessionStart · UserPromptSubmit · PreToolUse Bash | `stamp.py` | writes `<git dir>/harness-stamp.json` with the model, effort, Claude Code version and entrypoint read from the session transcript (not self-reported); `stamp.py flow <name>` declares the flow. The git `commit-msg` hook (`make install-hooks`) turns it into trailers; `make provenance` reads them (C-26) |
 
 The same hooks run in VS Code (`.github/hooks/`) and, those with an event, in Cursor (`.cursor/hooks.json`);
 `_harness.py` adapts the format (docs/ides.md). On any error, hooks exit 0: they never break the flow.

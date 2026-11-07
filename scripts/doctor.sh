@@ -56,6 +56,8 @@ for h in .claude/hooks/*.py; do python3 -m py_compile "$h" 2>/dev/null || bad "$
 reg=$(grep -o 'hooks/[a-z_-]*\.py' .claude/settings.json | sort -u | wc -l | tr -d ' '); ok "$reg hooks registered in .claude/settings.json"
 for h in .claude/hooks/[a-z]*.py; do b=$(basename "$h"); grep -q "$b" .claude/settings.json || warn "$b exists but is not registered in settings.json"; done
 
+[ -f "$(git rev-parse --git-path hooks/commit-msg 2>/dev/null)" ] && ok "commit-msg hook installed (provenance trailers)" || warn "no commit-msg hook: commits carry no provenance trailers (make install-hooks)"
+
 echo "== Memory"
 [ -f memory/README.md ] && ok "memory/README.md" || bad "missing memory/README.md"
 for k in decisions inbox closed research meta-improvements journal; do

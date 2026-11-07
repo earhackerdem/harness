@@ -284,7 +284,7 @@ run_child() {  # _run <dir> <name> <prompt file> [claude args]: runs detached; e
   [ -z "$(getm "$meta" budget)" ] || extra+=(--max-budget-usd "$(getm "$meta" budget)")
   [ -z "$(getm "$meta" effort)" ] || extra+=(--effort "$(getm "$meta" effort)")  # C-23; resume keeps the meta's, so the same level
   # --disallowedTools is variadic: it goes last. Deny rules hold in bypassPermissions; the hooks still run in -p.
-  (cd "$cwd" && HARNESS_PROFILE="$(getm "$meta" hooks_profile)" "$(getm "$meta" claude)" -p "$(cat "$prompt")" "$@" \
+  (cd "$cwd" && HARNESS_PROFILE="$(getm "$meta" hooks_profile)" HARNESS_FLOW="${HARNESS_FLOW:-epe-autopilot}" "$(getm "$meta" claude)" -p "$(cat "$prompt")" "$@" \
     --permission-mode bypassPermissions --output-format stream-json --verbose ${extra[@]+"${extra[@]}"} \
     --disallowedTools ${rules[@]+"${rules[@]}"}) >> "$dir/$name.jsonl" 2>> "$dir/$name.err" || rc=$?
   finish_checkout "$meta"  # before rc=: a wait that sees the end sees the checkout as it is left

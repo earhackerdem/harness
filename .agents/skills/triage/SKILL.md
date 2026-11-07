@@ -55,6 +55,7 @@ full cycle did that the lighter flow did not (4 of 4 against 0 of 4) was ask wha
 3. **What did the old behavior leave behind?** Stored computed fields, defaults, records a cron created, exports already sent. State one line,
    `Stale data: none | <what stays wrong, who decides>`; never migrate silently.
 4. **One commit** `[FIX] <module>: …` with test and fix together, no change folder, no journal unless the session was work worth keeping.
+   Before it, `python3 .claude/hooks/stamp.py flow fix`: the commit's `Flow:` trailer is how a later reader knows this one skipped the folder.
 5. **Report** (≤ 15 lines): cause, change, numbers, the stale-data line, assumptions.
 This borrows the shape of ODD (Organic Driven Development, gentle-ai v3: explore, classify small by «resumable from the request plus
 `git diff`», test first, close with proof), not its tool.

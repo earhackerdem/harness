@@ -1,7 +1,7 @@
 # Harness: day-to-day recipes. `make` alone lists them.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help doctor profile skills-link skills-check new adopt engine-openspec harness-status harness-update harness-harvest install-hooks hook-test epe-new epe-status tdd-check validation-check board board-serve product-init inbox closed changelog decision-next memory-migrate memory-check memory-swept retro check-prs worktrees worktrees-clean
+.PHONY: help doctor profile skills-link skills-check new adopt engine-openspec harness-status provenance harness-update harness-harvest install-hooks hook-test epe-new epe-status tdd-check validation-check board board-serve product-init inbox closed changelog decision-next memory-migrate memory-check memory-swept retro check-prs provenance worktrees worktrees-clean
 
 help: ## List the recipes
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -118,6 +118,9 @@ retro: ## Mechanical retro of a session: make retro ID=<session-id>
 	@python3 scripts/retro-transcript.py --find $(ID)
 
 ## --- git ---
+provenance: ## Provenance of the commits of this branch (harness, profile, flow, agent, model, effort): make provenance [RANGE=origin/main..HEAD]
+	@python3 scripts/commit-trailers.py summary $(RANGE)
+
 check-prs: ## Open PRs: broken stacks, branches behind, files touched by more than one PR (needs gh)
 	@python3 scripts/check-prs.py
 

@@ -20,5 +20,15 @@ files=\$(git diff --name-only "\$base"...HEAD | tr '\n' ' ')
 uvx prek run --files \$files
 EOF
 chmod +x "$HOOK"
+CM="$(git -C "$ROOT" rev-parse --path-format=absolute --git-path hooks/commit-msg)"
+mkdir -p "$(dirname "$CM")"
+cat > "$CM" <<'EOF'
+#!/usr/bin/env bash
+# Installed by 'make install-hooks' (C-26). Appends the provenance trailers (Harness, Profile, Flow, Agent, Model, Effort). Never blocks a commit.
+[ -f scripts/commit-trailers.py ] && python3 scripts/commit-trailers.py add "$1" || true
+exit 0
+EOF
+chmod +x "$CM"
+echo "✓ commit-msg hook installed: every commit gets its provenance trailers (make provenance reads them)"
 echo "✓ pre-push gate installed at .git/hooks/pre-push (prek over the diff vs $BASE; bypass with --no-verify)"
 echo "  After a red gate: hooks auto-fix the working tree — run 'git status' and commit the fixes BEFORE retrying."

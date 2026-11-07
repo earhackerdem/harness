@@ -44,8 +44,9 @@ g  "AC5.4 the note's stale-data row" "$N" "**4 of 4** | **0 of 4**"
 m=$(awk 'BEGIN{printf "%.3f %.3f", (.40+.34+.38+.32)/4, (.20+.18+.22+.22)/4}'); [ "$m" = "0.360 0.205" ] && ok "AC5.5 means recompute to 0.36 / 0.205" || no "AC5.5 means ($m)"
 
 # ---------- AC6: release ----------
-[ "$(cat "$R/VERSION" 2>/dev/null)" = "0.5.4" ] && ok "AC6.1 VERSION 0.5.4" || no "AC6.1 VERSION"
-g  "AC6.2 harness.json 0.5.4" "$R/harness.json" '"harness_version": "0.5.4"'
+python3 -c 'import sys;v=tuple(map(int,open(sys.argv[1]).read().split(".")));sys.exit(v<(0,5,4))' "$R/VERSION" && ok "AC6.1 VERSION 0.5.4 or later" || no "AC6.1 VERSION"
+python3 -c 'import json,sys;v=tuple(map(int,json.load(open(sys.argv[1]))["harness_version"].split(".")));sys.exit(v<(0,5,4))' "$R/harness.json" && ok "AC6.2 harness.json 0.5.4 or later" || no "AC6.2 harness.json"
+
 c=$(ls "$R"/changelog.d/*peldano-fix.md 2>/dev/null | head -1); [ -n "$c" ] && ok "AC6.3 changelog fragment" || no "AC6.3 changelog fragment"
 m=$(ls "$R"/memory/meta-improvements/*peldano-fix.md 2>/dev/null | head -1); [ -n "$m" ] && grep -q "^status: applied" "$m" && ok "AC6.4 meta-improvement applied" || no "AC6.4 meta-improvement applied"
 

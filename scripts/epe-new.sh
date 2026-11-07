@@ -46,6 +46,7 @@ PY
 fi
 [ -f "$CHANGES/README.md" ] || cp "$T/common/changes-README.md" "$CHANGES/README.md"
 mkdir -p .epe && printf '%s\n' "$D" > .epe/active
+python3 .claude/hooks/stamp.py flow epe --if-unset 2>/dev/null || true  # C-26: the provenance trailers say which flow this was
 echo "Active change: $D (flavor $FLAVOR)"
 [ -n "$STORY" ] && echo "story.md copied from $STORY" || echo "Next: fill in $D/story.md"
 echo "Then: /epe-1-explore"
