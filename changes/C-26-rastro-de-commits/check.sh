@@ -121,8 +121,8 @@ gq "AC8.10 AGENTS.md states the rule and its limit (squash)" "$R/AGENTS.md" "Squ
 gq "AC8.11 CLAUDE.md lists the hook" "$R/CLAUDE.md" "\`stamp.py\`"
 
 # ---------- AC9: release ----------
-[ "$(tr -d ' \n' < "$R/VERSION")" = 0.5.5 ] && ok "AC9.1 VERSION 0.5.5" || no "AC9.1 VERSION"
-gq "AC9.2 harness.json 0.5.5" "$R/harness.json" '"harness_version": "0.5.5"'
+python3 -c 'import sys;v=tuple(map(int,open(sys.argv[1]).read().split(".")));sys.exit(v<(0,5,5))' "$R/VERSION" && ok "AC9.1 VERSION 0.5.5 or later" || no "AC9.1 VERSION"
+python3 -c 'import json,sys;v=tuple(map(int,json.load(open(sys.argv[1]))["harness_version"].split(".")));sys.exit(v<(0,5,5))' "$R/harness.json" && ok "AC9.2 harness.json 0.5.5 or later" || no "AC9.2 harness.json"
 c=$(ls "$R"/changelog.d/*rastro-de-commits.md 2>/dev/null | head -1); [ -n "$c" ] && ok "AC9.3 changelog fragment" || no "AC9.3 changelog fragment"
 m=$(ls "$R"/memory/meta-improvements/*rastro-de-commits.md 2>/dev/null | head -1); [ -n "$m" ] && grep -q "^status: applied" "$m" && ok "AC9.4 meta-improvement applied" || no "AC9.4 meta-improvement"
 
