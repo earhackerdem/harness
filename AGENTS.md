@@ -113,6 +113,10 @@ is not permission to refuse or to moralize.
   (`python3 scripts/branch-flow.py base`), nothing goes straight to a stage branch, and each promotion is its own PR with its
   gate (`make flow · promote · hotfix · backmerge · tag`, `/promote`, `docs/branch-flow.md`); a person's acceptance in staging is
   never delegated.
+- **Provenance in the commit**: with `make install-hooks`, every commit gets trailers `Harness` (version), `Profile`, `Flow`, `Agent`
+  (name, version, entrypoint), `Model`, `Effort`; the PR body's `## Provenance` is `make provenance`. `Flow` is declared by the skill
+  (`stamp.py flow fix|epe|epe-autopilot`) or `HARNESS_FLOW`; undeclared it reads `unknown`, never a guess. Squash-merging drops the
+  trailers (the PR body keeps them). A commit with none was made by hand or before the hook was installed.
 - **Memory in the repo, not in your head**, one file per record so parallel branches never conflict on it:
   decisions → `memory/decisions/D<n>-slug.md` (`make decision-next`); verified facts → `memory/research/<topic>.md`;
   work → `memory/journal/YYYY-MM-DD-slug.md` (the Stop hook reminds you); half-formed ideas →

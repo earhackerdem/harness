@@ -29,6 +29,7 @@ materially different products; a decision or closed verdict would have to change
 needed. Anything else: decide, write the assumption in `story.md § Notes`, keep going.
 
 ## Procedure
+0. `python3 .claude/hooks/stamp.py flow epe-autopilot`: the commits of this run carry `Flow: epe-autopilot` (C-26).
 0. **Preflight.** Clean tree (if not yours, stop). `git fetch`; the base is `python3 scripts/branch-flow.py base --ref`
    (the dev branch under `harness.json → branch_flow`, `main` for a `hotfix/*`, the default branch otherwise). Check
    the PRs the person says were merged actually reached it (`git merge-base --is-ancestor <head> <base>`): a PR merged

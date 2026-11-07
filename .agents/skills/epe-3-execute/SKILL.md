@@ -127,7 +127,8 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
 - PR with `gh pr create --base <the branch python3 scripts/branch-flow.py base prints>` (no `--base` when it prints nothing)
   using `.github/pull_request_template.md`:
   under `branch_flow` a change PR goes to dev, never to staging or main (those arrive by promotion, `/promote`). Push
-  your branch **only if asked**. If the PR already exists and the scope changed, `gh pr edit --body`.
+  your branch **only if asked**. The PR body's `## Provenance` block is the output of `make provenance` (C-26): which harness version,
+  flow, agent, model and effort wrote each commit, so a defect found later can be traced to how it was made. If the PR already exists and the scope changed, `gh pr edit --body`.
 
 ## Forbidden in this phase
 - Merging, deploying, pushing to protected branches, `--force`, deleting others' branches. `guard-commands.py`
