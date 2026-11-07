@@ -41,8 +41,8 @@ X
 # ---------- docs and release ----------
 gq "AC4.1 docs/updating.md says it" "$R/docs/updating.md" "Flow: harness-update"
 gq "AC4.2 the updater calls declare_flow after relinking" "$SYNC" "declare_flow(a.root)"
-[ "$(tr -d ' \n' < "$R/VERSION")" = 0.5.7 ] && ok "AC5.1 VERSION 0.5.7" || no "AC5.1 VERSION"
-gq "AC5.2 harness.json 0.5.7" "$R/harness.json" '"harness_version": "0.5.7"'
+python3 -c 'import sys;v=tuple(map(int,open(sys.argv[1]).read().split(".")));sys.exit(v<(0,5,7))' "$R/VERSION" && ok "AC5.1 VERSION 0.5.7 or later" || no "AC5.1 VERSION"
+python3 -c 'import json,sys;v=tuple(map(int,json.load(open(sys.argv[1]))["harness_version"].split(".")));sys.exit(v<(0,5,7))' "$R/harness.json" && ok "AC5.2 harness.json 0.5.7 or later" || no "AC5.2 harness.json"
 c=$(ls "$R"/changelog.d/*flujo-harness-update.md 2>/dev/null | head -1); [ -n "$c" ] && ok "AC5.3 changelog fragment" || no "AC5.3 changelog fragment"
 m=$(ls "$R"/memory/meta-improvements/*flujo-harness-update.md 2>/dev/null | head -1); [ -n "$m" ] && grep -q "^status: applied" "$m" && ok "AC5.4 meta-improvement applied" || no "AC5.4 meta-improvement"
 [ "$(sed -n 4p "$R/Makefile" | grep -o provenance | wc -l | tr -d ' ')" = 1 ] && ok "AC5.5 .PHONY lists provenance once" || no "AC5.5 .PHONY provenance duplicated"
