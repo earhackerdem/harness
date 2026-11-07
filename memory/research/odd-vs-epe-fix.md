@@ -43,3 +43,28 @@ question that matters after a fix in a model with stored computed fields. The re
 ## Limits
 One module of 40 lines, one defect, one model and effort, runs of one arm in parallel with the other (shared Docker CPU), an ODD brief that is
 my reading of the docs rather than the tool installed. Cost is the RESULT line, not a bill.
+
+## Round 2 (2026-11-06): three defects of different kinds, and the fix rung as a third arm
+A v2 addon (a manager group, read-only access for everyone else, a form view) and three latent defects (the suite stayed green): **access** (internal
+users could delete: `r` became `crud`), **view** (the form lost a field), **data** (a stored deposit computed on the subtotal instead of the total:
+rows already saved stay wrong). Three arms, two runs per defect, same model and effort: **A** `/epe-autopilot` (supervised hooks), **B** an ODD
+brief (autonomous), **C** the flow with the C-25 rung (`/triage`, then what it says; autonomous). 18 runs; every branch checked by mutation.
+
+| | A · full cycle | B · ODD | C · fix rung |
+|---|---|---|---|
+| Fix correct, suite green, tests fail on the restored defect | 6 of 6 | 6 of 6 | 6 of 6 |
+| Cost per run, mean | 0.38 USD | 0.22 USD | 0.25 USD |
+| Minutes, mean | 2.4 | 1.4 | 1.2 |
+| Tool calls, mean | 15.7 | 9.0 | 9.2 |
+| Data defect: said the rows already saved stay wrong | 2 of 2 | **0 of 2** | 2 of 2 |
+| False alarms on the access and view defects | 0 | 0 | 0 (wrote «Stale data: none» where it does not apply) |
+| Rung `/triage` chose | n/a | n/a | access → **change** (2 of 2); view and data → **fix** (4 of 4) |
+
+Adding round 1, the data defect gives: A 4 of 4 say it, B 0 of 4, C 2 of 2.
+[OPINION, two runs per cell]: the rung costs about what ODD costs (0.25 against 0.22; 0.23 without the two access runs it escalated) and keeps the
+question ODD dropped; and it did what its text says: the access defect went to the cycle with a folder.
+
+**Limits.** A ran supervised and B, C autonomous (the rung only runs there), so part of A's extra cost is profile, not flow. C's instance had the 0.5.7
+layer but local hook settings without `stamp.py` and no `commit-msg` hook: the provenance trailers were not exercised. One A run added a version bump
+and a data migration nobody asked for. My driver named a run's branch after the *next* run; found while verifying by mutation, and fixed before measuring
+(the runs themselves were valid). One data defect of three, a 50-line addon, two runs per cell: nothing here speaks to large defects or other models.
