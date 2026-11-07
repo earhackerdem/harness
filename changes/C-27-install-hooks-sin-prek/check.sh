@@ -50,8 +50,8 @@ same "AC4.1 from a worktree: exits 0" "$rc" "0"
 # ---------- AC5: text and release ----------
 gq "AC5.1 Makefile describes both hooks" "$R/Makefile" "the prek pre-push gate only if the project has a prek config"
 gq "AC5.2 the script says the gate would fail every push" "$S" "would fail EVERY push"
-[ "$(tr -d ' \n' < "$R/VERSION")" = 0.5.6 ] && ok "AC5.3 VERSION 0.5.6" || no "AC5.3 VERSION"
-gq "AC5.4 harness.json 0.5.6" "$R/harness.json" '"harness_version": "0.5.6"'
+python3 -c 'import sys;v=tuple(map(int,open(sys.argv[1]).read().split(".")));sys.exit(v<(0,5,6))' "$R/VERSION" && ok "AC5.3 VERSION 0.5.6 or later" || no "AC5.3 VERSION"
+python3 -c 'import json,sys;v=tuple(map(int,json.load(open(sys.argv[1]))["harness_version"].split(".")));sys.exit(v<(0,5,6))' "$R/harness.json" && ok "AC5.4 harness.json 0.5.6 or later" || no "AC5.4 harness.json"
 c=$(ls "$R"/changelog.d/*install-hooks-sin-prek.md 2>/dev/null | head -1); [ -n "$c" ] && ok "AC5.5 changelog fragment" || no "AC5.5 changelog fragment"
 m=$(ls "$R"/memory/meta-improvements/*install-hooks-sin-prek.md 2>/dev/null | head -1); [ -n "$m" ] && grep -q "^status: applied" "$m" && ok "AC5.6 meta-improvement applied" || no "AC5.6 meta-improvement"
 
