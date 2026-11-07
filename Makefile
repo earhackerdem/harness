@@ -41,7 +41,7 @@ harness-update: ## Bring a newer harness in: overwrites untouched owned files, k
 harness-harvest: ## Lessons from a project back into the template (read-only diff of meta-improvements): make harness-harvest SRC=../my-project
 	@python3 scripts/harness-harvest.py "$(SRC)"
 
-install-hooks: ## Install the local pre-push gate: prek over the diff vs the base branch before every push
+install-hooks: ## Install the local git hooks: commit-msg (provenance trailers) always; the prek pre-push gate only if the project has a prek config
 	@bash scripts/install-hooks.sh
 
 hook-test: ## Run a hook with a payload FROM A FILE: make hook-test HOOK=gate-plan PAYLOAD_FILE=/tmp/p.json [PROFILE=autonomous]
