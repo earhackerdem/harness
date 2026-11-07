@@ -1,7 +1,7 @@
 ---
 name: epe-3-execute
 description: EXECUTE phase of the EPE cycle. With an APPROVED plan.md, implements (or produces) tasks.md in vertical increments on its own branch, verifies each criterion with its test until truly green, writes evidence.md and validation.md (non-technical, for whoever approves), leaves a journal entry and opens the PR with the template. Never merges, never deploys, never pushes to protected branches. Use when the user says "/epe-3-execute", "implement the plan", "execute", "write the piece", after "plan approved".
-argument-hint: [change path; defaults to .epe/active] [phase N to run a single phase]
+argument-hint: '[change path; defaults to .epe/active] [phase N to run a single phase]'
 ---
 
 # /epe-3-execute — implement with demonstrable verification
