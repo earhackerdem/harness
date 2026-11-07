@@ -1,7 +1,7 @@
 # Harness: day-to-day recipes. `make` alone lists them.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help doctor profile skills-link skills-check new adopt engine-openspec harness-status provenance harness-update harness-harvest install-hooks hook-test epe-new epe-status tdd-check validation-check board board-serve product-init inbox closed changelog decision-next memory-migrate memory-check memory-swept retro check-prs worktrees worktrees-clean
+.PHONY: help doctor profile skills-link skills-check new adopt engine-openspec harness-status provenance harness-update harness-harvest antigravity install-hooks hook-test epe-new epe-status tdd-check validation-check board board-serve product-init inbox closed changelog decision-next memory-migrate memory-check memory-swept retro check-prs worktrees worktrees-clean
 
 help: ## List the recipes
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -37,6 +37,9 @@ harness-status: ## What `make harness-update` would do, writes nothing: make har
 
 harness-update: ## Bring a newer harness in: overwrites untouched owned files, keeps and lists forks, removes retired files. make harness-update SRC=../harness [FORCE=1]
 	@python3 "$(SRC)/scripts/harness-sync.py" update --root . --src "$(SRC)" $(if $(FORCE),--force,)
+
+antigravity: ## Write what Antigravity reads (.agents/hooks.json, .agents/agents/) from .claude/: make antigravity [CHECK=1]
+	@python3 scripts/antigravity-sync.py $(if $(CHECK),--check,)
 
 harness-harvest: ## Lessons from a project back into the template (read-only diff of meta-improvements): make harness-harvest SRC=../my-project
 	@python3 scripts/harness-harvest.py "$(SRC)"
