@@ -44,6 +44,12 @@ against 25 % generated independently (https://arxiv.org/abs/2607.05139, 2026-07-
    categories as deferred: copy both lines into `evidence.md` and the PR, so the debt is read, not inferred.
 3. Tick `[x]` in `tasks.md`. Small commit with the house prefix (`AGENTS.md`).
 4. Re-run the plan's **citer inventory** when closing each task: fixes debut their own regressions.
+5. **Mutation gate** (a change to `code` with logic, state, money, permissions or data integrity; not typos, wiring or
+   configuration). After the green: `make mutation FILE=<changed file> CMD="<test command with {root}>" SINCE=<base> SKIP=str`.
+   Each surviving mutant is a behaviour change no test noticed: it goes **back to the tester** (not the implementer) to kill it
+   with a test or to be marked equivalent with the reason. Put the score and the unkilled list in `evidence.md § Mutation`.
+   Equivalent mutants always exist, so the target is not 100 %: the survivors on a decision or a side effect are the ones that
+   count. Baseline (C-29, 2026-11-07): 75.8 % without string mutants, and the survivors clustered on the paths that matter.
 
 ## Roles in the development flavor: tester and implementer
 Who executes each task is written in `tasks.md` (`single` · `test→impl` · `parallel`), decided and approved in the

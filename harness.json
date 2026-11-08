@@ -1,6 +1,6 @@
 {
   "name": "harness",
-  "harness_version": "0.5.10",
+  "harness_version": "0.5.11",
   "description": "earhackerdem's harness: a downloadable base for software and content projects (make new generates one), and the mother template of Saúl's own projects.",
   "flavor": "mixed",
   "author": "Saúl Pérez",

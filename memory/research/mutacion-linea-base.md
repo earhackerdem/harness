@@ -1,0 +1,63 @@
+# Mutation testing: línea base del adaptador de Antigravity (medido 2026-11-07)
+
+Pregunta de Saúl Pérez (arquitecto): ¿cómo asegurar que el tester no es confirmista? La separación tester/implementador evita
+copiar el código, pero no obliga a pensar más allá de los criterios. Antes de cambiar el tester se midió si el problema existe.
+
+## [MEDIDO] Qué se midió
+- **Código mutado:** `.claude/hooks/antigravity.py` (263 líneas, C-29), 308 mutantes por AST (`scripts/mutation.py`).
+- **Pruebas:** `changes/C-29-antigravity-paridad/check.sh` (26 casos de caja negra). **Sesgo declarado:** las escribió el mismo
+  agente que escribió el código, no un tester independiente: mide la fuerza de las pruebas, no la del método tester→impl.
+- **Resultado crudo:** 210 muertos · 98 sobreviven · **68,2 %**.
+- **Sin mutantes de texto** (los textos de log y las claves del payload son el ruido): 153 mutantes, 116 muertos, 37
+  sobreviven, **75,8 %**. Los 61 supervivientes de texto no se triaron uno a uno.
+
+| Tipo | Mutantes | Sobreviven |
+|---|---|---|
+| if | 31 | 4 |
+| ret | 31 | 8 |
+| cmp | 25 | 6 |
+| bool (and/or) | 35 | 8 |
+| not | 8 | 1 |
+| int | 13 | 4 |
+| bconst | 5 | 2 |
+| jump | 5 | 4 |
+| str | 155 | 61 |
+
+## [TRIAJE, juicio del autor, sin verificar uno por uno] Los 37 que no son de texto
+**Equivalentes o ruido (~14):** `ensure_ascii` (L258), el tope de 55 s (L123), el `if p.stderr.strip()` que solo decide si se
+escribe a stderr (L127), `return {}` del final (L240) y la rama por omisión del error de `PreToolUse` (L255), el filtro de
+`matcher` por evento (L104, ×3: hoy ningún evento sin herramienta lleva `matcher` en `settings.json`).
+
+**Huecos reales (~23), en cinco grupos, y son justo los caminos que importan:**
+1. **`Stop`** (L142, L230, L233, L236, L237, L215): el camino «un hook pide seguir (`decision: block`) → el agente recibe el
+   motivo» **no tiene ninguna prueba que lo afirme** (cambiar `== "block"` por `!=` no rompe nada); tampoco que un subagente o
+   un padre a medias no reciban el recordatorio de la bitácora, ni `stop_hook_active`.
+2. **`UserPromptSubmit` en el turno 0** (L199 ×4): las sugerencias de skill por turno no tienen prueba (solo se vieron
+   funcionar en vivo, a mano).
+3. **Hooks de un subagente** (L192 ×3, L193): que reciba solo el perfil y la versión, no la bandeja de entrada.
+4. **Un marcador de rol falsificado en el fondo de la transcripción** (L65 ×3, L66): solo se prueba el marcador al principio;
+   «más allá de la línea 8 se ignora» no, y esa es la defensa.
+5. **El motivo de un `deny`** (L140): se afirma que se bloquea, no qué texto recibe el modelo. Y la rama de `notebook_edit` (L84)
+   no se ejercita.
+
+**Causa común [MEDIDO]:** el adaptador **falla abierto** (cualquier excepción → `allow`, por diseño: Antigravity falla cerrado).
+Eso hace que un mutante que revienta dé el mismo resultado observable que el código correcto: `return None` en vez de `[]` (L97,
+L133, L169, L219), el índice `[3]` en vez de `[2]` (L236) o `return name, a` roto (L88) sobreviven porque la excepción se
+traga. Las pruebas afirman «dejó pasar» y no «sin error». Una sola aserción barata, **«stderr vacío en los caminos buenos»**,
+mataría la mayoría.
+
+## Lo que esto sostiene y lo que no
+- **Sostiene** [MEDIDO]: unas pruebas con 26 casos verdes dejan sin afirmar los caminos más delicados del componente. La
+  cobertura de línea no lo habría dicho: esos caminos se ejecutan.
+- **No sostiene:** que el método tester→impl sea confirmista (aquí no hubo tester independiente), ni un umbral universal. El
+  75,8 % es una línea base de un archivo.
+- **Fuentes del argumento:** MuTAP (mutantes en el prompt: hasta +28 % de fallos detectados, arXiv 2308.16557), ACH de Meta (el
+  49 % de las pruebas útiles no suman cobertura, arXiv 2501.12862): `memory/research/edge-cases.md`.
+- **Costo medido:** 308 mutantes con 6 procesos y una prueba de ~4 s: unos 5 minutos. En Odoo (ORM, base de datos) sería mucho
+  más lento: por eso la compuerta va acotada al diff (`SINCE=`) y solo a lógica.
+
+## Qué cambió en el harness (C-32, 0.5.11)
+`scripts/mutation.py` + `make mutation` (sin dependencias, Python 3.9+); el `tester` hace un **inventario de escenarios** antes
+de escribir pruebas (partición, límites, tablas de decisión, estados, las seis categorías y la clase «solo un agente»:
+doble envío, dos sesiones, orden inverso, reloj movido) y afirma «sin error tragado»; `epe-3-execute` gana la **compuerta de
+mutación** (paso 5 del ciclo por tarea) para cambios con lógica. Pendiente: medirlo en Antigravity; cerrar los huecos de C-29.
