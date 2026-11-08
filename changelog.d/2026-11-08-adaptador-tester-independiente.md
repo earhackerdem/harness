@@ -1,1 +1,2 @@
 - 2026-11-08 · 0.5.12 · el adaptador de Antigravity: un hook que sale con código ≠ 0 ya no decide con su stdout y avisa en stderr; un stdin inválido avisa. Salió de pruebas de un tester independiente (126 casos, C-33): 5 fallos, 3 fallos reales corregidos; mutación sin texto 91,7 % (antes 75,8 %).
+- 2026-11-08 · 0.5.12 · (C-33, ampliado) el adaptador avisa en stderr si `.claude/settings.json` existe pero no sirve o si un hook imprime JSON que no es un objeto, y se quita una constante muerta. Pruebas del tester independiente: 173; mutación sin texto 96,3 %.

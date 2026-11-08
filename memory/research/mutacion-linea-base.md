@@ -84,3 +84,13 @@ denegaba) y 3 silencios (sin aviso en stderr); corregidos, 126 verdes. Mutación
 **Lo que enseña:** (1) la calidad la acota el contrato: lo que el contrato no dice, el tester no lo prueba; los sobrevivientes
 se leen como huecos del contrato. (2) La falla abierta sigue siendo la causa común de los débiles. **Sesgo:** contrato escrito por el
 mismo agente que midió la línea base; una corrida; falta el control sin inventario.
+
+### C-33, segunda vuelta: huecos del contrato cerrados (2026-11-08)
+
+Se amplió el contrato (`notebook_edit` y orden de argumentos de ruta, `session_id`/`transcript_path`/`source` a los hooks, matcher con regex
+inválida, raíz sin `workspacePaths`, `settings.json` inválido, salida de hook que no es objeto) y el mismo `tester` independiente
+añadió 47 pruebas (173): 7 fallaron y eran 2 silencios reales (`settings.json` roto y JSON que no es objeto; corregidos).
+**[MEDIDO]** 322 mutantes, 92,9 % bruto, **96,3 % sin texto (157/163)**. Los 6 no textuales que quedan son equivalentes: `return 0`→None
+(`sys.exit(None)` es 0), `ensure_ascii` (igual al parsear), tope de timeout 55→56, `Eq→NotEq` en una rama que la línea siguiente repara,
+y dos `return`→None que fallan abierto con la misma salida. De los textos, 8 mutantes de `EVENT_TO_CLAUDE` revelaron **código muerto**
+(solo se definía): eliminado. Serie: 75,8 % → 91,7 % → 96,3 % sin texto.

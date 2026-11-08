@@ -1064,5 +1064,426 @@ class TestRobustness(Base):
         self.assertEqual(c["env"]["HARNESS_AGENT"], "antigravity")
 
 
+# =====================================================================================================
+# Contrato ampliado (N1..N7)
+# =====================================================================================================
+def one_json(case, r):
+    case.assertEqual(r.returncode, 0, r.stderr)
+    s = r.stdout.strip()
+    obj, end = json.JSONDecoder().raw_decode(s)
+    case.assertEqual(end, len(s), "stdout lleva algo más que un JSON: %r" % s)
+    return obj
+
+
+class TestN1FilePaths(Base):
+    def seen(self, name, **args):
+        p = Proj(self)
+        h = p.add("PreToolUse", out={})
+        r = p.run("PreToolUse", p.pl(toolCall=tool(name, **args)))
+        self.assertEqual(json.loads(r.stdout), {"decision": "allow"}, (name, args))
+        self.assertEqual(r.stderr, "")
+        (c,) = p.calls(h)
+        return c["stdin"]
+
+    def test_notebook_edit_to_notebook_edit(self):
+        s = self.seen("notebook_edit", Path="/n/a.ipynb")
+        self.assertEqual(s["tool_name"], "NotebookEdit")
+        self.assertEqual(s["tool_input"]["notebook_path"], "/n/a.ipynb")
+
+    def test_notebook_edit_matcher(self):
+        self.p.add("PreToolUse", matcher="NotebookEdit", out=pre_deny("sin notebooks"))
+        self.good("PreToolUse", self.p.pl(toolCall=tool("notebook_edit", Path="/n.ipynb")),
+                  {"decision": "deny", "reason": "sin notebooks"})
+
+    KEYS = ("Path", "TargetFile", "AbsolutePath", "FilePath")
+    FILE_TOOLS = (("write_file", "Write", "file_path"), ("write_to_file", "Write", "file_path"),
+                  ("edit_file", "Edit", "file_path"), ("replace_file_content", "Edit", "file_path"),
+                  ("multi_replace_file_content", "Edit", "file_path"), ("sed_file", "Edit", "file_path"),
+                  ("notebook_edit", "NotebookEdit", "notebook_path"))
+
+    def test_each_key_alone_is_used(self):
+        for name, claude, field in self.FILE_TOOLS:
+            for k in self.KEYS:
+                s = self.seen(name, **{k: "/ruta/%s" % k})
+                self.assertEqual(s["tool_name"], claude)
+                self.assertEqual(s["tool_input"][field], "/ruta/%s" % k, (name, k))
+
+    def test_path_wins_over_all(self):
+        for name, claude, field in self.FILE_TOOLS:
+            s = self.seen(name, Path="/p", TargetFile="/t", AbsolutePath="/a", FilePath="/f")
+            self.assertEqual(s["tool_input"][field], "/p", name)
+
+    def test_order_of_precedence_pairs(self):
+        for name, claude, field in self.FILE_TOOLS:
+            s = self.seen(name, TargetFile="/t", AbsolutePath="/a", FilePath="/f")
+            self.assertEqual(s["tool_input"][field], "/t", name)
+            s = self.seen(name, AbsolutePath="/a", FilePath="/f")
+            self.assertEqual(s["tool_input"][field], "/a", name)
+
+    def test_empty_values_are_skipped(self):
+        for name, claude, field in self.FILE_TOOLS:
+            s = self.seen(name, Path="", TargetFile="/t", AbsolutePath="/a")
+            self.assertEqual(s["tool_input"][field], "/t", name)
+            s = self.seen(name, Path="", TargetFile="", AbsolutePath="", FilePath="/f")
+            self.assertEqual(s["tool_input"][field], "/f", name)
+
+    def test_content_from_content(self):
+        s = self.seen("write_file", Path="/a", Content="uno", CodeContent="dos")
+        self.assertEqual(s["tool_input"]["content"], "uno")
+
+    def test_content_from_codecontent_when_no_content(self):
+        for n in ("write_file", "write_to_file"):
+            s = self.seen(n, Path="/a", CodeContent="solo codecontent")
+            self.assertEqual(s["tool_input"]["content"], "solo codecontent", n)
+
+    def test_content_none_is_empty_string(self):
+        for n in ("write_file", "write_to_file"):
+            s = self.seen(n, Path="/a")
+            self.assertEqual(s["tool_input"]["content"], "", n)
+            self.assertEqual(s["tool_input"]["file_path"], "/a")
+
+    def test_posttooluse_uses_same_translation(self):
+        h = self.p.add("PostToolUse", out={})
+        self.good("PostToolUse", self.p.pl(toolCall=tool("write_to_file", AbsolutePath="/x", CodeContent="c")), {})
+        s = self.p.calls(h)[0]["stdin"]
+        self.assertEqual(s["tool_name"], "Write")
+        self.assertEqual(s["tool_input"], {"file_path": "/x", "content": "c"})
+
+
+class TestN2SessionFields(Base):
+    def events(self, p, payload=None, drop=()):
+        payload_extra = payload
+        """Corre los cinco eventos que llegan a hooks y devuelve {evento_claude: stdin}."""
+        out = {}
+        specs = [("SessionStart", "SessionStart", {}),
+                 ("PreToolUse", "PreToolUse", {"toolCall": tool("run_command", CommandLine="ls")}),
+                 ("PostToolUse", "PostToolUse", {"toolCall": tool("run_command", CommandLine="ls")}),
+                 ("Stop", "Stop", {"fullyIdle": True}),
+                 ("PreInvocation", "UserPromptSubmit", {"invocationNum": 0, "lastUserInput": "hola"})]
+        ids = {}
+        for ev, claude, extra in specs:
+            ids[claude] = p.add("UserPromptSubmit" if ev == "PreInvocation" else ev, out={})
+        p.write_settings()
+        for ev, claude, extra in specs:
+            payload = p.pl(**extra)
+            payload.update(payload_extra or {})
+            for k in drop:
+                payload.pop(k, None)
+            p.run(ev, payload)
+        for claude, ident in ids.items():
+            (c,) = p.calls(ident)
+            out[claude] = c["stdin"]
+        return out
+
+    def test_session_id_transcript_and_event_name(self):
+        tp = self.p.transcript("main", role=None)
+        got = self.events(self.p, payload={"conversationId": "conv-42", "transcriptPath": tp})
+        for claude, s in got.items():
+            self.assertEqual(s["session_id"], "conv-42", claude)
+            self.assertEqual(s["transcript_path"], tp, claude)
+            self.assertEqual(s["hook_event_name"], claude)
+
+    def test_missing_conversation_id_is_nosession(self):
+        got = self.events(self.p, drop=("conversationId",))
+        for claude, s in got.items():
+            self.assertEqual(s["session_id"], "nosession", claude)
+
+    def test_missing_transcript_path_is_empty(self):
+        tp = self.p.transcript("main", role=None)
+        got = self.events(self.p, payload={"transcriptPath": tp}, drop=("transcriptPath",))
+        for claude, s in got.items():
+            self.assertEqual(s["transcript_path"], "", claude)
+
+    def test_sessionstart_has_source_startup(self):
+        h = self.p.add("SessionStart", out={})
+        self.good("SessionStart", self.p.pl())
+        self.assertEqual(self.p.calls(h)[0]["stdin"]["source"], "startup")
+
+    def test_sessionstart_source_for_subagent_hooks_too(self):
+        h = self.p.add("SessionStart", filename="profile.py", out={})
+        tp = self.sub_transcript("tester")
+        self.good("SessionStart", self.p.pl(conv="s", transcriptPath=tp))
+        self.assertEqual(self.p.calls(h)[0]["stdin"]["source"], "startup")
+        self.assertEqual(self.p.calls(h)[0]["stdin"]["session_id"], "s")
+        self.assertEqual(self.p.calls(h)[0]["stdin"]["transcript_path"], tp)
+
+
+class TestN3InvalidMatcher(Base):
+    BAD = ("(", "[", "*", "a(b", "\\")
+
+    def test_pretooluse_invalid_matcher_group_skipped_others_run(self):
+        for bad in self.BAD:
+            p = Proj(self)
+            skipped = p.add("PreToolUse", matcher=bad, out=pre_deny("NO DEBE"))
+            ok = p.add("PreToolUse", matcher="Bash", out=pre_deny("sí corre"))
+            r = p.run("PreToolUse", p.pl(toolCall=tool("run_command", CommandLine="ls")))
+            self.assertEqual(r.returncode, 0, bad)
+            self.assertEqual(json.loads(r.stdout), {"decision": "deny", "reason": "sí corre"}, repr(bad))
+            self.assertEqual(p.calls(skipped), [], repr(bad))
+            self.assertEqual(len(p.calls(ok)), 1, repr(bad))
+
+    def test_pretooluse_invalid_matcher_alone_does_not_change_decision(self):
+        for bad in self.BAD:
+            p = Proj(self)
+            h = p.add("PreToolUse", matcher=bad, out=pre_deny("NO DEBE"))
+            r = p.run("PreToolUse", p.pl(toolCall=tool("run_command", CommandLine="ls")))
+            self.assertEqual(r.returncode, 0, bad)
+            self.assertEqual(json.loads(r.stdout), {"decision": "allow"}, repr(bad))
+            self.assertEqual(p.calls(h), [], repr(bad))
+
+    def test_invalid_matcher_after_valid_group(self):
+        a = self.p.add("PreToolUse", matcher="Bash", out={})
+        b = self.p.add("PreToolUse", matcher="(", out=pre_deny("NO DEBE"))
+        self.good_or_warn = self.p.run("PreToolUse", self.p.pl(toolCall=tool("run_command", CommandLine="ls")))
+        self.assertEqual(json.loads(self.good_or_warn.stdout), {"decision": "allow"})
+        self.assertEqual(len(self.p.calls(a)), 1)
+        self.assertEqual(self.p.calls(b), [])
+
+    def test_posttooluse_invalid_matcher_skipped_others_run(self):
+        skipped = self.p.add("PostToolUse", matcher="[", out=ctx("MAL", "PostToolUse"))
+        ok = self.p.add("PostToolUse", matcher="Bash", out=ctx("BIEN", "PostToolUse"))
+        r = self.p.run("PostToolUse", self.p.pl(toolCall=tool("run_command", CommandLine="ls")))
+        self.assertEqual(json.loads(r.stdout), {})
+        self.assertEqual(self.p.calls(skipped), [])
+        self.assertEqual(len(self.p.calls(ok)), 1)
+        t = self.msg(self.good("PreInvocation", self.p.pl(invocationNum=1)))
+        self.assertEqual(t, "BIEN")
+
+
+class TestN4ProjectRoot(Base):
+    def run_case(self, payload_fn):
+        h = self.p.add("SessionStart", out=ctx("OK"))
+        payload = self.p.pl()
+        payload_fn(payload)
+        r = self.p.run("SessionStart", payload)
+        return h, r
+
+    def check_root(self, h, r, expect_root, strict_stderr=True):
+        self.assertEqual(r.returncode, 0, r.stderr)
+        if strict_stderr:
+            self.assertEqual(r.stderr, "")
+        self.assertEqual(json.loads(r.stdout), {"injectSteps": [{"systemMessage": {"systemMessage": "OK"}}]})
+        (c,) = self.p.calls(h)
+        self.assertEqual(os.path.realpath(c["cwd"]), expect_root)
+        self.assertEqual(os.path.realpath(c["env"]["CLAUDE_PROJECT_DIR"]), expect_root)
+        self.assertEqual(os.path.realpath(c["stdin"]["cwd"]), expect_root)
+
+    def test_workspace_path_existing_dir(self):
+        h, r = self.run_case(lambda p: None)
+        self.check_root(h, r, self.p.root)
+
+    def test_workspace_path_is_used_even_if_cwd_is_elsewhere(self):
+        other = Proj(self)
+        h = other.add("SessionStart", out=ctx("OTRO"))
+        mine = self.p.add("SessionStart", out=ctx("MIO"))
+        other.write_settings()
+        self.p.write_settings()
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "HARNESS"))}
+        env["TMPDIR"] = self.p.tmp
+        r = subprocess.run(["python3", ADAPTER, "SessionStart"], input=json.dumps({
+            "workspacePaths": [other.root], "conversationId": "c"}), capture_output=True, text=True,
+            cwd=os.path.join(self.p.root, ".agents"), env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stderr, "")
+        self.assertEqual(len(other.calls(h)), 1)
+        self.assertEqual(self.p.calls(mine), [])
+        self.assertEqual(os.path.realpath(other.calls(h)[0]["cwd"]), other.root)
+
+    def test_missing_workspace_paths_falls_back_to_parent_of_cwd(self):
+        h, r = self.run_case(lambda p: p.pop("workspacePaths"))
+        self.check_root(h, r, self.p.root)
+
+    def test_empty_workspace_paths_falls_back(self):
+        h, r = self.run_case(lambda p: p.__setitem__("workspacePaths", []))
+        self.check_root(h, r, self.p.root)
+
+    def test_empty_string_workspace_path_falls_back(self):
+        h, r = self.run_case(lambda p: p.__setitem__("workspacePaths", [""]))
+        self.check_root(h, r, self.p.root, strict_stderr=False)
+
+    def test_nonexistent_workspace_path_falls_back(self):
+        h, r = self.run_case(lambda p: p.__setitem__("workspacePaths", [os.path.join(self.p.base, "no-existe")]))
+        self.check_root(h, r, self.p.root, strict_stderr=False)
+
+    def test_file_workspace_path_falls_back(self):
+        f = os.path.join(self.p.base, "archivo.txt")
+        open(f, "w").close()
+        h, r = self.run_case(lambda p: p.__setitem__("workspacePaths", [f]))
+        self.check_root(h, r, self.p.root, strict_stderr=False)
+
+    def test_only_first_workspace_path_counts(self):
+        other = Proj(self)
+        h, r = self.run_case(lambda p: p.__setitem__("workspacePaths", [self.p.root, other.root]))
+        self.check_root(h, r, self.p.root)
+
+    def test_fallback_applies_to_every_event(self):
+        for ev, extra in (("PreToolUse", {"toolCall": tool("run_command", CommandLine="ls")}),
+                          ("PostToolUse", {"toolCall": tool("run_command", CommandLine="ls")}),
+                          ("Stop", {"fullyIdle": True})):
+            p = Proj(self)
+            h = p.add(ev, out={})
+            payload = {"conversationId": "c"}
+            payload.update(extra)
+            r = p.run(ev, payload)
+            self.assertEqual(r.returncode, 0, ev)
+            self.assertEqual(len(p.calls(h)), 1, ev)
+            self.assertEqual(os.path.realpath(p.calls(h)[0]["cwd"]), p.root, ev)
+            self.assertEqual(os.path.realpath(p.calls(h)[0]["env"]["CLAUDE_PROJECT_DIR"]), p.root, ev)
+
+
+class TestN5Settings(Base):
+    PAYLOADS = {"SessionStart": {}, "PreInvocation": {"invocationNum": 0, "lastUserInput": "hola"},
+                "PreToolUse": {"toolCall": tool("run_command", CommandLine="ls")},
+                "PostToolUse": {"toolCall": tool("run_command", CommandLine="ls")},
+                "Stop": {"fullyIdle": True}}
+
+    def test_absent_settings_is_neutral_and_silent(self):
+        for ev, extra in self.PAYLOADS.items():
+            p = Proj(self)
+            r = p.run(ev, p.pl(**extra), settings=False)
+            self.assertEqual(r.returncode, 0, ev)
+            self.assertEqual(json.loads(r.stdout), NEUTRAL[ev], ev)
+            self.assertEqual(r.stderr, "", ev)
+
+    def test_absent_claude_dir_is_neutral_and_silent(self):
+        p = Proj(self)
+        shutil.rmtree(os.path.join(p.root, ".claude"))
+        for ev, extra in self.PAYLOADS.items():
+            r = p.run(ev, p.pl(**extra), settings=False)
+            self.assertEqual(r.returncode, 0, ev)
+            self.assertEqual(json.loads(r.stdout), NEUTRAL[ev], ev)
+            self.assertEqual(r.stderr, "", ev)
+
+    def test_invalid_or_non_object_settings_warns(self):
+        for text in ("{ no es json", "", "[]", "42", '"texto"', "null", '{"hooks": '):
+            for ev, extra in self.PAYLOADS.items():
+                p = Proj(self)
+                p.write_settings(text)
+                r = p.run(ev, p.pl(**extra))
+                self.assertEqual(r.returncode, 0, (text, ev))
+                self.assertEqual(json.loads(r.stdout), NEUTRAL[ev], (text, ev))
+                self.assertNotEqual(r.stderr.strip(), "", "aviso esperado: %r %s" % (text, ev))
+
+    def test_settings_without_hooks_key_is_silent(self):
+        for text in ("{}", '{"permissions": {"allow": []}}'):
+            for ev, extra in self.PAYLOADS.items():
+                p = Proj(self)
+                p.write_settings(text)
+                r = p.run(ev, p.pl(**extra))
+                self.assertEqual(r.returncode, 0, (text, ev))
+                self.assertEqual(json.loads(r.stdout), NEUTRAL[ev], (text, ev))
+                self.assertEqual(r.stderr, "", (text, ev))
+
+    def test_event_without_groups_is_silent(self):
+        for ev, extra in self.PAYLOADS.items():
+            p = Proj(self)
+            p.write_settings(json.dumps({"hooks": {"SessionStart": [], "PreToolUse": [], "PostToolUse": [],
+                                                   "Stop": [], "UserPromptSubmit": []}}))
+            r = p.run(ev, p.pl(**extra))
+            self.assertEqual(r.returncode, 0, ev)
+            self.assertEqual(json.loads(r.stdout), NEUTRAL[ev], ev)
+            self.assertEqual(r.stderr, "", ev)
+
+    def test_hooks_for_other_event_only_is_silent(self):
+        p = Proj(self)
+        h = p.add("Notification", out=block("x"))
+        r = p.run("Stop", p.pl(fullyIdle=True))
+        self.assertEqual(json.loads(r.stdout), {})
+        self.assertEqual(r.stderr, "")
+        self.assertEqual(p.calls(h), [])
+
+
+class TestN6HookOutputShape(Base):
+    RAWS = ("basura que no es json", "[1, 2]", "42", '"texto"', "null", "[]", "true", '{"a": ')
+
+    def check(self, ev, extra, event_for_hook=None, pre=None):
+        for raw in self.RAWS:
+            p = Proj(self)
+            p.add(event_for_hook or ev, raw=raw)
+            if pre:
+                pre(p)
+            payload = p.pl(**extra)
+            r = p.run(ev, payload)
+            self.assertEqual(r.returncode, 0, (ev, raw))
+            self.assertEqual(json.loads(r.stdout), NEUTRAL[ev], (ev, raw))
+            self.assertNotEqual(r.stderr.strip(), "", "aviso esperado: %s %r" % (ev, raw))
+
+    def test_sessionstart(self):
+        self.check("SessionStart", {})
+
+    def test_pretooluse(self):
+        self.check("PreToolUse", {"toolCall": tool("run_command", CommandLine="ls")})
+
+    def test_posttooluse(self):
+        self.check("PostToolUse", {"toolCall": tool("run_command", CommandLine="ls")})
+
+    def test_stop(self):
+        self.check("Stop", {"fullyIdle": True})
+
+    def test_userpromptsubmit_via_preinvocation(self):
+        self.check("PreInvocation", {"invocationNum": 0, "lastUserInput": "hola"}, event_for_hook="UserPromptSubmit")
+
+    def test_bad_hook_does_not_discard_good_one(self):
+        self.p.add("SessionStart", raw="[1]")
+        self.p.add("SessionStart", out=ctx("BUENO"))
+        r = self.p.run("SessionStart", self.p.pl())
+        self.assertEqual(self.msg(self.ok(r)), "BUENO")
+        self.assertNotEqual(r.stderr.strip(), "")
+
+    def test_non_dict_hookspecificoutput_is_not_fatal(self):
+        for raw in ('{"hookSpecificOutput": "texto"}', '{"hookSpecificOutput": [1]}',
+                    '{"hookSpecificOutput": {"additionalContext": 5}}'):
+            p = Proj(self)
+            p.add("SessionStart", raw=raw)
+            r = p.run("SessionStart", p.pl())
+            self.assertEqual(r.returncode, 0, raw)
+            self.assertIsInstance(json.loads(r.stdout), dict, raw)
+
+
+class TestN7SingleJson(Base):
+    def test_sessionstart_two_different_hooks(self):
+        self.p.add("SessionStart", out=ctx("uno"))
+        self.p.add("SessionStart", raw=json.dumps(ctx("dos")) + "\nruido")
+        self.p.add("SessionStart", out={"otra": "cosa", "hookSpecificOutput": {"additionalContext": "tres"}})
+        one_json(self, self.p.run("SessionStart", self.p.pl()))
+
+    def test_pretooluse_allow_deny_and_noise(self):
+        self.p.add("PreToolUse", out={"hookSpecificOutput": {"permissionDecision": "allow",
+                                                             "additionalContext": "a"}})
+        self.p.add("PreToolUse", out=pre_deny("b"))
+        self.p.add("PreToolUse", raw="zzz")
+        obj = one_json(self, self.p.run("PreToolUse", self.p.pl(toolCall=tool("run_command", CommandLine="ls"))))
+        self.assertEqual(obj, {"decision": "deny", "reason": "b"})
+
+    def test_pretooluse_subagent_with_distinct_hooks(self):
+        self.p.add("PreToolUse", out={"hookSpecificOutput": {"permissionDecision": "allow",
+                                                             "additionalContext": "x"}})
+        self.p.add("PreToolUse", out={"systemMessage": "otro"})
+        obj = one_json(self, self.p.run("PreToolUse", self.p.pl(
+            toolCall=tool("invoke_subagent", TypeName="tester", Role="r", Prompt="p"))))
+        self.assertEqual(obj["decision"], "allow")
+        self.assertEqual(obj["overwrite"]["Prompt"], "[[HARNESS_ROLE=tester]] p")
+
+    def test_stop_two_blockers_distinct(self):
+        self.p.add("Stop", out=block("A"))
+        self.p.add("Stop", out={"decision": "block", "reason": "B", "systemMessage": "x"})
+        obj = one_json(self, self.p.run("Stop", self.p.pl(fullyIdle=True)))
+        self.assertEqual(obj, {"decision": "continue", "reason": "A\n\nB"})
+
+    def test_preinvocation_queue_and_prompt_hooks(self):
+        self.p.add("PostToolUse", out=ctx("cola", "PostToolUse"))
+        self.p.add("UserPromptSubmit", out=ctx("p1", "UserPromptSubmit"))
+        self.p.add("UserPromptSubmit", raw="[1]")
+        self.p.run("PostToolUse", self.p.pl(toolCall=tool("run_command", CommandLine="ls")))
+        obj = one_json(self, self.p.run("PreInvocation", self.p.pl(invocationNum=0, lastUserInput="hola")))
+        self.assertEqual(len(obj["injectSteps"]), 1)
+
+    def test_posttooluse_and_failures_still_single_json(self):
+        self.p.add("PostToolUse", out=ctx("a", "PostToolUse"))
+        self.p.add("PostToolUse", raw="basura", rc=1)
+        self.assertEqual(one_json(self, self.p.run("PostToolUse", self.p.pl(
+            toolCall=tool("run_command", CommandLine="ls")))), {})
+
+
 if __name__ == "__main__":
     unittest.main()
