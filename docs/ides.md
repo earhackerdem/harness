@@ -24,6 +24,7 @@ the terminal guard works but not the plan gate.
   `PreInvocation`, one model call later than in Claude Code.
 - `stamp.py` is skipped (it reads a Claude transcript): provenance trailers say `unknown`, never a guess.
 - `guard-browser` has no equivalent: Antigravity's browser is its own subagent, not the Chrome tools.
+- **Permissions are not in the repo.** Antigravity asks before running what is not allowed, and keeps its allow rules per machine (IDE: `~/.gemini/config/config.json` → `userSettings.globalPermissionGrants.allow`; CLI: `~/.gemini/antigravity-cli/settings.json` → `permissions`; deny > ask > allow). `make antigravity-permisos` translates `.claude/settings.json` `permissions.allow` into those rules (dry run; `APPLY=1` merges with a backup, never touches the preset). Prefer the `Default` or `Auto` preset with that list over `Turbo` (run everything without asking): the hooks still decide what is denied, but whether Turbo respects them is not measured.
 - A hook that exits non-zero or prints something that is not JSON **blocks the tool**: the adapter never does either;
   an error in it becomes `allow` and goes to stderr.
 - Hooks run with cwd `.agents/`: commands in `hooks.json` say `../.claude/hooks/…`.

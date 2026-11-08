@@ -1,0 +1,1 @@
+- 2026-11-07 · 0.5.10 · `make antigravity-permisos`: traduce los permisos de `.claude/settings.json` a las reglas de permiso de Antigravity (viven fuera del repo, por equipo); simulacro por omisión, `APPLY=1` fusiona con copia de respaldo (C-31).
