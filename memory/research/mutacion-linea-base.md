@@ -61,3 +61,14 @@ mataría la mayoría.
 de escribir pruebas (partición, límites, tablas de decisión, estados, las seis categorías y la clase «solo un agente»:
 doble envío, dos sesiones, orden inverso, reloj movido) y afirma «sin error tragado»; `epe-3-execute` gana la **compuerta de
 mutación** (paso 5 del ciclo por tarea) para cambios con lógica. Pendiente: medirlo en Antigravity; cerrar los huecos de C-29.
+
+## Segunda medición: tester independiente (2026-11-08)
+
+Cambio de juguete con contrato escrito (`evaluate(results, min_score, equivalent)`: fronteras, tabla de decisión, entradas inválidas;
+copias en `mutacion-tester-independiente/`). Un subagente `tester` escribió las pruebas solo desde 7 criterios y el contrato
+(sin implementación), salió en rojo (ImportError); un `implementer` distinto las puso en verde sin tocarlas.
+**[MEDIDO]** 60 pruebas verdes, 0 fallos. `make mutation`: 59 mutantes, 56 muertos, **94,9 %**. Muertos el 100 % de cmp, bool, not, int,
+if, ret y bconst; los 3 sobrevivientes son textos de mensajes de `ValueError`, que el contrato no fija (equivalentes por contrato).
+Contra la línea base de pruebas del mismo autor (75,8 % sin textos), un tester independiente con inventario llegó a 100 % sin textos.
+**Límites:** una sola corrida; módulo puro de 53 líneas con contrato cerrado (el caso fácil para el método); el tester dijo 63 pruebas
+y eran 60 (su cuenta, no un fallo del método). No prueba que el inventario sea la causa: falta una corrida de control sin inventario.
