@@ -1,0 +1,1 @@
+- 2026-11-08 · 0.5.12 · el adaptador de Antigravity: un hook que sale con código ≠ 0 ya no decide con su stdout y avisa en stderr; un stdin inválido avisa. Salió de pruebas de un tester independiente (126 casos, C-33): 5 fallos, 3 fallos reales corregidos; mutación sin texto 91,7 % (antes 75,8 %).

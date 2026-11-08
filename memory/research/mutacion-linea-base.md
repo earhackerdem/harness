@@ -72,3 +72,15 @@ if, ret y bconst; los 3 sobrevivientes son textos de mensajes de `ValueError`, q
 Contra la línea base de pruebas del mismo autor (75,8 % sin textos), un tester independiente con inventario llegó a 100 % sin textos.
 **Límites:** una sola corrida; módulo puro de 53 líneas con contrato cerrado (el caso fácil para el método); el tester dijo 63 pruebas
 y eran 60 (su cuenta, no un fallo del método). No prueba que el inventario sea la causa: falta una corrida de control sin inventario.
+
+## Tercera medición: el adaptador con tester independiente (C-33, 2026-11-08)
+
+Mismo archivo que la línea base (`antigravity.py`), pruebas nuevas: 126 casos de caja negra de un `tester` que solo vio un contrato y
+esta nota (declaró los archivos leídos: ningún código). **[MEDIDO]** Primero encontró 5 fallos: 2 reales (exit ≠ 0 con `deny` en stdout
+denegaba) y 3 silencios (sin aviso en stderr); corregidos, 126 verdes. Mutación: 314 mutantes, **86,0 % bruto, 91,7 % sin texto**
+(144/157), contra 68,2 % y 75,8 % de las pruebas del mismo autor. Sobrevivientes no textuales (13): 6 equivalentes
+(tope de timeout 55→56, 30→31, `ensure_ascii`, `return 0`, línea repetida de allow, `{}` con otra pila), 4 huecos del contrato
+(`notebook_edit`, `session_id` «nosession», regex inválida), 3 por falla abierta.
+**Lo que enseña:** (1) la calidad la acota el contrato: lo que el contrato no dice, el tester no lo prueba; los sobrevivientes
+se leen como huecos del contrato. (2) La falla abierta sigue siendo la causa común de los débiles. **Sesgo:** contrato escrito por el
+mismo agente que midió la línea base; una corrida; falta el control sin inventario.

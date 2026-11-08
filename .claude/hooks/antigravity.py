@@ -126,6 +126,9 @@ def run_hook(root, cmd, payload, timeout):
         return {}
     if p.stderr.strip():
         say(p.stderr)
+    if p.returncode != 0:  # a failed hook never decides (its stdout is not trusted), and it is not silent
+        say("antigravity.py: a hook exited %d, ignored: %s" % (p.returncode, cmd))
+        return {}
     try:
         d = json.loads(p.stdout) if p.stdout.strip() else {}
     except Exception:
@@ -247,6 +250,7 @@ def main():
         if not isinstance(ev, dict):
             ev = {}
     except Exception:
+        say("antigravity.py: stdin is not valid JSON in %s, using an empty event" % event)
         ev = {}
     try:
         out = handle(event, ev)
