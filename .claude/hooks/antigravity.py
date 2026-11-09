@@ -33,7 +33,6 @@ SKIP = ("stamp.py",)  # reads a Claude transcript; undeclared provenance reads "
 CHILD_SESSION_HOOKS = ("profile.py", "odoo_version.py")  # a subagent gets the profile and the version, not the inbox
 MARK = re.compile(r"\[\[HARNESS_ROLE=[\w.-]+\]\]\s*")
 ROLE_IN_TRANSCRIPT = re.compile(r"\[Message\] timestamp=\S+ sender=\S+ priority=\S+ content=\[\[HARNESS_ROLE=([\w.-]+)\]\]")
-EVENT_TO_CLAUDE = {"PreToolUse": "PreToolUse", "PostToolUse": "PostToolUse", "Stop": "Stop", "SessionStart": "SessionStart"}
 
 
 def say(text):
@@ -90,10 +89,14 @@ def translate_tool(call):
 
 def settings_groups(root, event):
     """[(matcher, [hook, …])] registered for a Claude event in the project's settings.json."""
+    path = os.path.join(root, ".claude", "settings.json")
+    if not os.path.exists(path):  # a project without Claude hooks is legitimate: silent
+        return []
     try:
-        with open(os.path.join(root, ".claude", "settings.json"), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             groups = json.load(f).get("hooks", {}).get(event, [])
-    except Exception:
+    except Exception as e:  # exists but unusable: no hooks run, and it is said
+        say("antigravity.py: .claude/settings.json is unusable (%s), no hooks ran for %s" % (e.__class__.__name__, event))
         return []
     return [(g.get("matcher") or "", g.get("hooks") or []) for g in groups if isinstance(g, dict)]
 
@@ -126,12 +129,18 @@ def run_hook(root, cmd, payload, timeout):
         return {}
     if p.stderr.strip():
         say(p.stderr)
+    if p.returncode != 0:  # a failed hook never decides (its stdout is not trusted), and it is not silent
+        say("antigravity.py: a hook exited %d, ignored: %s" % (p.returncode, cmd))
+        return {}
     try:
         d = json.loads(p.stdout) if p.stdout.strip() else {}
     except Exception:
         say("antigravity.py: a hook printed something that is not JSON, ignored: %s" % cmd)
         return {}
-    return d if isinstance(d, dict) else {}
+    if not isinstance(d, dict):
+        say("antigravity.py: a hook printed JSON that is not an object, ignored: %s" % cmd)
+        return {}
+    return d
 
 
 def parse(out):
@@ -247,6 +256,7 @@ def main():
         if not isinstance(ev, dict):
             ev = {}
     except Exception:
+        say("antigravity.py: stdin is not valid JSON in %s, using an empty event" % event)
         ev = {}
     try:
         out = handle(event, ev)

@@ -1,0 +1,2 @@
+- 2026-11-07 · 0.5.10 · `epe-2-plan` y `epe-3-execute` no cargaban en Antigravity («failed to parse frontmatter: yaml: line 2»): su `argument-hint` era `[..]` seguido de más texto, que no es YAML; ahora va entre comillas. `make skills-check` rechaza ese patrón.
+- el aviso de `doctor` «antigravity.py is not registered in settings.json» desaparece: el adaptador lo llama `.agents/hooks.json`, no `settings.json`.

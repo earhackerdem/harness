@@ -1,7 +1,7 @@
 # Harness: day-to-day recipes. `make` alone lists them.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help doctor profile skills-link skills-check new adopt engine-openspec harness-status provenance harness-update harness-harvest antigravity install-hooks hook-test epe-new epe-status tdd-check validation-check board board-serve product-init inbox closed changelog decision-next memory-migrate memory-check memory-swept retro check-prs worktrees worktrees-clean
+.PHONY: help doctor profile skills-link skills-check new adopt engine-openspec harness-status provenance harness-update harness-harvest antigravity antigravity-permisos mutation install-hooks hook-test epe-new epe-status tdd-check validation-check board board-serve product-init inbox closed changelog decision-next memory-migrate memory-check memory-swept retro check-prs worktrees worktrees-clean
 
 help: ## List the recipes
 	@grep -hE '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -40,6 +40,12 @@ harness-update: ## Bring a newer harness in: overwrites untouched owned files, k
 
 antigravity: ## Write what Antigravity reads (.agents/hooks.json, .agents/agents/) from .claude/: make antigravity [CHECK=1]
 	@python3 scripts/antigravity-sync.py $(if $(CHECK),--check,)
+
+antigravity-permisos: ## Translate .claude/settings.json permissions.allow into Antigravity's allow rules (outside the repo: dry run; APPLY=1 writes, TARGET=ide|cli|both)
+	@python3 scripts/antigravity-permisos.py --target $(or $(TARGET),ide) $(if $(APPLY),--apply,)
+
+mutation: ## Mutation testing of ONE python file: where do the tests only confirm? make mutation FILE=x.py CMD="python3 {root}/t.py" [SINCE=REF] [SKIP=str] [JOBS=4]
+	@python3 scripts/mutation.py --root . --file "$(FILE)" --cmd "$(CMD)" $(if $(SINCE),--since $(SINCE),) $(if $(SKIP),--skip $(SKIP),) $(if $(JOBS),--jobs $(JOBS),)
 
 harness-harvest: ## Lessons from a project back into the template (read-only diff of meta-improvements): make harness-harvest SRC=../my-project
 	@python3 scripts/harness-harvest.py "$(SRC)"

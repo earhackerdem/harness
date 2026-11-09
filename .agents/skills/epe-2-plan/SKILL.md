@@ -1,7 +1,7 @@
 ---
 name: epe-2-plan
 description: PLAN phase of the EPE cycle. From an accepted exploration.md produces plan.md (goal, scope and non-scope, design, files with anchor, tickets, ONE test per criterion, constraints addressed, risks, phases) and tasks.md. Gate: nothing is edited until the user writes "plan approved"; then it marks `Status: APPROVED` and the gate-plan hook allows editing. Use when the user says "/epe-2-plan", "make the plan", "plan approved", or after accepting an exploration.
-argument-hint: [change path; defaults to .epe/active] · "plan approved" to open the gate
+argument-hint: '[change path; defaults to .epe/active] · "plan approved" to open the gate'
 ---
 
 # /epe-2-plan — from diagnosis to a gated plan
