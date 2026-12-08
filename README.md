@@ -140,3 +140,7 @@ harness. The harness changes itself with its own cycle, so a contribution looks 
 
 Running a project generated from the harness? `make harness-harvest SRC=<project>` lists what that project learned
 that could come back here (read only). Details in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). Projects generated from the harness keep their own license: MIT asks only that this notice travels with substantial copies of the harness files.
