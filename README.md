@@ -1,17 +1,45 @@
-# harness — an agentic base for software and content projects
+# harness
 
-Saúl Pérez's (earhackerdem) harness for starting any project, software or content, with the same agentic layer:
-**memory in the repo** (decisions, journal, inbox, verdicts), the **EPE cycle** with a human gate (story with
-criteria → explore → approved plan → execute → adversarial review), **profiles** that block or warn, and
-**deterministic hooks** that don't depend on anyone remembering. It works in Claude Code, Cursor, VS Code (Copilot)
-and Antigravity with a single source of rules (`AGENTS.md`).
+**An agentic base for software and content projects: memory in the repo, a human gate before code, and hooks that
+enforce it.**
 
-It was born from two harnesses in production, one for a course's content and one for an Odoo development
-environment. What's here is the generic intersection of both, measured and domain-free. The evaluation of the two is
-in [`memory/research/`](memory/research/) and the why of each choice in [`memory/decisions/`](memory/decisions/).
-The repo is in English by decision (D9); the memory of generated projects can be in any language.
+Works in Claude Code, Cursor, VS Code (Copilot) and Antigravity from a single source of rules (`AGENTS.md`). Changes
+run on the harness's own EPE engine or on top of [OpenSpec](https://github.com/Fission-AI/OpenSpec). Python 3 and
+`make`, no other dependencies.
 
-## Start here: two prompts to paste into your agent
+## See it in action
+
+```bash
+/triage                            # which rung does this request need? nothing · change · brief · PRD · codebase-context
+make epe-new SLUG=C-01-my-change   # opens the change folder and activates it
+/epe-1-explore                     # what already exists? what do the sources say? what doesn't fit?
+/epe-2-plan                        # one test per criterion; you approve by writing "plan approved"
+/epe-3-execute                     # tester writes failing tests, implementer makes them pass, evidence, PR
+/epe-4-review                      # another session reviews adversarially; /epe-5-apply then /epe-6-archive
+make board                         # kanban rendered from changes/, terminal and self-contained HTML
+```
+
+Until the plan is approved, `gate-plan` blocks every write to the paths listed in `harness.json → code`. The tester and
+the implementer are separated by a hook (`guard-tests`) and a git check (`make tdd-check`), not by a reminder.
+
+## Why use it
+
+- **Memory lives in the repo.** Decisions, journal, inbox and review verdicts are one file per entry, so three machines
+  and several agents merge without conflicts ([docs/memory.md](docs/memory.md)).
+- **A human gate, enforced.** Story with criteria, explore, approved plan, execute, adversarial review. Profiles
+  (`supervised`, `autonomous`) decide what blocks and what warns.
+- **Product first when there is a product.** `/product-discovery` extracts catalogs, states, processes and roles, and
+  closes with a navigable mock the stakeholder validates by clicking. The `mvp` lane builds fast from that mock and
+  defers the test gates out loud until a person approves ([docs/tracks.md](docs/tracks.md)).
+- **One layer, many projects.** Projects receive the harness as a vendored dependency with a manifest and a version,
+  and `make harness-update` brings improvements without overwriting what you changed.
+- **Born from production.** It is the generic intersection of two harnesses in real use, one for a course's content
+  and one for an Odoo development environment. The evaluation is in [`memory/research/`](memory/research/) and the why
+  of each choice in [`memory/decisions/`](memory/decisions/).
+
+## Quick start
+
+Paste one of these two prompts into your agent.
 
 **New project (greenfield).** Clone this repo next to where the project will live, open the agent in the clone and paste:
 
@@ -61,7 +89,7 @@ templates for pieces with an audience (brief, cold reader, dated sources) and th
 proposal, delta specs, `design.md` carrying the gate, `tasks.md` with Execution per group, `openspec validate`/`status`/
 `archive`; the harness keeps memory, profiles, hooks, roles, product layer, board and update. [docs/engines.md](docs/engines.md).
 
-**2. Work on this template** (improve it): `make doctor`, read `AGENTS.md` and `memory/`.
+**2. Work on this template** (improve it): see [Contributing](#contributing).
 
 **Keeping a project up to date.** The layer a project receives is a vendored dependency with a manifest and a version:
 `make harness-status SRC=<template>` shows what a newer harness would change, `make harness-update` applies it,
@@ -74,22 +102,45 @@ Nothing above `changes/` is required. When there is a product behind the stories
 existing stack first, then candidates, then the measurable NFR budget every change inherits). Existing codebases:
 `/codebase-context`. Details in [docs/epe-cycle.md](docs/epe-cycle.md) and [docs/brownfield.md](docs/brownfield.md).
 
-## The cycle, in five lines
-```bash
-/triage           # which rung does this request need? nothing · change · brief · PRD · codebase-context
-make epe-new SLUG=C-01-my-change   # opens the change folder and activates it
-# in the agent:
-/epe-1-explore    # what already exists? what do the sources say? what doesn't fit?
-/epe-2-plan       # plan with one test per criterion; approved by writing "plan approved"
-/epe-3-execute    # code or piece + verification + evidence + validation + PR (development: tester → implementer per task)
-/epe-4-review     # (another person or session) adversarial review; then /epe-5-apply, which ends with /epe-6-archive in the same PR
-make board        # kanban rendered from changes/: terminal table + one self-contained HTML, no state of its own
-```
-In development, each task that touches code runs as the plan decided: a `tester` agent writes the failing tests from
-the criteria, an `implementer` agent makes them pass without touching them. The barrier is a hook (`guard-tests`) and
-a git check (`make tdd-check`), not a reminder. Detail: [docs/epe-cycle.md](docs/epe-cycle.md) · rules: [AGENTS.md](AGENTS.md) · what each IDE reads:
-[docs/ides.md](docs/ides.md) · memory: [docs/memory.md](docs/memory.md) · flavors: [docs/flavors.md](docs/flavors.md) · board: [docs/board.md](docs/board.md).
+## Docs
+
+| Topic | Read |
+|---|---|
+| The EPE cycle step by step | [docs/epe-cycle.md](docs/epe-cycle.md) |
+| Lanes: `mvp` and `quality` | [docs/tracks.md](docs/tracks.md) |
+| Change engines: `epe` and OpenSpec | [docs/engines.md](docs/engines.md) |
+| Adopting it in an existing codebase | [docs/brownfield.md](docs/brownfield.md) |
+| Memory in the repo | [docs/memory.md](docs/memory.md) |
+| Flavors: development and content | [docs/flavors.md](docs/flavors.md) |
+| What each IDE reads | [docs/ides.md](docs/ides.md) |
+| Keeping a project up to date | [docs/updating.md](docs/updating.md) |
+| Board | [docs/board.md](docs/board.md) |
+| Branch flow and releases | [docs/branch-flow.md](docs/branch-flow.md) |
+| Validation by a person | [docs/validation.md](docs/validation.md) |
+| Models per role | [docs/models.md](docs/models.md) |
+| Rules for agents | [AGENTS.md](AGENTS.md) |
+| Versions | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Requirements
 `git`, `python3` (≥ 3.8, no dependencies), `make`. Optional: `gh` (PRs), Claude Code or another IDE with support for
 `AGENTS.md` and skills.
+
+## Contributing
+
+Contributions are welcome: issues, fixes, new IDE adapters, flavors, and lessons harvested from projects that run the
+harness. The harness changes itself with its own cycle, so a contribution looks like any change made with it:
+
+1. Fork, then `make doctor` and `make profile`.
+2. One change per branch, `improve/<slug>` (or `fix/` or `docs/`), opened with `make epe-new SLUG=C-nn-slug` unless it
+   is a typo or a docs-only fix.
+3. A plan with one test per criterion, then the change. A change that alters behaviour ships a reproducible
+   `changes/<slug>/check.sh`; `make checks` runs them all.
+4. A changelog fragment in `changelog.d/` (`changelog.d/README.md`). Do not render `CHANGELOG.md` in your PR.
+5. Open a PR against `main`. Merges are always done by a person.
+
+Running a project generated from the harness? `make harness-harvest SRC=<project>` lists what that project learned
+that could come back here (read only). Details in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). Projects generated from the harness keep their own license: MIT asks only that this notice travels with substantial copies of the harness files.
