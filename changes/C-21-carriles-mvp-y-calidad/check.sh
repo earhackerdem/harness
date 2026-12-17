@@ -214,10 +214,17 @@ out=$(cd "$M" && python3 "$TR" check 2>&1); rc=$?
 has "AC3 … nor a design prompt" "$out" "make design-prompt"
 hasnt "AC3 mvp does not ask for tests" "$out" "harness.json → tests"
 hasnt "AC3 mvp does not ask for branch_flow" "$out" "branch_flow"
-mkdir -p "$M/product/prototipos"; printf '<!doctype html><title>mock</title>\n' > "$M/product/prototipos/tienda.html"
+mkdir -p "$M/product/prototipos"; printf '<!doctype html><title>mock</title><main data-seccion="venta" data-titulo="Venta"></main>\n' > "$M/product/prototipos/tienda.html"
 (cd "$M" && python3 "$DP" >/dev/null 2>&1)
 out=$(cd "$M" && python3 "$TR" check 2>&1); rc=$?
-[ "$rc" = 0 ] && ok "AC3 mvp with PRD, mock and prompt → ready" || no "AC3 mvp ready (rc $rc: $out)"
+[ "$rc" = 1 ] && has "AC3 a mock nobody approved is named (C-34)" "$out" "no approved mock" || no "AC3 mock not approved (rc $rc: $out)"
+(cd "$M" && python3 "$R/scripts/mock-feedback.py" product/prototipos/tienda.html >/dev/null 2>&1 && python3 "$R/scripts/mock-feedback.py" --aprobar product/prototipos/tienda.html --por "Test Person" >/dev/null 2>&1)
+out=$(cd "$M" && python3 "$TR" check 2>&1); rc=$?
+[ "$rc" = 0 ] && ok "AC3 mvp with PRD, approved mock and prompt → ready" || no "AC3 mvp ready (rc $rc: $out)"
+printf '<p>a screen changed after the approval</p>\n' >> "$M/product/prototipos/tienda.html"
+out=$(cd "$M" && python3 "$TR" check 2>&1); rc=$?
+[ "$rc" = 1 ] && has "AC3 a mock changed after its approval is named (C-34)" "$out" "changed since its approval" || no "AC3 mock changed (rc $rc: $out)"
+(cd "$M" && python3 "$R/scripts/mock-feedback.py" --aprobar product/prototipos/tienda.html --por "Test Person" >/dev/null 2>&1)
 printf '\n- US-04 As a cajero, I want a refund, so that a mistake is undone.\n  - AC1 — Devolución: Given a sale of 4,50, When the cajero refunds it, Then the stock goes back up by 1.\n' >> "$M/product/prd.md"
 out=$(cd "$M" && python3 "$TR" check 2>&1); rc=$?
 [ "$rc" = 1 ] && has "AC3 a design prompt older than the PRD is stale" "$out" "stale" || no "AC3 stale prompt (rc $rc: $out)"
