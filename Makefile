@@ -87,7 +87,7 @@ board-serve: ## Serve the board on 127.0.0.1 (PORT=8765) so card links open the 
 product-init: ## Create the optional product/ folder (brief → PRD → technical brief) with its README
 	@mkdir -p product && [ -f product/README.md ] || cp .agents/skills/product-brief/product-README.md product/README.md; echo "product/ ready: /product-brief → /product-prd (if needed) → /product-tech-brief"
 
-.PHONY: track track-check design-prompt
+.PHONY: track track-check design-prompt mock-feedback mock-aprobar
 # TO, APPROVED_BY and NO_FLOW reach the script through the environment ("$$VAR"), never pasted into the shell line (C-20's
 # lesson), and count only when given on make's command line: «MVP approved» is a person's gate, a name exported by the shell is
 # nobody's approval of this MVP, and an exported TO must not turn `make track` into a switch. A «$» in them is make syntax:
@@ -95,11 +95,20 @@ product-init: ## Create the optional product/ folder (brief → PRD → technica
 track: ## The project's lane (harness.json → track: mvp | quality) and what it relaxes. Switch: make track TO=mvp | TO=quality APPROVED_BY="<name>" [NO_FLOW="<reason>"]
 	@to="$(if $(filter command line,$(origin TO)),$$TO)"; if [ -z "$$to" ]; then python3 scripts/track.py status; else python3 scripts/track.py set --to "$$to" --approved-by "$(if $(filter command line,$(origin APPROVED_BY)),$$APPROVED_BY)" --no-flow "$(if $(filter command line,$(origin NO_FLOW)),$$NO_FLOW)"; fi
 
-track-check: ## Is the project ready for its lane? mvp: PRD with criteria and NFRs, mock, fresh design prompt · quality: + NFR budget, tests, branch_flow
+track-check: ## Is the project ready for its lane? mvp: PRD with criteria and NFRs, an approved mock, fresh design prompt · quality: + NFR budget, tests, branch_flow
 	@python3 scripts/track.py check
 
 design-prompt: ## The mock's prompt for Claude Artifacts, v0, Lovable, Bolt, Figma Make or Stitch, from the PRD → product/design-prompt.md [PRD=…]
 	@python3 scripts/design-prompt.py $(if $(PRD),--prd "$$PRD",)
+
+mock-feedback: ## Review layer on a mock (feedback per section, capture order, data origin): make mock-feedback FILE=product/prototipos/x.html [VERSION=n] [CAMBIOS="…"]
+	@test -n "$(FILE)" || { echo "usage: make mock-feedback FILE=product/prototipos/<slug>.html [VERSION=n] [CAMBIOS=\"…\"]"; exit 2; }
+	@python3 scripts/mock-feedback.py "$(FILE)" $(if $(VERSION),--version "$(VERSION)") $(if $(CAMBIOS),--cambios "$$CAMBIOS")
+
+# APROBADO_POR counts only on make's command line: a value exported in the environment is nobody's approval.
+mock-aprobar: ## Record a person's approval of a mock (they paste it in the chat): make mock-aprobar FILE=… APROBADO_POR="<name>"
+	@test -n "$(FILE)" || { echo "usage: make mock-aprobar FILE=product/prototipos/<slug>.html APROBADO_POR=\"<name>\""; exit 2; }
+	@python3 scripts/mock-feedback.py --aprobar "$(FILE)" --por "$(if $(filter command line,$(origin APROBADO_POR)),$$APROBADO_POR)"
 
 ## --- memory ---
 inbox: ## The whole inbox in memory/inbox/ (the hook only shows 3)
