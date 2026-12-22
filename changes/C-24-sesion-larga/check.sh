@@ -144,7 +144,10 @@ if git -C "$R" rev-parse -q --verify origin/main >/dev/null 2>&1; then
   for f in $files; do [ -f "$R/$f" ] && grep -nE "$PN" "$R/$f" 2>/dev/null | sed "s#^#$f:#"; done > "$T/hits.txt"
   [ ! -s "$T/hits.txt" ] && ok "AC5.1 no client or company name in the changed files" || { no "AC5.1 private name in the changed files"; head -n 5 "$T/hits.txt" | sed 's/^/         /'; }
   [ -z "$(git -C "$R" log origin/main..HEAD --format=%B | grep -E "$PN")" ] && ok "AC5.2 none in the commit messages" || no "AC5.2 private name in a commit message"
-  t "AC5.3 epe-4-review untouched against origin/main" "[ -z \"\$(git -C '$R' diff --name-only origin/main -- .agents/skills/epe-4-review)\" ]"
+  # a scope guard of C-24's own branch: measured against origin/main it failed every later change that edits the skill (C-35)
+  if [ "$(git -C "$R" branch --show-current)" = "improve/C-24-sesion-larga" ]; then
+    t "AC5.3 epe-4-review untouched against origin/main" "[ -z \"\$(git -C '$R' diff --name-only origin/main -- .agents/skills/epe-4-review)\" ]"
+  else ok "AC5.3 epe-4-review scope guard: only on C-24's branch"; fi
 else
   ok "AC5 no origin/main here: skipped by construction"
 fi

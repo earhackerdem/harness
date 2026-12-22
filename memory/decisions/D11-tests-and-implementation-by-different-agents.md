@@ -26,3 +26,7 @@ status: accepted
 - **Change:** `changes/C-02-tester-implementer/`.
 - **Relaxed by D19** (2026-11-02): in the mvp lane, a change stamped `**Track:** mvp` runs `single` with red before green
   deferred (`make tdd-check` says SKIPPED) until a person passes the MVP gate; its debt is listed in `product/debt.md`.
+- **Tightened by C-35** (2026-12-21): `make tdd-check` judges the history, not only the newest red: a `test:` commit
+  that touches implementation fails, and after the first red any commit that modifies or deletes an existing test (or a
+  `harness.json → test_config` file) fails unless the change's `evidence.md` cites its short sha. It also runs in CI
+  (`harness-gates`), so «red before green» no longer rests on the orchestrator's word.

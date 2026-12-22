@@ -16,6 +16,11 @@ lives in **`harness.json`**; read it before assuming anything.
 `harness.json` gets edited; no push to protected branches, no `--force`, no merging, no force-deleting. Delivery
 ends at the PR and **someone else merges**. `PROFILE=autonomous` makes the same guardrails **warn**.
 Without a profile, supervised is assumed. The names describe the session mode, not the person's level.
+**What stands for a person's decision is something the agent cannot write** (C-35): "plan approved" counts when the
+person types it (a hook records it with the plan's hash; the agent's `Status: APPROVED` line alone opens nothing, and
+editing the plan afterwards closes the gate again); a delegation exists only through the literal `/epe-autopilot` or
+`/epe-orchestrator`; the profile and `harness.json` are frozen for the session (they can only get stricter); and what
+the shell writes is caught by git (the `pre-commit` hook, `harness-gates` in CI), not by the agent's good faith.
 
 ## The EPE cycle: how any change gets done
 Mandatory input: **a story (or brief) with acceptance criteria** in Given/When/Then with concrete data. One
@@ -27,7 +32,7 @@ harness rules injected (docs/engines.md).
 |---|---|---|---|
 | 0 | `make epe-new SLUG=<slug>` or `/epe-0-new` | `story.md` | — |
 | Explore | `/epe-1-explore` | `exploration.md`: per criterion ✅ exists · 🟡 partial · ❌ new · ⛔ infeasible, with `file:line` or URL + date; constraints with an alternative | the human accepts the matrix |
-| Plan | `/epe-2-plan` | `plan.md` (**one test per criterion**, citers, affected decisions, gate) + `tasks.md` | the human writes **"plan approved"** → `Status: APPROVED` |
+| Plan | `/epe-2-plan` | `plan.md` (**one test per criterion**, citers, affected decisions, gate) + `tasks.md` | the human writes **"plan approved"** (recorded by `approvals.py` with the plan's hash) → `Status: APPROVED` |
 | Execute | `/epe-3-execute` | branch `feat/<slug>`, truly green, `evidence.md`, `validation.md` (non-technical; the agent runs every case first, `make validation-check`), journal, PR | PR = human gate |
 | Review | `/epe-4-review` → `/epe-5-apply` | findings validated by reproduction, comments on the PR, fixes only for what was approved | a human merges |
 | Archive | `/epe-6-archive` | folder to `_archive/`, CHANGELOG, refreshed docs, as the **last commit of the change's PR** (end of `/epe-5-apply`), so one merge carries it all | the same merge |
