@@ -1,6 +1,6 @@
 """The approvals ledger (C-35): the person's own words, recorded by a hook the agent does not drive. Imported by
 approvals.py (writes it), gate-plan.py and scripts/precommit-gate.py (read it, through `plan_approved`, the one copy
-of the gate rule) and, later, scripts/track.py and scripts/branch-flow.py.
+of the gate rule) and scripts/track.py and scripts/branch-flow.py (through `statement_problem`).
 
 Why it exists: until 0.5.12 the plan gate trusted the line `Status: APPROVED`, and the agent is the one who writes that
 line. The adversarial audit of 2026-12-21 (run inside a project, payloads fed to the real hooks) wrote it with no
@@ -150,6 +150,52 @@ def plan_recorded(records, sha):
 
 def fresh_delegation(records, hours=DELEGATION_HOURS):
     return next((r for r in reversed(records) if r.get("kind") == "delegation" and younger_than(r, hours)), None)
+
+
+# ---------- named approvals under an agent: track.py (MVP gate) and branch-flow.py (acceptance before main) ----------
+# Why (C-35, 2026-12-21): `make track TO=quality APPROVED_BY=…` and `make promote TO=main ACCEPTED_BY=…` took the name
+# on the command line, and the agent is the one typing that command line. Inside an agent session (CLAUDECODE set by
+# Claude Code) the name now has to be one the person wrote in a prompt the approvals hook recorded; from the person's
+# own terminal nothing changes (they are the person).
+MVP_WORD = re.compile(r"mvp", re.I)
+ACCEPT_WORD = re.compile(r"accept|acept", re.I)
+
+
+def under_agent(env=None):
+    """The command runs inside a Claude Code session (CLAUDECODE is set and not "0"), so the agent may be the one
+    supplying the name."""
+    env = os.environ if env is None else env
+    return (env.get("CLAUDECODE") or "").strip() not in ("", "0")
+
+
+def named_statement(records, name, word, hours=STATEMENT_HOURS):
+    """The newest `statement` record younger than `hours` whose text holds `name` (case-insensitive, whitespace
+    collapsed, not inside a longer word) and matches `word` (MVP_WORD, ACCEPT_WORD); None when there is none."""
+    who = " ".join((name or "").split())
+    if not who:
+        return None
+    pat = re.compile(r"(?<!\w)" + re.escape(who).replace(r"\ ", r"\s+") + r"(?!\w)", re.I)
+    for r in reversed(records):
+        if r.get("kind") != "statement" or not younger_than(r, hours):
+            continue
+        text = str(r.get("text") or "")
+        if pat.search(" ".join(text.split())) and word.search(text):
+            return r
+    return None
+
+
+def statement_problem(cwd, name, word, what, env=None):
+    """'' when the name may be used: outside an agent, or with a fresh matching statement. Otherwise the sentence that
+    says why it may not (one copy, shared by track.py and branch-flow.py)."""
+    if not under_agent(env):
+        return ""
+    if named_statement(read_ledger(cwd), name, word):
+        return ""
+    where = ledger_path(cwd) or "the approvals ledger (there is no git here, so nothing can be recorded)"
+    return (f"inside an agent session (CLAUDECODE is set) {what} needs the person's own words: no prompt recorded in "
+            f"the last {STATEMENT_HOURS} h in {where} names «{' '.join((name or '').split())}» together with "
+            f"«{word.pattern}». The person says it in the chat (e.g. \"{'MVP approved' if word is MVP_WORD else 'accepted in staging'}, "
+            f"{' '.join((name or '').split()) or '<their name>'}\"), or runs the command in their own terminal")
 
 
 # ---------- the pointer: .epe/active ----------

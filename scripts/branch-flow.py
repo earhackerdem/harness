@@ -6,7 +6,8 @@ so the SHA tested is the SHA shipped: merge it with a merge commit, never squash
 back down by PRs from main (main → staging, main → dev), and no promotion runs until it has. After a release merges, `tag` puts
 an annotated vX.Y.Z on main. Gates: to staging, every change folder the promotion brings passes the
 validation gate (C-18, `scripts/validation-check.py`) and every `branch_flow.checks` command passes in this checkout at the tested
-SHA; to main, a person's acceptance in staging (`--accepted-by`) and at least one new `changelog.d/` fragment, whose text becomes
+SHA; to main, a person's acceptance in staging (`--accepted-by`; inside an agent session, CLAUDECODE set, the name must
+also appear with accept/acept in a prompt the approvals hook recorded in the last 24 h, C-35) and at least one new `changelog.d/` fragment, whose text becomes
 the release notes. The gate is read from `harness.json` as committed at the tested SHA. It opens PRs with `gh` (GitHub); the only
 pushes it makes are a back-merge's own `backmerge/<stage>-<sha7>` branch and a version tag; it never merges or deploys. Without
 `branch_flow`, `base`
@@ -34,6 +35,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".claude", "hooks"))
+import _approvals  # noqa: E402
 import _config  # noqa: E402
 
 REMOTE = "origin"
@@ -397,6 +399,11 @@ def release_gate(a, src, dst, src_name, dst_name):
     if not who:
         raise Refused("only a person accepts in staging: once they have said so, pass ACCEPTED_BY=\"<their name>\". The agent "
                       "never accepts on their behalf, not even under /epe-autopilot")
+    # C-35 (2026-12-21): under an agent the agent types ACCEPTED_BY, so the name must also be in a prompt the approvals
+    # hook recorded (with accept/acept, in the last 24 h); from the person's terminal nothing changes.
+    bad = _approvals.statement_problem(os.getcwd(), who, _approvals.ACCEPT_WORD, "the acceptance before main")
+    if bad:
+        raise Refused(bad)
     frags = fragments(git("merge-base", dst, src)[1], src)
     if not frags:
         raise Refused(f"no new changelog.d/ fragment between {dst_name} and {src_name}: the release notes are built from "

@@ -100,7 +100,7 @@ def read_raw(top):
 # Why: in the adversarial audit of 2026-12-21 the agent flipped .claude/profile.env to autonomous, and narrowed
 # harness.json, in the middle of a session, and every hook after that obeyed the new files. profile.py writes this
 # snapshot at SessionStart (the profile.env profile and the raw harness.json); the hooks of the same session then keep
-# that profile and can only get stricter: the union for the lists that gate, the intersection for `exempt`. Same
+# that profile and can only get stricter: the union for the lists that gate, the intersection for `exempt` and `browser_hosts`. Same
 # per-session temp-file pattern as guard-git-add's snapshot. Without a snapshot for the session, nothing changes.
 UNION = ("code", "tests", "test_config", "protected_branches", "blocked_commands")
 
@@ -182,6 +182,10 @@ def load(cwd, sid=None):
     for k in UNION:
         cfg[k] = _union(then.get(k), now.get(k))
     cfg["exempt"] = [e for e in now["exempt"] if e in then["exempt"]]
+    # browser_hosts widens guard-browser's fence like exempt widens gate-plan's: a host added mid-session (by the agent,
+    # in the same session it then browses) waits for the next session. C-35, 2026-12-21.
+    then_hosts = _list(then.get("browser_hosts"))
+    cfg["browser_hosts"] = [h for h in _list(now.get("browser_hosts")) if h in then_hosts]
     cfg["_broken"], cfg["_note"] = False, ""
     return cfg
 

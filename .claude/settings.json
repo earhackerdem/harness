@@ -56,7 +56,7 @@
         ]
       },
       {
-        "matcher": "mcp__claude-in-chrome__navigate|mcp__claude-in-chrome__browser_batch",
+        "matcher": "mcp__claude-in-chrome__navigate|mcp__claude-in-chrome__browser_batch|mcp__claude-in-chrome__javascript_tool",
         "hooks": [
           { "type": "command", "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/guard-browser.py\"" }
         ]
