@@ -31,7 +31,9 @@ literals are scanned as commands, one by one and as a word list). The rules:
 - By profile: force pushes; pushes to a protected branch, including a bare `git push [-u] [<remote> [HEAD]]` while the
   branch the command runs on is protected; `gh pr merge`, `gh api` merge endpoints and GraphQL `mergePullRequest` /
   `enablePullRequestAutoMerge`, curl/wget to `…/pulls/<n>/merge`; a git or gh alias that hides push, merge, pull,
-  reset, branch or clean; `--no-verify` on commit/push/merge; `git branch -D`; `git reset --hard`; `rm -r` on `.`,
+  reset, branch or clean; `--no-verify` on commit/push/merge, and moving core.hooksPath (`git -c core.hooksPath=…` on
+  a command that runs hooks, `git config core.hooksPath <v>`), which skips the pre-commit gate the same way; `git push
+  --all|--branches|--mirror` while a protected branch exists locally (a push to it); `git branch -D`; `git reset --hard`; `rm -r` on `.`,
   `~`, `*`, the project root, `.git`, a path holding tracked files (`git ls-files`) or an absolute path outside temp
   dirs and repositories (an untracked path or a temp dir passes); `git clean -f`; `git stash drop|clear`;
   `git checkout [<ref>] -- <p>` / `git checkout .` / `git restore <p>` when `<p>` has uncommitted changes
@@ -48,7 +50,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _config import is_code, is_test, load, relative, root  # noqa: E402
+from _config import is_code, is_test, load, relative, root, test_paths  # noqa: E402
 from _harness import command, guarded, read, respond, role  # noqa: E402
 from _profile import blocks, later_note, read_profile  # noqa: E402
 
@@ -501,6 +503,39 @@ MERGE = "merging is a human decision, never the agent's."
 ALIAS = ("an alias for push, merge, pull, reset, branch or clean hides the command from this guard; run the command "
          "itself, so the guard can read it.")
 NO_VERIFY = "--no-verify skips the git hooks (the pre-commit gate, provenance trailers); fix what they report instead."
+HOOKS_PATH = ("moving core.hooksPath (`git -c core.hooksPath=…`, `git config core.hooksPath …`) skips the git hooks "
+              "`make install-hooks` put in place (the pre-commit plan gate, provenance trailers), like --no-verify; fix "
+              "what they report instead.")
+HOOK_RUNNERS = {"commit", "push", "merge", "am", "rebase", "cherry-pick", "revert", "pull"}
+CONFIG_VALUED = {"-f", "--file", "--blob", "--type", "--default", "--comment", "--value"}
+CONFIG_WRITES = {"--unset", "--unset-all", "--replace-all", "--add"}
+
+
+def _env_hooks_path(env):
+    """The command's own env sets core.hooksPath (GIT_CONFIG_KEY_<n> or GIT_CONFIG_PARAMETERS): the same as `-c`."""
+    for k, v in (env or {}).items():
+        if k.startswith("GIT_CONFIG_KEY_") and (v or "").strip().lower() == "core.hookspath":
+            return True
+        if k == "GIT_CONFIG_PARAMETERS" and "core.hookspath" in (v or "").lower():
+            return True
+    return False
+
+
+def _config_sets_hooks_path(rest):
+    """`git config [scope] core.hooksPath <value>`, `--unset`/`--add`/`--replace-all` on it, or git 2.46's
+    `git config set|unset core.hooksPath`: a write. Reading it (`git config core.hooksPath`, `--get`) passes. C-35,
+    2026-12-21: the pre-commit gate lives under `git rev-parse --git-path hooks`, which follows core.hooksPath, so
+    pointing it elsewhere switches the gate off as surely as --no-verify. Not seen: `git config --edit` and a direct
+    edit of .git/config (the CI gate, harness-gates.py, is the net there)."""
+    pos = _positional(rest, CONFIG_VALUED)
+    keys = [j for j, w in enumerate(pos) if w.lower() == "core.hookspath"]
+    if not keys:
+        return False
+    if any(w in CONFIG_WRITES for w in rest) or any(w in ("set", "unset") for w in pos[:keys[0]]):
+        return True
+    return len(pos) > keys[0] + 1  # a value after the key
+
+
 MERGE_URL = re.compile(r"/pulls/\S*/merge\b|/merges\b")
 GRAPHQL_MERGE = re.compile(r"\b(?:mergePullRequest|enablePullRequestAutoMerge)\b")
 ALIAS_DANGER = {"push", "merge", "pull", "reset", "branch", "clean"}
@@ -581,7 +616,7 @@ def _crosses(rel, cfg, who):
     holds such paths counts too (`git checkout <ref> -- .`)."""
     if rel is None or who not in ("tester", "implementer"):
         return False
-    pats = cfg.get("tests") if who == "implementer" else cfg.get("code")
+    pats = test_paths(cfg) if who == "implementer" else cfg.get("code")
     rel = rel.rstrip("/")
     if rel in ("", "."):
         return bool(pats)
@@ -843,6 +878,9 @@ def _git_rules(words, env, state, ctx, add):
     if i >= len(words):
         return
     sub, rest = words[i], words[i + 1:]
+    if sub in HOOK_RUNNERS and (any(c.partition("=")[0].strip().lower() == "core.hookspath" for c in configs)
+                                or _env_hooks_path(env)):
+        add(False, HOOKS_PATH)
 
     if sub == "push":
         pos = _positional(rest, PUSH_VALUED)
@@ -851,6 +889,17 @@ def _git_rules(words, env, state, ctx, add):
             add(False, FORCE)
         if "--no-verify" in rest:
             add(False, NO_VERIFY)
+        if any(w in ("--all", "--branches", "--mirror") for w in rest):
+            local_branches = _git(extra + ["for-each-ref", "--format=%(refname:short)", "refs/heads/"], where, genv) \
+                if where or genv else None
+            hit = None if local_branches is None else next(
+                (b for b in local_branches.split() if any(b == n or b.startswith(n + "/") for n in ctx["protected"])), "")
+            if hit is None:
+                add(False, "cannot read this checkout's local branches, so `git push --all|--branches|--mirror` may push a "
+                           "protected one. " + PROTECTED)
+            elif hit:
+                add(False, f"`git push --all|--branches|--mirror` pushes every local branch, {hit} (protected) included. "
+                           + PROTECTED)
         for p in pos:
             spec = p.lstrip("+")
             dst = spec.split(":", 1)[1] if ":" in spec else spec
@@ -876,6 +925,8 @@ def _git_rules(words, env, state, ctx, add):
             if w.lower().startswith("alias.") and j + 1 < len(rest) and _alias_hides(rest[j + 1]):
                 add(False, ALIAS)
                 break
+        if _config_sets_hooks_path(rest):
+            add(False, HOOKS_PATH)
     elif sub == "branch":
         if any(w == "-D" or re.match(r"^-[a-zA-Z]*D[a-zA-Z]*$", w) for w in rest) or \
                 (any(w in ("-d", "--delete") for w in rest) and any(w in ("-f", "--force") for w in rest)):

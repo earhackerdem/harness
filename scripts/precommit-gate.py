@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""The plan gate at commit time: what the git `pre-commit` hook (`make install-hooks`) runs.
+
+Why (C-35, 2026-12-21): gate-plan.py only sees the Edit/Write tools. In the adversarial audit the agent wrote `code`
+through Bash (heredoc, sed, python -c) and nothing stopped it; git sees every path, whoever wrote it. So when a commit
+stages `code` paths (harness.json → code, minus exempt) and gate-plan's rule does not hold (a valid .epe/active, its
+plan with `Status: APPROVED`, and the approvals ledger's record of the person's "plan approved" or a fresh
+delegation: `_approvals.plan_approved`, the same function, never a copy):
+  supervised  → exit 1 with the reason on stderr (git refuses the commit);
+  autonomous  → exit 0 with a warning on stderr.
+No `code` staged → silent exit 0. The profile is HARNESS_PROFILE, else .claude/profile.env (supervised without it);
+there is no session here, so no snapshot: the files are read. An internal error never blocks a commit: exit 0 with
+one stderr line saying the commit was NOT checked (the CI gate, harness-gates.py, is the net behind it).
+Usage (cwd = the worktree's top level, as git runs hooks): python3 scripts/precommit-gate.py
+"""
+import os
+import subprocess
+import sys
+
+HOOKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude", "hooks")
+
+
+def staged_paths(cwd):
+    """Paths the commit adds, modifies or deletes (renames as delete + add), relative to the top level."""
+    p = subprocess.run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=cwd,
+                       capture_output=True, text=True, timeout=10)
+    if p.returncode != 0:
+        raise RuntimeError("git diff --cached failed: " + p.stderr.strip()[:200])
+    return [x for x in p.stdout.split("\0") if x]
+
+
+def main():
+    sys.path.insert(0, HOOKS)
+    import _approvals
+    import _config
+    import _profile
+    cwd = _approvals.toplevel(os.getcwd()) or os.getcwd()
+    cfg = _config.load(cwd)
+    paths = staged_paths(cwd)
+    if cfg.get("_broken"):  # gate-plan's rule: without a readable harness.json, anything outside exempt/harness may be code
+        code = [x for x in paths if not _config.is_exempt(x, cfg) and not _config.is_harness(x)]
+        detail = "harness.json does not parse, so the harness cannot tell which staged paths are code"
+        ok = not code
+    else:
+        code = [x for x in paths if _config.is_code(x, cfg)]
+        if not code:
+            return 0
+        ok, detail = _approvals.plan_approved([cwd, _config.root(cwd)], cfg, cwd)
+    if ok:
+        return 0
+    shown = ", ".join(code[:3]) + (f" and {len(code) - 3} more" if len(code) > 3 else "")
+    msg = (f"pre-commit (harness plan gate): this commit stages code ({shown}) but {detail}.\n"
+           "Cycle order: /epe-1-explore → /epe-2-plan (the person writes \"plan approved\" in their own prompt) → "
+           "/epe-3-execute. The gate reads git, so what the shell wrote is judged too (C-35).")
+    if _profile.blocks(_profile.read_profile(cwd).get("PROFILE")):
+        print("BLOCKED (supervised profile). " + msg, file=sys.stderr)
+        return 1
+    print("Warning (autonomous profile): " + msg, file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        rc = main()
+    except Exception as e:  # never break a commit on our own bug: say so instead
+        print(f"pre-commit (harness plan gate) crashed ({type(e).__name__}: {e}): this commit was NOT checked.",
+              file=sys.stderr)
+        rc = 0
+    sys.exit(rc)

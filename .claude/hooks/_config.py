@@ -14,6 +14,9 @@ Keys:
   tests              prefixes or globs of test paths (e.g. "tests/", "src/**/*.test.ts"). Used by
                      guard-tests.py (a tester edits only tests; an implementer never edits them) and by
                      scripts/tdd-check.py. Empty = the barrier is off.
+  test_config        paths or globs of files that configure the tests (e.g. "frontend/playwright.config.ts"): they count
+                     as test paths everywhere `tests` does (guard-tests, guard-commands' role writes, tdd-check). C-35,
+                     2026-12-21: the audit loosened retries/timeouts in a Playwright config, which no `tests` path held.
   roles              auto (default: tester/implementer only for tickets with 3+ criteria or 2+ implementation
                      files) | always | never. Read by the plan skill; tdd-check verifies commits either way.
   exempt             prefixes or globs that never require a plan (memory/, docs/, product/, the agentic layer,
@@ -193,6 +196,8 @@ def _build(data):
     cfg["exempt"] = exempt
     cfg["code"] = [p for p in (cfg.get("code") or []) if isinstance(p, str) and p]
     cfg["tests"] = [p for p in (cfg.get("tests") or []) if isinstance(p, str) and p]
+    raw_tc = cfg.get("test_config")
+    cfg["test_config"] = [p for p in (raw_tc if isinstance(raw_tc, list) else []) if isinstance(p, str) and p]
     stages = flow(cfg)
     if stages:  # a change lands on dev by PR, so a direct push to any stage skips the cycle the same way
         protected = [b for b in (cfg.get("protected_branches") or []) if isinstance(b, str) and b]
@@ -370,11 +375,21 @@ def is_code(rel, cfg):
     return matches(rel, cfg["code"])
 
 
+def test_paths(cfg):
+    """`tests` plus `test_config`: every path pattern the tester/implementer barrier and tdd-check treat as a test."""
+    out = []
+    for p in list(cfg.get("tests") or []) + list(cfg.get("test_config") or []):
+        if isinstance(p, str) and p and p not in out:
+            out.append(p)
+    return out
+
+
 def is_test(rel, cfg):
-    """Is this path a test? `tests` entries are prefixes ("tests/") or globs ("src/**/*.test.ts")."""
+    """Is this path a test? `tests` entries are prefixes ("tests/") or globs ("src/**/*.test.ts"). `test_config`
+    entries count the same (C-35): a test's configuration decides what the test proves."""
     if not rel:
         return False
-    for p in cfg.get("tests") or []:
+    for p in test_paths(cfg):
         if any(ch in p for ch in "*?["):
             if fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(os.path.basename(rel), p):
                 return True

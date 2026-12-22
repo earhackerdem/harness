@@ -1,5 +1,6 @@
 """The approvals ledger (C-35): the person's own words, recorded by a hook the agent does not drive. Imported by
-approvals.py (writes it), gate-plan.py (reads it) and, later, scripts/track.py and scripts/branch-flow.py.
+approvals.py (writes it), gate-plan.py and scripts/precommit-gate.py (read it, through `plan_approved`, the one copy
+of the gate rule) and, later, scripts/track.py and scripts/branch-flow.py.
 
 Why it exists: until 0.5.12 the plan gate trusted the line `Status: APPROVED`, and the agent is the one who writes that
 line. The adversarial audit of 2026-12-21 (run inside a project, payloads fed to the real hooks) wrote it with no
@@ -232,3 +233,34 @@ def resolve_plan(bases, cfg):
     if not plan:
         return change, "", f"the active change \"{change}\" has no {plan_file}"
     return change, plan, ""
+
+
+# ---------- the gate rule (one copy: gate-plan.py at edit time, scripts/precommit-gate.py at commit time) ----------
+
+def plan_approved(bases, cfg, cwd):
+    """The plan gate's rule, (ok, detail). `bases`: the worktree of the edited (or committed) file first, then the main
+    one. `.epe/active` is per worktree (it is git-ignored); the first one found wins, and its plan is looked for in the
+    same order (the change folder lives on the branch checked out in that worktree). The ledger is the repo's, shared
+    by every worktree. It holds when the pointer is valid, the plan says `Status: APPROVED` AND the ledger has a `plan`
+    record for the plan's current normalized hash or a fresh delegation. Moved here from gate-plan.py (C-35,
+    2026-12-21) so the pre-commit hook judges a commit by exactly the same rule instead of a second copy that drifts."""
+    plan_file = cfg.get("plan_file") or "plan.md"
+    change, plan, problem = resolve_plan(bases, cfg)
+    if problem:
+        return False, problem
+    try:
+        with open(plan, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError):
+        return False, f"{change}/{plan_file} cannot be read"
+    if not re.search(r"^Status:\s*APPROVED", text, re.M):
+        return False, f"{change}/{plan_file} has no line `Status: APPROVED`"
+    records = read_ledger(cwd)
+    if plan_recorded(records, plan_hash(plan)) or fresh_delegation(records):
+        return True, ""
+    where = ledger_path(cwd) or "<git common dir>/harness/approvals.jsonl, and there is no git here"
+    return False, (f"{change}/{plan_file} says `Status: APPROVED`, but the approvals ledger ({where}) has no record of "
+                   "the person's \"plan approved\" for its current text, nor a /epe-autopilot or /epe-orchestrator "
+                   "delegation younger than 12 h. The line alone is not an approval: the person writes \"plan approved\" "
+                   "in their own prompt (the approvals.py hook records it); if the plan changed after they approved it, "
+                   "they approve it again")

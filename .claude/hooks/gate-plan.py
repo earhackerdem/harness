@@ -28,37 +28,14 @@ The profile and harness.json come from the session snapshot when there is one (_
 """
 import json
 import os
-import re
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _approvals import fresh_delegation, ledger_path, plan_hash, plan_recorded, read_ledger, resolve_plan  # noqa: E402
+from _approvals import ledger_path, plan_approved  # noqa: E402  (the rule lives there, shared with the pre-commit)
 from _config import is_code, is_exempt, is_harness, load, relative, root, worktree  # noqa: E402
 from _harness import file_path, guarded, read, respond  # noqa: E402
 from _profile import blocks, later_note, read_profile  # noqa: E402
-
-
-def plan_approved(bases, cfg, cwd):
-    """`bases`: the worktree of the edited file first, then the main one. `.epe/active` is per worktree (it is
-    git-ignored); the first one found wins, and its plan is looked for in the same order (the change folder lives
-    on the branch checked out in the file's worktree). The ledger is the repo's, shared by every worktree.
-    Returns (ok, detail)."""
-    plan_file = cfg.get("plan_file") or "plan.md"
-    change, plan, problem = resolve_plan(bases, cfg)
-    if problem:
-        return False, problem
-    if not re.search(r"^Status:\s*APPROVED", open(plan, encoding="utf-8").read(), re.M):
-        return False, f"{change}/{plan_file} has no line `Status: APPROVED`"
-    records = read_ledger(cwd)
-    if plan_recorded(records, plan_hash(plan)) or fresh_delegation(records):
-        return True, ""
-    where = ledger_path(cwd) or "<git common dir>/harness/approvals.jsonl, and there is no git here"
-    return False, (f"{change}/{plan_file} says `Status: APPROVED`, but the approvals ledger ({where}) has no record of "
-                   "the person's \"plan approved\" for its current text, nor a /epe-autopilot or /epe-orchestrator "
-                   "delegation younger than 12 h. The line alone is not an approval: the person writes \"plan approved\" "
-                   "in their own prompt (the approvals.py hook records it); if the plan changed after they approved it, "
-                   "they approve it again")
 
 
 def is_ledger(fp, cwd):

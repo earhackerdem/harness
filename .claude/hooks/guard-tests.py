@@ -14,12 +14,14 @@ environment (other harnesses, sequential sessions, `make hook-test`). PROFILE=su
 Memory, docs and the agentic layer (`exempt`) are never blocked. Exit is always 0; the block travels in the JSON.
 Session snapshot and loud failure (C-35, 2026-12-21): `tests` emptied mid-session does not lift the barrier (the
 union with what SessionStart read), the profile is the one read at SessionStart, and a crash warns «NOT checked».
+`test_config` (C-35, 2026-12-21) counts as `tests` here: an implementer loosening a Playwright config's retries changes
+what the red proves as surely as editing the test.
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _config import is_code, is_exempt, is_test, load, relative  # noqa: E402
+from _config import is_code, is_exempt, is_test, load, relative, test_paths  # noqa: E402
 from _harness import file_path, guarded, read, respond, role  # noqa: E402
 from _profile import blocks, later_note, read_profile  # noqa: E402
 
@@ -43,7 +45,7 @@ def verdict(rel, cfg, who):
             return ""
         return (f"browser-runner only runs written steps and reports; it writes under <change>/validation/ only, not "
                 f"{rel}. A fix, a verdict or a change to validation.md is the main session's.")
-    if who not in ROLES or not cfg.get("tests") or not rel or is_exempt(rel, cfg):
+    if who not in ROLES or not test_paths(cfg) or not rel or is_exempt(rel, cfg):
         return ""
     test = is_test(rel, cfg)
     if who == "implementer" and test:
