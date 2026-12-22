@@ -20,7 +20,10 @@ become the red the diff is measured from; and a `test:` commit could carry imple
   - a `test:` commit that touches `code` that is not a test path fails;
   - a `test:` commit after the first implementation commit (any other commit touching `code`) that modifies or deletes
     a test path present before it fails, unless --evidence (default `<.epe/active>/evidence.md`) cites that commit's
-    short sha (7+ hex chars): a wrong red can be fixed, out loud, never in silence. Adding a new test file passes.
+    short sha (7+ hex chars): a wrong red can be fixed, out loud, never in silence. Adding a new test file passes;
+  - after the first `test:` commit, a commit that is NOT a `test:` commit (the branch's own, merges aside) and modifies
+    or deletes a test path fails under the same citation rule: otherwise an implementation commit could edit a test and
+    a later `test:` commit that only adds a file would become the red the diff is measured from (C-35, 2026-12-22).
 Exit 0 clean · 1 failure (no red commit, tests changed after it, fewer reds than groups, a test: commit carrying code,
 an unexplained post-implementation test change) · 2 not a git repo. Usage:
   python3 scripts/tdd-check.py [--since REF] [--tests PATH ...] [--tasks FILE] [--evidence FILE] [--root DIR]
@@ -108,12 +111,28 @@ def history_problems(root, rng, cfg, test_pats, evidence):
         return _config.is_test(path, tcfg)
 
     _, log = git(root, "log", "--reverse", "--format=%H %s", rng)
+    # the branch's own non-merge commits: a merge (main into the branch, GitHub's PR merge) diffs against its first
+    # parent and would show other people's test edits as if this branch made them
+    _, own = git(root, "log", "--first-parent", "--no-merges", "--format=%H", rng)
+    own = set(own.split())
     cites = cited_shas(evidence) if evidence else set()
-    problems, impl_seen = [], ""
+    problems, impl_seen, red_seen = [], "", ""
     for line in log.splitlines():
         sha, _, subject = line.partition(" ")
         rows = commit_changes(root, sha)
+        if red_seen and not subject.startswith("test") and sha in own:
+            # C-35 extra (2026-12-22): the implementer edits a test, then a later `test:` commit that only adds a file
+            # becomes the newest red and the diff from it is clean. Any non-test commit after the first red that
+            # modifies or deletes a test is the implementer touching the tests: refused unless cited, like below.
+            changed = [p for s, p in rows if s in ("M", "D", "T") and is_test(p)]
+            if changed and not any(sha.startswith(c) for c in cites):
+                where = evidence or "<.epe/active>/evidence.md (there is no active change)"
+                problems.append(
+                    f"the commit {sha[:8]} ({subject}) is not a `test:` commit but modifies or deletes test(s) after the "
+                    f"first red {red_seen[:8]}: {', '.join(changed[:5])}. Tests change only in the tester's `test:` "
+                    f"commits; if this one had to, cite {sha[:7]} in {where} with the reason.")
         if subject.startswith("test"):
+            red_seen = red_seen or sha
             carried = [p for _, p in rows if _config.is_code(p, cfg) and not is_test(p)]
             if carried:
                 problems.append(f"the `test:` commit {sha[:8]} ({subject}) also touches implementation: "
