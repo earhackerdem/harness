@@ -14,6 +14,9 @@ branch the command runs on (C-22); merging main INTO your own branch passes.
 Inside a tester/implementer role (agent_type or HARNESS_ROLE) it also stops shell writes into `code` or
 `tests` paths (`>`, `>>`, `tee`, `sed -i`, `cp`, `mv`): the barrier (guard-tests) only sees Edit/Write, so a
 heredoc into src/ would cross it unseen (measured in the lab, 2026-10-08). Write with Edit/Write instead.
+Session snapshot and loud failure (C-35, 2026-12-21): the profile is the one read at SessionStart, and
+`protected_branches` / `blocked_commands` emptied mid-session keep what SessionStart read (_config.load); a crash
+warns «guard-commands crashed (…): this call was NOT checked» instead of passing in silence.
 """
 import os
 import re
@@ -21,8 +24,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _config import is_code, is_test, load, relative  # noqa: E402
-from _harness import command, read, respond, role  # noqa: E402
-from _profile import blocks, read_profile  # noqa: E402
+from _harness import command, guarded, read, respond, role  # noqa: E402
+from _profile import blocks, later_note, read_profile  # noqa: E402
 
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\1\s*$", re.S | re.M)
 SEPARATORS = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
@@ -497,15 +500,15 @@ def main():
     wait = unwatched_wait(cmd, ev)
     if wait:  # both profiles: not an irreversible act, a wait that never wakes; the fix is one parameter
         return respond(ev, "block", f"BLOCKED: {wait}")
-    cfg = load(ev["cwd"])
-    level, text = evaluate(cmd, read_profile(ev["cwd"]).get("PROFILE"), cfg, ev["cwd"], role(ev))
+    cfg = load(ev["cwd"], ev["sid"])
+    p = read_profile(ev["cwd"], ev["sid"])
+    level, text = evaluate(cmd, p.get("PROFILE"), cfg, ev["cwd"], role(ev))
     if not level:
         return 0
-    return respond(ev, level, text)
+    if cfg.get("_note"):
+        text += "\n" + cfg["_note"]
+    return respond(ev, level, text + later_note(p))
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except Exception:
-        sys.exit(0)
+    sys.exit(guarded(main, "guard-commands"))

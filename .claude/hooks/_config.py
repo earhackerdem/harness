@@ -37,10 +37,12 @@ Keys:
 """
 import fnmatch
 import functools
+import hashlib
 import json
 import os
 import re
 import subprocess
+import tempfile
 
 HARNESS = (".claude/", ".agents/", "scripts/", ".github/", ".cursor/")
 HARNESS_FILES = ("Makefile", "harness.json", "AGENTS.md", "CLAUDE.md")
@@ -77,16 +79,113 @@ def root(cwd):
     return cwd
 
 
-def load(cwd):
-    cfg = dict(DEFAULTS)
-    path = os.path.join(root(cwd), "harness.json")
+def read_raw(top):
+    """(data, broken) for `<top>/harness.json`: data is the parsed object ({} when the file is absent); broken is True
+    when the file exists but is not a JSON object (then data is {})."""
+    path = os.path.join(top, "harness.json")
+    if not os.path.isfile(path):
+        return {}, False
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict):
-            cfg.update({k: v for k, v in data.items() if v is not None})
     except Exception:
-        pass
+        return {}, True
+    return (data, False) if isinstance(data, dict) else ({}, True)
+
+
+# ---------- session snapshot (C-35) ----------
+# Why: in the adversarial audit of 2026-12-21 the agent flipped .claude/profile.env to autonomous, and narrowed
+# harness.json, in the middle of a session, and every hook after that obeyed the new files. profile.py writes this
+# snapshot at SessionStart (the profile.env profile and the raw harness.json); the hooks of the same session then keep
+# that profile and can only get stricter: the union for the lists that gate, the intersection for `exempt`. Same
+# per-session temp-file pattern as guard-git-add's snapshot. Without a snapshot for the session, nothing changes.
+UNION = ("code", "tests", "test_config", "protected_branches", "blocked_commands")
+
+
+def snapshot_path(sid):
+    key = hashlib.sha1((sid or "nosession").encode()).hexdigest()[:16]
+    return os.path.join(tempfile.gettempdir(), f"harness-session-{key}.json")
+
+
+def read_snapshot(sid, top):
+    """The SessionStart snapshot of session `sid` for the project at `top`; None when there is none (no sid, no file,
+    another project's, unreadable)."""
+    if not sid or sid == "nosession":
+        return None
+    try:
+        with open(snapshot_path(sid), encoding="utf-8") as f:
+            snap = json.load(f)
+    except Exception:
+        return None
+    if not isinstance(snap, dict) or os.path.realpath(snap.get("root") or "") != os.path.realpath(top):
+        return None
+    return snap
+
+
+def write_snapshot(sid, cwd, profile):
+    """profile.py at SessionStart: the profile read from profile.env and the raw harness.json (None when it does not
+    parse). Returns the path, or '' when there is no session id or the write fails."""
+    if not sid or sid == "nosession":
+        return ""
+    top = root(cwd)
+    data, broken = read_raw(top)
+    snap = {"root": top, "profile": profile, "harness": None if broken else data}
+    path = snapshot_path(sid)
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(snap, f)
+        os.replace(tmp, path)
+        return path
+    except Exception:
+        return ""
+
+
+def _list(v):
+    return list(v) if isinstance(v, list) else []
+
+
+def _union(a, b):
+    out, seen = [], set()
+    for x in _list(a) + _list(b):
+        k = json.dumps(x, sort_keys=True)
+        if k not in seen:
+            seen.add(k)
+            out.append(x)
+    return out
+
+
+def load(cwd, sid=None):
+    """The effective configuration. With `sid` and a SessionStart snapshot for it (C-35): the current harness.json
+    merged with the snapshot so it can only get stricter, or the snapshot alone when the file stops parsing. Keys the
+    hooks read, besides harness.json's: `_broken` (harness.json does not parse and there is no snapshot to fall back
+    on) and `_note` (a line the hooks add to what they say)."""
+    top = root(cwd)
+    data, broken = read_raw(top)
+    snap = read_snapshot(sid, top)
+    start = snap.get("harness") if snap else None
+    if not isinstance(start, dict):
+        cfg = _build(data)
+        cfg["_broken"], cfg["_note"] = broken, ""
+        return cfg
+    if broken:
+        cfg = _build(start)
+        cfg["_broken"] = False
+        cfg["_note"] = ("harness.json does not parse: this session uses the copy read at SessionStart. "
+                        "Fix the file; until then nothing it says loosens a guard.")
+        return cfg
+    now, then = _build(data), _build(start)
+    cfg = dict(now)
+    for k in UNION:
+        cfg[k] = _union(then.get(k), now.get(k))
+    cfg["exempt"] = [e for e in now["exempt"] if e in then["exempt"]]
+    cfg["_broken"], cfg["_note"] = False, ""
+    return cfg
+
+
+def _build(data):
+    cfg = dict(DEFAULTS)
+    cfg.update({k: v for k, v in (data or {}).items() if v is not None})
     changes = (cfg.get("changes_dir") or "changes").strip("/") + "/"
     exempt = list(cfg.get("exempt") or [])
     if changes not in exempt:

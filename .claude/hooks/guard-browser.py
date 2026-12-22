@@ -8,7 +8,8 @@ Allowed: file:// (local files, e.g. the prototypes), localhost, 127.0.0.1, [::1]
 ".example.com" for a domain and its subdomains, e.g. a staging host). "back"/"forward" pass. In browser_batch every
 navigate item is checked. It blocks in BOTH profiles: an allowed tool plus a warning would be no gate at all.
 Known limit: it sees URLs typed into navigate, not a link clicked on an allowed page nor `location` set from
-javascript_tool. Exit 0 on error (never breaks the flow).
+javascript_tool. Exit 0 on error (never breaks the flow), with a WARN «guard-browser crashed (…): this call was NOT
+checked» since C-35 (2026-12-21), so a crash no longer looks like an allowed call.
 """
 import os
 import sys
@@ -16,7 +17,7 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _config import load  # noqa: E402
-from _harness import read, respond  # noqa: E402
+from _harness import guarded, read, respond  # noqa: E402
 
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 LOCAL_SUFFIXES = (".localhost", ".test")
@@ -66,7 +67,7 @@ def main():
     ev = read()
     if not ev or "claude-in-chrome" not in ev["tool"]:
         return 0
-    extra = load(ev["cwd"]).get("browser_hosts") or []
+    extra = load(ev["cwd"], ev["sid"]).get("browser_hosts") or []
     blocked = [u for u in urls(ev) if not allowed(u, extra)]
     if not blocked:
         return 0
@@ -78,7 +79,4 @@ def main():
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except Exception:
-        sys.exit(0)
+    sys.exit(guarded(main, "guard-browser"))
