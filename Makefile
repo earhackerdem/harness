@@ -114,8 +114,10 @@ mock-aprobar: ## Record a person's approval of a mock (they paste it in the chat
 inbox: ## The whole inbox in memory/inbox/ (the hook only shows 3)
 	@python3 scripts/inbox.py
 
-closed: ## The closed-verdicts index (memory/closed/) as one document, to paste literally into a review prompt
-	@python3 -c 'import sys; sys.path.insert(0, ".claude/hooks"); import _memory; print(_memory.render_closed("."), end="")'
+# FULL and BASE count only on make's command line (C-35): a BASE exported by the shell or CI would silently change which
+# verdicts are marked «new in this branch», and the index a review carries must be the one the person asked for.
+closed: ## The closed-verdicts index for a review prompt: one line per verdict (date · state · title · path). FULL=1: every verdict whole. BASE=<ref> (default origin/main, then main): this branch's own entries are marked not binding
+	@python3 -c 'import sys; sys.path.insert(0, ".claude/hooks"); import _memory; print(_memory.render_closed(".", full=sys.argv[1] not in ("", "0"), base=sys.argv[2] or None), end="")' "$(if $(filter command line,$(origin FULL)),$$FULL)" "$(if $(filter command line,$(origin BASE)),$$BASE)"
 
 changelog: ## Render CHANGELOG.md from changelog.d/ (newest first, then _legacy.md). On main or in a release PR, never in a change PR
 	@python3 -c 'import sys; sys.path.insert(0, ".claude/hooks"); import _memory; open("CHANGELOG.md", "w", encoding="utf-8").write(_memory.render_changelog("."))' && echo "CHANGELOG.md rendered from changelog.d/"

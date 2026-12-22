@@ -31,6 +31,8 @@ mkdir -p "$T/wt/.epe" "$T/wt/changes/c1" && printf 'changes/c1\n' > "$T/wt/.epe/
 printf 'Status: DRAFT\n' > "$T/wt/changes/c1/plan.md"
 gate "7 secondary worktree, own active change, plan DRAFT"      BLOCK "$T/wt/src/a.py"          "$T/main"
 printf 'Status: APPROVED\n' > "$T/wt/changes/c1/plan.md"
+# C-35: Status: APPROVED alone no longer opens the gate; a person's word in the approvals ledger does (here a delegation)
+mkdir -p "$T/main/.git/harness" && printf '{"kind":"delegation","skill":"epe-autopilot","ts":"%s","session":"c10"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$T/main/.git/harness/approvals.jsonl"
 gate "8 secondary worktree, own active change, plan APPROVED"   pass  "$T/wt/src/a.py"          "$T/main"
 gate "9 main worktree still blocked (its own .epe is absent)"   BLOCK "$T/main/src/a.py"        "$T/main"
 rm -rf "$T/wt/.epe" && mkdir -p "$T/main/.epe" && printf 'changes/c1\n' > "$T/main/.epe/active"

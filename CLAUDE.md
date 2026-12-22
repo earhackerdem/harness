@@ -13,14 +13,15 @@ substantive, name the assumption, verify it and offer an alternative. It's the r
 ## Active hooks (`.claude/settings.json`)
 | Event | Hook | What it does |
 |---|---|---|
-| SessionStart | `profile.py` | who you work with and their PROFILE (supervised blocks / autonomous warns); the project's lane (`harness.json → track`): what it defers and the MVP gate |
+| SessionStart | `profile.py` | who you work with and their PROFILE (supervised blocks / autonomous warns); the project's lane (`harness.json → track`): what it defers and the MVP gate; takes the session snapshot: the profile is frozen for the session and `harness.json` can only get stricter until the next one (C-35) |
 | SessionStart | `session-guard.py` | branch, live/zombie worktrees, dirty tree from someone else (snapshot for `guard-git-add`) |
 | SessionStart | `inbox.py` | up to 3 open items from `memory/inbox/` |
 | SessionStart | `memory-compaction.py notify` | unswept compactions (`/epe-memory`); from 3 compactions in THIS session (by `session_id`), a line asking you to tell the person `/epe-memory` then `/clear` at the end of the step |
+| UserPromptSubmit | `approvals.py` | the person's own words, in `<git common dir>/harness/approvals.jsonl` (local, never committed): «plan approved» with the plan's hash, `/epe-autopilot` · `/epe-orchestrator` as a 12 h delegation, statements naming an approver; only in an attended session (`claude -p` records nothing) (C-35) |
 | UserPromptSubmit | `skill-nudge.py` | suggests the skill for the topic (`harness.json` → `skill_hints`), once per session |
-| PreToolUse Bash | `guard-commands.py` | push to protected branches, force, `gh pr merge`, a `git merge`/`pull` that would merge onto a protected or stage branch (main into your own branch passes), reset --hard, rm -rf, plus `blocked_commands`; in both profiles, work left running past the command (`&` not waited for, `nohup`, `disown`, `setsid`) without `run_in_background` |
+| PreToolUse Bash | `guard-commands.py` | push to protected branches, force, `gh pr merge`, a `git merge`/`pull` that would merge onto a protected or stage branch (main into your own branch passes), reset --hard, rm -rf, plus `blocked_commands` (strings or `{pattern, reason}`); since C-35 also a bare `git push` (or `--all`) on a protected branch, `--no-verify` and `core.hooksPath`, git aliases for push/merge/reset, GraphQL and curl merges, the same inside `python -c` / `node -e` / `sh -c` / `eval`, and `rm -rf` · `git clean` · `git restore` · `stash drop` when they would destroy tracked or uncommitted work; quoted text is data (a grep for «git push --force» passes); in both profiles, work left running past the command (`&` not waited for, `nohup`, `disown`, `setsid`) without `run_in_background`, and any write to `profile.env`, the Claude settings, the approvals ledger or the session snapshot |
 | PreToolUse Bash | `guard-git-add.py` | blocks `git add -A`/`commit -a` if you started with someone else's changes |
-| PreToolUse Edit/Write | `gate-plan.py` | editing `code` requires `.epe/active` + `plan.md` with `Status: APPROVED` |
+| PreToolUse Edit/Write | `gate-plan.py` | editing `code` requires `.epe/active` (inside the changes folder) + a plan with `Status: APPROVED` **whose hash the person approved in the ledger** (or a delegation younger than 12 h); in a project, harness-owned files (the manifest) are not edited in place; the ledger itself is never edited by a tool |
 | PreToolUse Edit/Write | `guard-tests.py` | inside a `tester` subagent, only `tests` paths; inside an `implementer`, never `tests`; inside `browser-runner`, only a change's `validation/` folder (role = `agent_type`, or `HARNESS_ROLE`) |
 | PreToolUse Agent | `guard-review-brief.py` | an adversarial-review subagent must carry the closed index (`make closed`) in its prompt |
 | PreToolUse Chrome | `guard-browser.py` | the browser tools are allowed without a prompt (exploratory pass), and navigation is fenced to local files (`file://`), localhost, `*.localhost`, `*.test` and `harness.json → browser_hosts`; blocks in both profiles |
@@ -30,7 +31,9 @@ substantive, name the assumption, verify it and offer an alternative. It's the r
 | SessionStart · UserPromptSubmit · PreToolUse Bash | `stamp.py` | writes `<git dir>/harness-stamp.json` with the model, effort, Claude Code version and entrypoint read from the session transcript (not self-reported); `stamp.py flow <name>` declares the flow. The git `commit-msg` hook (`make install-hooks`) turns it into trailers; `make provenance` reads them (C-26) |
 
 The same hooks run in VS Code (`.github/hooks/`) and, those with an event, in Cursor (`.cursor/hooks.json`);
-`_harness.py` adapts the format (docs/ides.md). On any error, hooks exit 0: they never break the flow.
+`_harness.py` adapts the format (docs/ides.md). On any error, hooks exit 0: they never break the flow, but a
+guard that crashes says so (`<hook> crashed (…): this call was NOT checked`) instead of letting the call through in
+silence (C-35).
 Documented escapes: `NO-CLOSED: <reason>` in the prompt of a subagent that isn't a review one.
 
 ## Known limit of the edit hooks
@@ -40,6 +43,14 @@ warnings). This isn't fixed by parsing the command (every unforeseen form would 
 and in those sessions the rule depends on you again. The exception is memory: the close reads git, not the tools, so a
 broken entry written by the shell is still caught at the close. If you're starting with this repo, start in the default mode or
 `acceptEdits`.
+
+Since C-35 the net for what the shell writes is git, not parsing: the `pre-commit` hook (`make install-hooks`) refuses
+a commit that stages `code` without an approved plan, and `.github/workflows/harness-gates.yml` re-runs `tdd-check`,
+`validation-check` and the harness-owned-files rule on every PR. `guard-commands` reads quote-aware words and the inline
+code of interpreters, so the common evasions (`python -c`, `$g push`, aliases, GraphQL merges) stop, but the shell is
+open-ended: what still passes is the same class as the declared limits in `memory/closed/`, and a determined agent can
+forge the ledger through the shell. That is a deliberate forgery the transcript shows, not a line in a plan. The
+server is the last word: `make doctor` warns while the default branch has no ruleset and prints the command to add one.
 
 ## Private memory vs repo memory
 Your private memory (`~/.claude/projects/<slug>/memory/`) keeps how to work with this repo and this person.

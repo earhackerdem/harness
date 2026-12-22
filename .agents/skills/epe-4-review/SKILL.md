@@ -23,9 +23,13 @@ DoD → finders (parallel, one lens each) → merge+dedupe → validators (paral
   before the first red)?
   journal? Each ✗ is a high-signal lead. Measured at origin: 14 of 21 findings fell on an unhonored DoD item.
 - Deterministic layer: project gates, lint, `git diff <base>...<branch> --stat`.
-- Run `make closed` (the index of `memory/closed/` as one document): **it is injected literally** into every finder
-  and validator (`guard-review-brief.py`
-  blocks a review subagent that does not carry it; escape: `NO-CLOSED: <reason>`).
+- Run `make closed`: the **headings index** of `memory/closed/` (one line per verdict: date · state · title · path)
+  travels by default in every finder and validator, and each one opens the entries its findings touch before
+  reporting against them (the same idea as D18's headings-first exploration). `make closed FULL=1` prints every verdict
+  whole, for when the person wants the whole document in the prompt. Entries marked «new in this branch: not binding
+  for this review» were written on the branch under review (`BASE=<ref>`, default origin/main then main): they are
+  the change's own claim and do not bind. `guard-review-brief.py` blocks a review subagent that carries neither form;
+  escape: `NO-CLOSED: <reason>`.
 
 ## 1. Brief (one file, travels literally in every prompt)
 Diff or file list; `story.md` (the criteria are the contract); `plan.md` (scope = scope-in/out); the output of `make closed`; the
@@ -77,7 +81,7 @@ commit as the journal entry.
 
 ## Definition of Done
 - [ ] /epe-3-execute DoD walked; deterministic layer run.
-- [ ] `make closed` traveled literally; brief saved and its path stated.
+- [ ] `make closed` (headings, or FULL=1) traveled as printed; brief saved and its path stated.
 - [ ] Lenses partitioned, finders in parallel, no author justifications.
 - [ ] Dedupe before validating; distinct validators, by reproduction, with a discard pile.
 - [ ] Convergence reported per file; delivery in two beats; nothing edited; explicit human gate.

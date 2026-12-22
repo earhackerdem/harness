@@ -23,6 +23,8 @@ import subprocess
 import sys
 import time
 
+CLEAN_ENV = ("CLAUDECODE", "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_ENTRYPOINT", "HARNESS_PROFILE", "HARNESS_ROLE",
+             "HARNESS_FAULT")
 USAGE = re.compile(r"\b(?:Usage|Uso):\s*(?:bash\s+)?(?:\S*/)?check\.sh\s+([<\[][^>\]]*[>\]])", re.I)
 
 
@@ -97,7 +99,11 @@ def main():
         target = os.path.join(root, ".claude", "hooks") if arg == "hooks" else root
         t0 = time.time()
         try:
-            r = subprocess.run(["bash", p, target], cwd=root, capture_output=True, text=True, errors="replace")
+            # C-35: a check is a fixture, not the session running it. Inside an agent CLAUDECODE=1 (and the attended /
+            # entrypoint vars) leak in and make track/promote/approvals behave as «run by an agent»; a person's terminal
+            # has none of them. Each check sets what its cases need.
+            env = {k: v for k, v in os.environ.items() if k not in CLEAN_ENV}
+            r = subprocess.run(["bash", p, target], cwd=root, capture_output=True, text=True, errors="replace", env=env)
             text, rc = r.stdout + r.stderr, r.returncode
         except OSError as e:
             text, rc = str(e), 127

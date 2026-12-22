@@ -6,6 +6,7 @@ Recognised input shapes (stdin JSON):
   - Cursor beforeShellExecution:            {"command", "cwd"}
   - Cursor afterFileEdit:                   {"file_path", "edits"}
 Output: each harness gets its own blocking JSON; exit is always 0 (the block travels in the JSON).
+`guarded(main, name)` wraps a guard so a crash warns instead of passing in silence (C-35).
 """
 import json
 import os
@@ -14,7 +15,44 @@ import sys
 EDIT_KEYS = {"file_path", "filePath", "path", "notebook_path"}
 
 
+_STATE = {"name": "", "ev": None}
+
+
+class InjectedFault(RuntimeError):
+    """Raised on purpose when HARNESS_FAULT names the running hook: how a check proves the loud failure."""
+
+
 def read():
+    ev = _parse()
+    _STATE["ev"] = ev
+    if ev and _STATE["name"] and (os.environ.get("HARNESS_FAULT") or "").strip() == _STATE["name"]:
+        raise InjectedFault(f"HARNESS_FAULT={_STATE['name']}")
+    return ev
+
+
+def guarded(main, name):
+    """Runs a PreToolUse guard's `main` and returns its exit code. On an exception the call still proceeds (a hook
+    never breaks the flow) but no longer in silence: a WARN «<name> crashed (<type>): this call was NOT checked».
+    Why (C-35, 2026-12-21): every guard ended in `except Exception: sys.exit(0)`, so a crash looked exactly like
+    «checked, allowed». Unreadable stdin is not a crash: read() returns None and the guard exits 0 quietly, as before.
+    HARNESS_FAULT=<name> raises inside read(), once the payload parsed, so a check can prove the warning shows."""
+    _STATE["name"] = name
+    try:
+        return main() or 0
+    except SystemExit:
+        raise
+    except Exception as e:
+        try:
+            ev = _STATE["ev"] or {"harness": "claude"}
+            respond(ev, "warn", f"⚠️ {name} crashed ({type(e).__name__}): this call was NOT checked. The guard let it "
+                                f"through so the flow does not break; check by hand what it would have stopped, and "
+                                f"report the crash ({e!s:.200}).")
+        except Exception:
+            pass
+        return 0
+
+
+def _parse():
     try:
         data = json.load(sys.stdin)
     except Exception:

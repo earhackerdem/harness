@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # make install-hooks — installs the local git hooks:
 #   commit-msg  always: appends the provenance trailers (C-26). Never blocks a commit.
+#   pre-commit  unless a foreign one is there: the plan gate on staged `code` (scripts/precommit-gate.py, C-35).
 #   pre-push    only when the project has a prek config (prek.toml or .pre-commit-config.yaml): prek over the diff vs the base branch.
 #               Without a config the gate cannot run and would fail EVERY push (measured 2026-11-06), so it is not installed, and a
 #               pre-push this script installed earlier is removed (C-27). A pre-push someone else wrote is never touched.
@@ -19,6 +20,25 @@ exit 0
 EOF
 chmod +x "$HOOKS/commit-msg"
 echo "✓ commit-msg hook installed: every commit gets its provenance trailers (make provenance reads them)"
+
+# pre-commit (C-35, 2026-12-21): the plan gate at commit time. gate-plan.py only sees Edit/Write; git sees whatever the
+# shell wrote. Ours (marked) is rewritten on every run; a pre-commit someone else wrote (prek, husky…) is never touched.
+if [ -f "$HOOKS/pre-commit" ] && ! grep -qF "$MARK" "$HOOKS/pre-commit"; then
+  echo "· a pre-commit hook not installed by 'make install-hooks' is already there: left as is, so the plan gate is not"
+  echo "  installed. To get it, call 'python3 scripts/precommit-gate.py' from that hook (exit 1 refuses the commit)."
+else
+  cat > "$HOOKS/pre-commit" <<EOF
+#!/usr/bin/env bash
+# $MARK (C-35). The plan gate at commit time: staged code without an approved plan (gate-plan's rule) is refused
+# under the supervised profile and warned under autonomous. Never blocks without code staged, nor on its own error.
+[ -f scripts/precommit-gate.py ] && command -v python3 >/dev/null 2>&1 || exit 0
+python3 scripts/precommit-gate.py
+[ \$? -eq 1 ] && exit 1
+exit 0
+EOF
+  chmod +x "$HOOKS/pre-commit"
+  echo "✓ pre-commit hook installed: staged code needs an approved plan (refused under supervised, warned under autonomous)"
+fi
 
 if [ -f "$ROOT/prek.toml" ] || [ -f "$ROOT/.pre-commit-config.yaml" ]; then
   BASE="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || true)"

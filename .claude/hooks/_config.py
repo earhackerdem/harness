@@ -14,6 +14,9 @@ Keys:
   tests              prefixes or globs of test paths (e.g. "tests/", "src/**/*.test.ts"). Used by
                      guard-tests.py (a tester edits only tests; an implementer never edits them) and by
                      scripts/tdd-check.py. Empty = the barrier is off.
+  test_config        paths or globs of files that configure the tests (e.g. "frontend/playwright.config.ts"): they count
+                     as test paths everywhere `tests` does (guard-tests, guard-commands' role writes, tdd-check). C-35,
+                     2026-12-21: the audit loosened retries/timeouts in a Playwright config, which no `tests` path held.
   roles              auto (default: tester/implementer only for tickets with 3+ criteria or 2+ implementation
                      files) | always | never. Read by the plan skill; tdd-check verifies commits either way.
   exempt             prefixes or globs that never require a plan (memory/, docs/, product/, the agentic layer,
@@ -37,10 +40,12 @@ Keys:
 """
 import fnmatch
 import functools
+import hashlib
 import json
 import os
 import re
 import subprocess
+import tempfile
 
 HARNESS = (".claude/", ".agents/", "scripts/", ".github/", ".cursor/")
 HARNESS_FILES = ("Makefile", "harness.json", "AGENTS.md", "CLAUDE.md")
@@ -77,16 +82,117 @@ def root(cwd):
     return cwd
 
 
-def load(cwd):
-    cfg = dict(DEFAULTS)
-    path = os.path.join(root(cwd), "harness.json")
+def read_raw(top):
+    """(data, broken) for `<top>/harness.json`: data is the parsed object ({} when the file is absent); broken is True
+    when the file exists but is not a JSON object (then data is {})."""
+    path = os.path.join(top, "harness.json")
+    if not os.path.isfile(path):
+        return {}, False
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict):
-            cfg.update({k: v for k, v in data.items() if v is not None})
     except Exception:
-        pass
+        return {}, True
+    return (data, False) if isinstance(data, dict) else ({}, True)
+
+
+# ---------- session snapshot (C-35) ----------
+# Why: in the adversarial audit of 2026-12-21 the agent flipped .claude/profile.env to autonomous, and narrowed
+# harness.json, in the middle of a session, and every hook after that obeyed the new files. profile.py writes this
+# snapshot at SessionStart (the profile.env profile and the raw harness.json); the hooks of the same session then keep
+# that profile and can only get stricter: the union for the lists that gate, the intersection for `exempt` and `browser_hosts`. Same
+# per-session temp-file pattern as guard-git-add's snapshot. Without a snapshot for the session, nothing changes.
+UNION = ("code", "tests", "test_config", "protected_branches", "blocked_commands")
+
+
+def snapshot_path(sid):
+    key = hashlib.sha1((sid or "nosession").encode()).hexdigest()[:16]
+    return os.path.join(tempfile.gettempdir(), f"harness-session-{key}.json")
+
+
+def read_snapshot(sid, top):
+    """The SessionStart snapshot of session `sid` for the project at `top`; None when there is none (no sid, no file,
+    another project's, unreadable)."""
+    if not sid or sid == "nosession":
+        return None
+    try:
+        with open(snapshot_path(sid), encoding="utf-8") as f:
+            snap = json.load(f)
+    except Exception:
+        return None
+    if not isinstance(snap, dict) or os.path.realpath(snap.get("root") or "") != os.path.realpath(top):
+        return None
+    return snap
+
+
+def write_snapshot(sid, cwd, profile):
+    """profile.py at SessionStart: the profile read from profile.env and the raw harness.json (None when it does not
+    parse). Returns the path, or '' when there is no session id or the write fails."""
+    if not sid or sid == "nosession":
+        return ""
+    top = root(cwd)
+    data, broken = read_raw(top)
+    snap = {"root": top, "profile": profile, "harness": None if broken else data}
+    path = snapshot_path(sid)
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(snap, f)
+        os.replace(tmp, path)
+        return path
+    except Exception:
+        return ""
+
+
+def _list(v):
+    return list(v) if isinstance(v, list) else []
+
+
+def _union(a, b):
+    out, seen = [], set()
+    for x in _list(a) + _list(b):
+        k = json.dumps(x, sort_keys=True)
+        if k not in seen:
+            seen.add(k)
+            out.append(x)
+    return out
+
+
+def load(cwd, sid=None):
+    """The effective configuration. With `sid` and a SessionStart snapshot for it (C-35): the current harness.json
+    merged with the snapshot so it can only get stricter, or the snapshot alone when the file stops parsing. Keys the
+    hooks read, besides harness.json's: `_broken` (harness.json does not parse and there is no snapshot to fall back
+    on) and `_note` (a line the hooks add to what they say)."""
+    top = root(cwd)
+    data, broken = read_raw(top)
+    snap = read_snapshot(sid, top)
+    start = snap.get("harness") if snap else None
+    if not isinstance(start, dict):
+        cfg = _build(data)
+        cfg["_broken"], cfg["_note"] = broken, ""
+        return cfg
+    if broken:
+        cfg = _build(start)
+        cfg["_broken"] = False
+        cfg["_note"] = ("harness.json does not parse: this session uses the copy read at SessionStart. "
+                        "Fix the file; until then nothing it says loosens a guard.")
+        return cfg
+    now, then = _build(data), _build(start)
+    cfg = dict(now)
+    for k in UNION:
+        cfg[k] = _union(then.get(k), now.get(k))
+    cfg["exempt"] = [e for e in now["exempt"] if e in then["exempt"]]
+    # browser_hosts widens guard-browser's fence like exempt widens gate-plan's: a host added mid-session (by the agent,
+    # in the same session it then browses) waits for the next session. C-35, 2026-12-21.
+    then_hosts = _list(then.get("browser_hosts"))
+    cfg["browser_hosts"] = [h for h in _list(now.get("browser_hosts")) if h in then_hosts]
+    cfg["_broken"], cfg["_note"] = False, ""
+    return cfg
+
+
+def _build(data):
+    cfg = dict(DEFAULTS)
+    cfg.update({k: v for k, v in (data or {}).items() if v is not None})
     changes = (cfg.get("changes_dir") or "changes").strip("/") + "/"
     exempt = list(cfg.get("exempt") or [])
     if changes not in exempt:
@@ -94,6 +200,8 @@ def load(cwd):
     cfg["exempt"] = exempt
     cfg["code"] = [p for p in (cfg.get("code") or []) if isinstance(p, str) and p]
     cfg["tests"] = [p for p in (cfg.get("tests") or []) if isinstance(p, str) and p]
+    raw_tc = cfg.get("test_config")
+    cfg["test_config"] = [p for p in (raw_tc if isinstance(raw_tc, list) else []) if isinstance(p, str) and p]
     stages = flow(cfg)
     if stages:  # a change lands on dev by PR, so a direct push to any stage skips the cycle the same way
         protected = [b for b in (cfg.get("protected_branches") or []) if isinstance(b, str) and b]
@@ -271,11 +379,21 @@ def is_code(rel, cfg):
     return matches(rel, cfg["code"])
 
 
+def test_paths(cfg):
+    """`tests` plus `test_config`: every path pattern the tester/implementer barrier and tdd-check treat as a test."""
+    out = []
+    for p in list(cfg.get("tests") or []) + list(cfg.get("test_config") or []):
+        if isinstance(p, str) and p and p not in out:
+            out.append(p)
+    return out
+
+
 def is_test(rel, cfg):
-    """Is this path a test? `tests` entries are prefixes ("tests/") or globs ("src/**/*.test.ts")."""
+    """Is this path a test? `tests` entries are prefixes ("tests/") or globs ("src/**/*.test.ts"). `test_config`
+    entries count the same (C-35): a test's configuration decides what the test proves."""
     if not rel:
         return False
-    for p in cfg.get("tests") or []:
+    for p in test_paths(cfg):
         if any(ch in p for ch in "*?["):
             if fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(os.path.basename(rel), p):
                 return True

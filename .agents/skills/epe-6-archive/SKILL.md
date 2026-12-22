@@ -29,8 +29,11 @@ the folder to `openspec/changes/archive/<date>-<id>/`); the other steps are unch
    `validation.md` too: a `## Setup` command or the `Run:` line that names `<changes_dir>/<slug>/` now points at
    `_archive/<slug>/`; re-run `make validation-check` there.
 5. `memory/inbox/`: close the items this change resolved (`status: done` and a `**Closure:**` line with the PR).
-6. `.epe/active`. Default: point it at the archived folder, whose plan is still `Status: APPROVED`, so a fix that
-   comes out of the human's validation can still edit code. The next `/epe-0-new` overwrites it. Fallback: delete
+6. `.epe/active`. Default: point it at the archived folder (`<changes_dir>/_archive/<slug>/`, or with engine openspec
+   `openspec/changes/archive/<date>-<id>/`, the folder `openspec archive` created: a pointer left at
+   `openspec/changes/<id>` dangles, measured in a project 2026-12-21), whose plan is still `Status: APPROVED` and whose
+   approval in the ledger still holds (the hash does not depend on the path), so a fix that comes out of the human's
+   validation can still edit code. The next `/epe-0-new` overwrites it. Fallback: delete
    it. Closing journal entry (one line is enough if there were no surprises).
 7. Commit `docs: archive <slug>`. Default: on the change's branch, pushed, with the PR body saying the change is
    archived and where `validation.md` now lives. Fallback: PR from `docs/archive-<slug>`.

@@ -5,6 +5,9 @@ Reads NAME, ROLE and PROFILE from .claude/profile.env in the main worktree (loca
 git; created by `make profile`). No email on purpose: the agent does not need it and a versioned
 roster would expose the team's. With harness.json → track it adds the lane's line (what it relaxes, the MVP gate, a ledger
 mismatch: .claude/hooks/_track.py). WARNS, never blocks: without a profile it asks to attribute neutrally.
+It also takes the session snapshot (C-35, 2026-12-21): the profile.env profile and the raw harness.json, in
+`<tmp>/harness-session-<hash of the session id>.json`, which the other hooks of the session read (_config.load,
+_profile.read_profile) so a mid-session edit to either file cannot loosen a guard.
 Exits 0 on any error.
 """
 import json
@@ -12,7 +15,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _profile import WARNS, read_profile  # noqa: E402
+from _config import read_snapshot, root, write_snapshot  # noqa: E402
+from _profile import WARNS, file_profile, read_profile  # noqa: E402
 
 
 def main():
@@ -22,7 +26,17 @@ def main():
     except Exception:
         data = {}
     cwd = data.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    p = read_profile(cwd)
+    sid = data.get("session_id") or ""
+    # The session snapshot (C-35): taken at startup, resume and clear, kept on compact. A compaction is something the
+    # agent can bring about by filling its context; a resume or a clear is the person's.
+    if data.get("source") == "compact" and read_snapshot(sid, root(cwd)):
+        p = read_profile(cwd, sid)
+    else:
+        try:
+            write_snapshot(sid, cwd, file_profile(cwd))
+        except Exception:
+            pass
+        p = read_profile(cwd)
     name, role, profile = p.get("NAME", ""), p.get("ROLE", ""), p.get("PROFILE", "supervised")
 
     if name and role:

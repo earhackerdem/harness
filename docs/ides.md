@@ -6,7 +6,7 @@ A single source of rules (`AGENTS.md`) and a single skills folder (`.agents/skil
 |---|---|---|---|---|
 | **Rules** | `CLAUDE.md` with `@AGENTS.md` (import; Claude reads `AGENTS.md` natively only when no `CLAUDE.md`/`CLAUDE.local.md` exists, v2.1.277+) | `AGENTS.md` + `.cursor/rules/harness.mdc` | `AGENTS.md` (`chat.useAgentsMdFile`) + `.github/copilot-instructions.md` | `AGENTS.md` + `.agents/rules/epe.md` |
 | **Skills** | `.claude/skills/*` = symlinks (`make skills-link`) | `.agents/skills/` directly | `.agents/skills/` directly | `.agents/skills/` directly |
-| **Hooks** | all (`.claude/settings.json`) | `.cursor/hooks.json`: sessionStart and beforeShellExecution | `.github/hooks/guardrails.json`: all | all of `.claude/settings.json`, through one adapter (`.agents/hooks.json` → `.claude/hooks/antigravity.py`, `make antigravity`) |
+| **Hooks** | all (`.claude/settings.json`) | `.cursor/hooks.json`: sessionStart and beforeShellExecution | `.github/hooks/guardrails.json`: all but `guard-git-add`, `guard-review-brief` and `guard-browser` (`make doctor` § IDE guards lists them) | all of `.claude/settings.json`, through one adapter (`.agents/hooks.json` → `.claude/hooks/antigravity.py`, `make antigravity`) |
 | **Plan gate** | blocks / warns | **no pre-edit event**: discipline | blocks / warns | blocks / warns |
 | **Tester/implementer barrier** (`guard-tests`) | blocks / warns, by the subagent's `agent_type` | no pre-edit event: `make tdd-check` only | blocks / warns with `HARNESS_ROLE` | blocks / warns: the adapter marks the role in the subagent's prompt and the guard reads it back from the child's transcript |
 | **Terminal guard** | blocks / warns | blocks / asks for confirmation | blocks / warns | blocks / warns |
@@ -16,7 +16,11 @@ The hooks are a single set in `.claude/hooks/`: `_harness.py` recognizes each ID
 blocking JSON. Exit is always 0: the block goes in the JSON.
 
 **Consequence for profiles**: the supervised profile is protected in Claude Code, VS Code and Antigravity. In Cursor
-the terminal guard works but not the plan gate.
+the terminal guard works but not the plan gate; its session start says so, and since C-35 the net there is git: the
+`pre-commit` hook (`make install-hooks`) refuses a commit that stages `code` without an approved plan, and
+`harness-gates` re-checks every PR in CI. The approvals ledger (`approvals.py`) is measured in Claude Code (2026-12-21) and
+registered for VS Code's and Antigravity's prompt events, whose payloads are not measured here yet; Cursor's
+`beforeSubmitPrompt` is not wired, so in Cursor a plan is approved from Claude Code or by a delegation recorded there.
 
 **Antigravity, what is not the same** (measured, `memory/research/antigravity-hooks-medido.md`):
 - There is no `UserPromptSubmit`: the adapter runs those hooks (`skill-nudge`) at the first `PreInvocation` of a turn.

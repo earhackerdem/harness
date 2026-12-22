@@ -156,6 +156,8 @@ def to_globs(rx):
 
 
 for entry in cfg.get("blocked_commands") or []:
+    if isinstance(entry, str):  # a bare string is a regex with the default reason, the same as {"pattern": …} (C-35)
+        entry = {"pattern": entry}
     if not isinstance(entry, dict):
         continue
     if isinstance(entry.get("deny"), list):

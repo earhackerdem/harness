@@ -8,7 +8,9 @@ and the switch between them, recorded in product/track.md. docs/tracks.md has th
            quality: the PRD, an NFR budget, harness.json → tests, branch_flow with its checks (C-20); both: the ledger agrees
            with harness.json. Open MVP debt is a warning. Exit 0 ready · 1 problems
   set      --to mvp | quality. mvp → quality is the MVP gate and needs --approved-by: a person's name, given by them for this
-           approval (through make, APPROVED_BY counts only on its command line); it writes branch_flow when absent (unless
+           approval (through make, APPROVED_BY counts only on its command line; inside an agent session, CLAUDECODE set, the
+           name must also appear with «mvp» in a prompt the approvals hook recorded in the last 24 h, C-35); it writes
+           branch_flow when absent (unless
            --no-flow <reason>) and product/debt.md. quality → mvp is refused. Exit 0 · 1 refused
 Usage: python3 scripts/track.py [--root DIR] status | check | set --to <lane> [--approved-by NAME] [--no-flow REASON]
 """
@@ -24,6 +26,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), ".claude", "hooks"))
+import _approvals  # noqa: E402
 import _config  # noqa: E402
 import _track  # noqa: E402
 
@@ -286,6 +289,11 @@ def set_lane(root, to, by, no_flow):
             print("✗ «MVP approved» is a person's gate. The person who approved the MVP runs, or gives you their name for this "
                   "approval: make track TO=quality APPROVED_BY=\"<their name>\". An agent never writes a name nobody gave, "
                   "not even under /epe-autopilot (APPROVED_BY counts only on make's command line)"); return 1
+        # C-35 (2026-12-21): under an agent the agent types APPROVED_BY, so the name must also be in a prompt the
+        # approvals hook recorded (with «mvp», in the last 24 h); from the person's terminal nothing changes.
+        bad = _approvals.statement_problem(root, who, _approvals.MVP_WORD, "the MVP gate (track → quality)")
+        if bad:
+            print("✗ " + bad); return 1
         if (no_flow or "").strip():
             note.append("no branch_flow: " + no_flow.strip())
         elif "branch_flow" in raw:
