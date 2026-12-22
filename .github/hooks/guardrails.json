@@ -8,6 +8,7 @@
       { "type": "command", "command": "python3 .claude/hooks/stamp.py", "timeout": 10 }
     ],
     "UserPromptSubmit": [
+      { "type": "command", "command": "python3 .claude/hooks/approvals.py", "timeout": 10 },
       { "type": "command", "command": "python3 .claude/hooks/skill-nudge.py", "timeout": 10 },
       { "type": "command", "command": "python3 .claude/hooks/stamp.py", "timeout": 10 }
     ],
