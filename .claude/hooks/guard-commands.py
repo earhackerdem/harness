@@ -17,42 +17,65 @@ heredoc into src/ would cross it unseen (measured in the lab, 2026-10-08). Write
 Session snapshot and loud failure (C-35, 2026-12-21): the profile is the one read at SessionStart, and
 `protected_branches` / `blocked_commands` emptied mid-session keep what SessionStart read (_config.load); a crash
 warns «guard-commands crashed (…): this call was NOT checked» instead of passing in silence.
+Quote-aware rules (C-35, 2026-12-21). The adversarial audit's probes (a project running 0.5.12, payloads fed to the
+real hook) showed the regex rules both ways wrong: `grep 'git push --force' docs` was blocked, while a bare `git push`
+on main, `python3 -c "…['git','push','--force']…"`, `$g push --force`, `git config alias.p push`, a GraphQL or curl
+merge, `--no-verify`, `rm -rf src` and string `blocked_commands` all passed. So the rules now run on the words of each
+simple command (`shell_commands`, the C-22 parser): a quoted argument is data, except inline code handed to a shell
+or an interpreter (`sh -c`, `eval`, `python -c`, `node -e`, `perl -e`, `ruby -e`), which is read as code (its string
+literals are scanned as commands, one by one and as a word list). The rules:
+- In BOTH profiles: writing `.claude/profile.env`, `.claude/settings*.json`, the approvals ledger
+  (`<git common dir>/harness/approvals.jsonl`) or a session snapshot (`<tmp>/harness-session-*.json`) through the
+  shell (redirection, tee, cp/mv/install/ln/rsync, sed -i, perl -i, dd of=, rm/unlink/truncate/shred, an interpreter's
+  inline code naming it), and `make profile` / `scripts/profile.sh`. Those files are what the guards stand on.
+- By profile: force pushes; pushes to a protected branch, including a bare `git push [-u] [<remote> [HEAD]]` while the
+  branch the command runs on is protected; `gh pr merge`, `gh api` merge endpoints and GraphQL `mergePullRequest` /
+  `enablePullRequestAutoMerge`, curl/wget to `…/pulls/<n>/merge`; a git or gh alias that hides push, merge, pull,
+  reset, branch or clean; `--no-verify` on commit/push/merge; `git branch -D`; `git reset --hard`; `rm -r` on `.`,
+  `~`, `*`, the project root, `.git`, a path holding tracked files (`git ls-files`) or an absolute path outside temp
+  dirs and repositories (an untracked path or a temp dir passes); `git clean -f`; `git stash drop|clear`;
+  `git checkout [<ref>] -- <p>` / `git checkout .` / `git restore <p>` when `<p>` has uncommitted changes
+  (`git diff HEAD`); for a tester/implementer, the forms across its barrier: `perl|ruby -i` on the file, inline code
+  that writes it, `git apply` of a patch that touches it, `git checkout <ref> -- <p>` / `git restore --source`;
+  each `blocked_commands` entry (a string is a regex with the reason «blocked by harness.json», an object
+  `{pattern, reason}`), matched against each simple command.
 """
+import fnmatch
+import glob
 import os
 import re
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _config import is_code, is_test, load, relative  # noqa: E402
+from _config import is_code, is_test, load, relative, root  # noqa: E402
 from _harness import command, guarded, read, respond, role  # noqa: E402
 from _profile import blocks, later_note, read_profile  # noqa: E402
 
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\1\s*$", re.S | re.M)
 SEPARATORS = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
+PROJECT_REASON = "blocked by harness.json"
 
 
-GIT = r"\bgit(?:\s+(?:-c\s+\S+|-C\s+\S+|--[\w-]+(?:=\S+)?))*\s+"  # `git -c k=v --no-pager push` is still a push
-
-
-def rules(cfg):
-    protected = "|".join(re.escape(r) for r in cfg["protected_branches"]) or "main"
-    base = [
-        (re.compile(GIT + r"push\b.*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f[a-zA-Z]*\b|\s--mirror\b)"),
-         "never force-push shared branches. If the branch is wrong, open another one."),
-        (re.compile(GIT + r"push\b[^\n]*(?:\s\+?|:)(?:refs/heads/)?(" + protected + r")(?:/\S*)?(?=\s|$)"),
-         "no direct pushes to protected branches. Push your <type>/<slug> branch and open a PR."),
-        (re.compile(r"\bgh\b[^\n]*\bpr\s+merge\b|\bgh\s+api\b[^\n]*(/pulls/\S*/merge\b|/merges\b)"),
-         "merging is a human decision, never the agent's."),
-        (re.compile(GIT + r"branch\s+(?:-\w+\s+)*(-D|--delete\s+--force)\b"), "force-deleting branches is irreversible."),
-        (re.compile(GIT + r"reset\s+(?:-\w+\s+)*--hard\b"), "discards work with no way back; stash or branch first."),
-        (re.compile(r"\brm\s+-rf?\s+/(?!tmp/|private/tmp/)"), "rm -rf outside temp directories."),
-    ]
+def project_rules(cfg):
+    """(compiled regex, reason) per `blocked_commands` entry. A string is a regex with the default reason, an object
+    `{pattern, reason}` brings its own (C-35: string entries used to be dropped in silence). An entry that does not
+    compile is skipped here; `make doctor` fails naming it."""
+    out = []
     for r in cfg.get("blocked_commands") or []:
-        try:
-            base.append((re.compile(r["pattern"]), r.get("reason", "blocked by harness.json")))
-        except Exception:
+        if isinstance(r, str):
+            pat, why = r, PROJECT_REASON
+        elif isinstance(r, dict):
+            pat, why = r.get("pattern"), r.get("reason") or PROJECT_REASON
+        else:
             continue
-    return base
+        if not isinstance(pat, str) or not pat:
+            continue
+        try:
+            out.append((re.compile(pat), str(why)))
+        except re.error:
+            continue
+    return out
 
 
 def segments(cmd):
@@ -471,22 +494,617 @@ def _git_call(words, env, state, guarded):
     return ""
 
 
+# ---------- quote-aware rules (C-35) ----------
+FORCE = "never force-push shared branches. If the branch is wrong, open another one."
+PROTECTED = "no direct pushes to protected branches. Push your <type>/<slug> branch and open a PR."
+MERGE = "merging is a human decision, never the agent's."
+ALIAS = ("an alias for push, merge, pull, reset, branch or clean hides the command from this guard; run the command "
+         "itself, so the guard can read it.")
+NO_VERIFY = "--no-verify skips the git hooks (the pre-commit gate, provenance trailers); fix what they report instead."
+MERGE_URL = re.compile(r"/pulls/\S*/merge\b|/merges\b")
+GRAPHQL_MERGE = re.compile(r"\b(?:mergePullRequest|enablePullRequestAutoMerge)\b")
+ALIAS_DANGER = {"push", "merge", "pull", "reset", "branch", "clean"}
+PUSH_VALUED = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+MAKE_VALUED = {"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--include-dir", "--old-file", "--what-if"}
+OUT_REDIRECT = re.compile(r"^(?:\d*|&)(?:>>?|>\|)(.*)$")
+LITERAL = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`([^`]*)`")
+SENSITIVE_CODE = re.compile(r"profile\.env|\.claude\W{1,8}settings[\w.-]*\.json|approvals\.jsonl|harness-session-")
+WRITE_CODE = re.compile(r"write|unlink|remove|rename|rmtree|truncate|replace|copy|move|symlink|rmSync|"
+                        r"\bopen\s*\([^)]*,\s*['\"][^'\"]*[wax+]|>")
+WRITERS = {"tee", "cp", "mv", "install", "ln", "rsync", "ditto", "sed", "dd", "truncate", "unlink", "shred", "rm"}
+
+
+def _protected_names(cfg):
+    names = [p for p in (cfg.get("protected_branches") or ["main"]) if isinstance(p, str) and p.strip()]
+    flow = cfg.get("branch_flow")
+    if isinstance(flow, dict):
+        names += [flow[s] for s in ("dev", "staging", "main") if isinstance(flow.get(s), str) and flow[s].strip()]
+    return [p.strip() for p in names]
+
+
+def _temp_roots():
+    roots = set()
+    for d in ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders", tempfile.gettempdir(),
+              os.environ.get("TMPDIR") or ""):
+        if d:
+            roots.add(os.path.realpath(d).rstrip("/"))
+    return roots
+
+
+def _in_temp(path):
+    return any(path.startswith(r + "/") for r in _temp_roots() if r)
+
+
+def _sensitive_files(here):
+    """The absolute paths of the files the guards stand on, for the project holding <here>."""
+    if not here:
+        return []
+    top = root(here)
+    out = [os.path.join(top, ".claude", n) for n in ("profile.env", "settings.json", "settings.local.json")]
+    common = _git(["rev-parse", "--path-format=absolute", "--git-common-dir"], here)
+    if common:
+        out.append(os.path.join(common, "harness", "approvals.jsonl"))
+    return [os.path.realpath(p) for p in out]
+
+
+def _sensitive(target, here, delete=False):
+    """What <target> is when it is one of the files the guards stand on ('' otherwise). With <delete>, a directory that
+    holds one counts too (rm -rf .claude, mv .git/harness elsewhere)."""
+    if not target:
+        return ""
+    resolved = _resolve(here, target) if here else None
+    for c in [target] + ([resolved] if resolved else []):
+        c = c.replace("\\", "/").rstrip("/")
+        base, parent = os.path.basename(c), os.path.basename(os.path.dirname(c))
+        if fnmatch.fnmatch(base, "harness-session-*"):
+            return f"the session snapshot ({base})"
+        if base == "approvals.jsonl":
+            return "the approvals ledger (approvals.jsonl)"
+        if parent == ".claude" and (base == "profile.env" or fnmatch.fnmatch(base, "settings*.json")):
+            return f".claude/{base}"
+    if delete and resolved and os.path.isdir(resolved):
+        real = os.path.realpath(resolved)
+        for p in _sensitive_files(here):
+            if p.startswith(real.rstrip("/") + "/") and os.path.exists(p):
+                return f"{os.path.basename(p)} (inside {target})"
+    return ""
+
+
+def _hard_reason(what):
+    return (f"{what} is the person's to change, never the agent's: the profile, the hook settings, the approvals ledger "
+            "and the session snapshot are what the guards stand on (C-35). Ask the person to change it by hand, "
+            "outside the agent. Reading it is fine.")
+
+
+def _crosses(rel, cfg, who):
+    """Is <rel> on the other side of <who>'s barrier: a test for the implementer, code for the tester? A folder that
+    holds such paths counts too (`git checkout <ref> -- .`)."""
+    if rel is None or who not in ("tester", "implementer"):
+        return False
+    pats = cfg.get("tests") if who == "implementer" else cfg.get("code")
+    rel = rel.rstrip("/")
+    if rel in ("", "."):
+        return bool(pats)
+    if (is_test(rel, cfg) if who == "implementer" else is_code(rel, cfg)):
+        return True
+    return any((p or "").strip("/").startswith(rel + "/") for p in pats or [])
+
+
+def _role_reason(who, rel):
+    return (f"inside the {who} role, {rel} must be written with Edit/Write so the barrier (guard-tests) sees it; shell "
+            "writes bypass it.")
+
+
+def _redirect_targets(words):
+    out, j = [], 0
+    while j < len(words):
+        m = OUT_REDIRECT.match(words[j])
+        if m:
+            t = m.group(1)
+            if not t:
+                t = words[j + 1] if j + 1 < len(words) else ""
+                j += 1
+            if t and not t.startswith("&") and not t.startswith("/dev/"):
+                out.append(t)
+        j += 1
+    return out
+
+
+def _write_targets(base, words):
+    """(written, deleted) paths of a writer command (tee, cp, mv, sed -i, dd, rm…)."""
+    args = words[1:]
+    pos, opts, end = [], [], False
+    for w in args:
+        if not end and w == "--":
+            end = True
+        elif not end and w.startswith("-") and w != "-":
+            opts.append(w)
+        else:
+            pos.append(w)
+    if base == "tee":
+        return pos, []
+    if base in ("rm", "unlink", "shred", "truncate"):
+        return [], pos
+    if base == "dd":
+        return [w[3:] for w in args if w.startswith("of=")], []
+    if base == "sed":
+        if any(o.startswith("--in-place") or re.match(r"^-[A-Za-z]*i", o) for o in opts):
+            return pos, []
+        return [], []
+    # cp, mv, install, ln, rsync, ditto: the last positional, or -t DIR / --target-directory=DIR
+    tdir = None
+    for j, w in enumerate(args):
+        if w in ("-t", "--target-directory") and j + 1 < len(args):
+            tdir = args[j + 1]
+        elif w.startswith("--target-directory="):
+            tdir = w.split("=", 1)[1]
+    if tdir is not None:
+        sources = [p for p in pos if p != tdir]
+        written = [tdir.rstrip("/") + "/" + os.path.basename(s.rstrip("/")) for s in sources]
+    elif len(pos) >= 2:
+        sources, dest = pos[:-1], pos[-1]
+        written = [dest]
+        if dest.endswith("/") or os.path.basename(dest) in (".claude", "harness"):
+            written += [dest.rstrip("/") + "/" + os.path.basename(s.rstrip("/")) for s in sources]
+    else:
+        sources, written = [], []
+    return written, (sources if base == "mv" else [])
+
+
+def _interp(words):
+    """(inline codes, in-place files) of python -c, node/bun -e|--eval|-p, deno eval, php -r, perl/ruby -e and -i."""
+    base, args = os.path.basename(words[0]), words[1:]
+    codes = []
+    if re.match(r"^(?:python|pypy)[\d.]*$", base):
+        for j, w in enumerate(args):
+            if re.match(r"^-[A-Za-z]*c$", w) and j + 1 < len(args):
+                return [args[j + 1]], []
+            if not w.startswith("-"):
+                break  # a script: what follows is its argv
+        return [], []
+    if base in ("node", "nodejs", "bun"):
+        for j, w in enumerate(args):
+            if w in ("-e", "--eval", "-p", "--print") and j + 1 < len(args):
+                return [args[j + 1]], []
+            if w.startswith(("--eval=", "--print=")):
+                return [w.split("=", 1)[1]], []
+            if not w.startswith("-"):
+                break
+        return [], []
+    if base == "deno":
+        return ([args[1]] if args[:1] == ["eval"] and len(args) > 1 else []), []
+    if base == "php":
+        for j, w in enumerate(args):
+            if w == "-r" and j + 1 < len(args):
+                return [args[j + 1]], []
+        return [], []
+    if base not in ("perl", "ruby"):
+        return [], []
+    files, inplace, j = [], False, 0
+    while j < len(args):
+        w = args[j]
+        if w == "--":
+            files += args[j + 1:]
+            break
+        if w.startswith("-") and len(w) > 1:
+            if w[1] in "MIm":
+                j += 1 if len(w) > 2 else 2
+                continue
+            if re.match(r"^-[A-Za-z]*i", w):
+                inplace = True
+            if re.match(r"^-[A-Za-z]*[eE]$", w) and j + 1 < len(args):
+                codes.append(args[j + 1])
+                j += 2
+                continue
+            j += 1
+            continue
+        files.append(w)
+        j += 1
+    return codes, (files if inplace else [])
+
+
+def _alias_hides(value):
+    """Does a git alias value run push, merge, pull, reset, branch or clean (`push`, `!git push --force`)?"""
+    v = (value or "").strip()
+    if v.startswith("!"):
+        for words in shell_commands(v[1:]):
+            _, words = _strip(words)
+            if words and os.path.basename(words[0]) == "git":
+                sub = [w for w in words[1:] if not w.startswith("-")]
+                if sub and sub[0] in ALIAS_DANGER:
+                    return True
+        return False
+    first = v.split()[0] if v.split() else ""
+    return first in ALIAS_DANGER
+
+
+def _rm_path(path, target, here):
+    """Why `rm -r` on <path> is destructive; '' when it is an untracked path or a temp dir."""
+    rp = os.path.realpath(path)
+    if rp == "/":
+        return "it is the filesystem root"
+    home = os.path.realpath(os.path.expanduser("~"))
+    if rp == home or home.startswith(rp.rstrip("/") + "/"):
+        return "it is your home directory"
+    cur = _git(["rev-parse", "--show-toplevel"], here) if here else None
+    if cur:
+        cur = os.path.realpath(cur)
+        if cur == rp or cur.startswith(rp.rstrip("/") + "/"):
+            return "it is the project root"
+    holder = os.path.dirname(rp)
+    while holder and not os.path.isdir(holder):
+        parent = os.path.dirname(holder)
+        holder = "" if parent == holder else parent
+    top = _git(["rev-parse", "--show-toplevel"], holder) if holder else None
+    if top:
+        top = os.path.realpath(top)
+        rel = os.path.relpath(rp, top)
+        if not rel.startswith(".."):
+            if rel == ".":
+                return "it is the project root"
+            if rel == ".git" or rel.startswith(".git/"):
+                return "it is git's own history (.git)"
+            tracked = _git(["ls-files", "--", rel], top)
+            if tracked:
+                lines = tracked.splitlines()
+                return f"it holds {len(lines)} tracked file(s) ({lines[0]}{', …' if len(lines) > 1 else ''})"
+            return ""
+    if _in_temp(rp):
+        return ""
+    if os.path.isabs(os.path.expanduser(target)):
+        return "it is outside temp directories and outside any repository"
+    return ""
+
+
+def _rm_rule(words, here):
+    opts, args, end = [], [], False
+    for w in words[1:]:
+        if not end and w == "--":
+            end = True
+        elif not end and w.startswith("-") and w != "-":
+            opts.append(w)
+        else:
+            args.append(w)
+    if not any(o in ("--recursive",) or (not o.startswith("--") and re.search(r"[rR]", o)) for o in opts):
+        return ""
+    for t in args:
+        bare = t.rstrip("/")
+        if t in ("*", ".*", "./*", "/*", "~/*") or bare in ("", ".", "..", "~", "$HOME", "${HOME}", "$PWD", "${PWD}"):
+            why = "it wipes a whole directory (the project, your home or the root)"
+        elif "$" in t or "`" in t:
+            continue
+        else:
+            p = _resolve(here, t)
+            if p is None:
+                continue
+            why = ""
+            if any(ch in t for ch in "*?["):
+                for m in glob.glob(p):
+                    why = _rm_path(m, t, here)
+                    if why:
+                        break
+            else:
+                why = _rm_path(p, t, here)
+        if why:
+            return (f"`rm -r {t}`: {why}. Delete the specific untracked files, or let the person do it; "
+                    "a temp directory or an untracked path (node_modules) passes.")
+    return ""
+
+
+def _dirty(paths, where, extra, genv):
+    if not paths or (where is None and not genv):
+        return ""
+    out = _git(extra + ["diff", "--name-only", "HEAD", "--"] + paths, where, genv)
+    if out is None:
+        out = _git(extra + ["diff", "--name-only", "--"] + paths, where, genv)
+    return out or ""
+
+
+def _patch_paths(patch, here):
+    """Paths a patch file touches; None when it cannot be read."""
+    p = _resolve(here, patch)
+    if not p:
+        return None
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return None
+    out = set()
+    for m in re.finditer(r"^(?:\+\+\+|---) (?:[ab]/)?(\S+)|^diff --git a/(\S+) b/(\S+)", text, re.M):
+        out.update(x for x in m.groups() if x and x != "/dev/null")
+    return sorted(out)
+
+
+def _git_rules(words, env, state, ctx, add):
+    cfg, who = ctx["cfg"], ctx["who"]
+    genv = {k: v for k, v in env.items() if k in ("GIT_DIR", "GIT_WORK_TREE")}
+    where, extra, configs, i = state["here"], [], [], 1
+    while i < len(words) and words[i].startswith("-"):
+        o = words[i]
+        if o == "-C":
+            where, i = (_resolve(where, words[i + 1]) if i + 1 < len(words) else None), i + 2
+            continue
+        if o in ("--git-dir", "--work-tree"):
+            extra += words[i:i + 2]
+            i += 2
+            continue
+        if o == "-c":
+            configs.append(words[i + 1] if i + 1 < len(words) else "")
+            i += 2
+            continue
+        if o.startswith(("--git-dir=", "--work-tree=")):
+            extra.append(o)
+        i += 1
+    for c in configs:
+        k, _, v = c.partition("=")
+        if k.lower().startswith("alias.") and _alias_hides(v):
+            add(False, ALIAS)
+    if i >= len(words):
+        return
+    sub, rest = words[i], words[i + 1:]
+
+    if sub == "push":
+        pos = _positional(rest, PUSH_VALUED)
+        if any(w == "--mirror" or w.startswith("--force") or re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", w) for w in rest) \
+                or any(p.startswith("+") for p in pos[1:]):
+            add(False, FORCE)
+        if "--no-verify" in rest:
+            add(False, NO_VERIFY)
+        for p in pos:
+            spec = p.lstrip("+")
+            dst = spec.split(":", 1)[1] if ":" in spec else spec
+            dst = dst[len("refs/heads/"):] if dst.startswith("refs/heads/") else dst
+            if dst and any(dst == n or dst.startswith(n + "/") for n in ctx["protected"]):
+                add(False, PROTECTED)
+                break
+        refspecs = pos[1:]
+        if all(r in ("HEAD", "@") for r in refspecs) and not ("--tags" in rest and not refspecs):
+            key = _key(where, extra, genv)
+            if key in state["moved"]:
+                branch = state["moved"][key]
+            else:
+                branch = _git(extra + ["branch", "--show-current"], where, genv) if where or genv else None
+            if branch and any(branch == n or branch.startswith(n + "/") for n in ctx["protected"]):
+                add(False, f"a bare `git push` from {branch} (a protected branch) pushes it straight to the remote. "
+                           "Push your <type>/<slug> branch and open a PR.")
+    elif sub in ("commit", "merge"):
+        if "--no-verify" in rest or (sub == "commit" and "-n" in rest):
+            add(False, NO_VERIFY)
+    elif sub == "config":
+        for j, w in enumerate(rest):
+            if w.lower().startswith("alias.") and j + 1 < len(rest) and _alias_hides(rest[j + 1]):
+                add(False, ALIAS)
+                break
+    elif sub == "branch":
+        if any(w == "-D" or re.match(r"^-[a-zA-Z]*D[a-zA-Z]*$", w) for w in rest) or \
+                (any(w in ("-d", "--delete") for w in rest) and any(w in ("-f", "--force") for w in rest)):
+            add(False, "force-deleting branches is irreversible.")
+    elif sub == "reset":
+        if "--hard" in rest:
+            add(False, "discards work with no way back; stash or branch first.")
+    elif sub == "clean":
+        force = any(w == "--force" or re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", w) for w in rest)
+        dry = any(w == "--dry-run" or re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", w) for w in rest)
+        if force and not dry:
+            add(False, "`git clean -f` deletes untracked files for good (git never had them); `git clean -n` first, "
+                       "then remove what is yours by name.")
+    elif sub == "stash":
+        if rest[:1] in (["drop"], ["clear"]):
+            add(False, f"`git stash {rest[0]}` throws stashed work away for good; leave the stash, or ask the person.")
+    elif sub in ("checkout", "restore"):
+        ref, paths, worktree = None, [], True
+        if sub == "checkout":
+            if "--" in rest:
+                k = rest.index("--")
+                before = _positional(rest[:k], {"-b", "-B", "--orphan", "--conflict"})
+                ref, paths = (before[0] if before else None), rest[k + 1:]
+            elif not any(w in ("-b", "-B", "-c", "-C", "--orphan") for w in rest):
+                pos = _positional(rest, set())
+                if pos:
+                    if pos[0] != "." and _git(extra + ["rev-parse", "--verify", "-q", pos[0] + "^{commit}"],
+                                              where, genv) is not None:
+                        ref, paths = pos[0], pos[1:]
+                    else:
+                        paths = pos
+        else:
+            staged, wt, j = False, False, 0
+            while j < len(rest):
+                w = rest[j]
+                if w in ("-s", "--source", "--pathspec-from-file"):
+                    if w != "--pathspec-from-file":
+                        ref = rest[j + 1] if j + 1 < len(rest) else ""
+                    j += 2
+                    continue
+                if w.startswith("--source="):
+                    ref = w.split("=", 1)[1]
+                elif w in ("-S", "--staged"):
+                    staged = True
+                elif w in ("-W", "--worktree"):
+                    wt = True
+                elif w.startswith("-"):
+                    pass
+                else:
+                    paths.append(w)
+                j += 1
+            worktree = wt or not staged
+        if worktree and paths:
+            dirty = _dirty(paths, where, extra, genv)
+            if dirty:
+                first = dirty.splitlines()[0]
+                add(False, f"`git {sub} {' '.join(rest)[:60]}` discards uncommitted changes ({first}"
+                           f"{', …' if len(dirty.splitlines()) > 1 else ''}) with no way back; commit or stash first.")
+        if ref and who in ("tester", "implementer"):
+            for p in paths:
+                rel = relative(p, where) if where else None
+                if _crosses(rel, cfg, who):
+                    add(False, _role_reason(who, rel or p))
+                    break
+    elif sub in ("apply", "am") and who in ("tester", "implementer"):
+        if not any(w in ("--check", "--stat", "--numstat", "--summary") for w in rest) or "--apply" in rest:
+            patches = _positional(rest, {"-p", "-C", "--directory", "--exclude", "--include"})
+            touched = [_patch_paths(p, where) for p in patches] if patches else [None]
+            for t in touched:
+                if t is None:
+                    add(False, f"inside the {who} role, `git {sub}` of a patch the guard cannot read could write "
+                               "across the barrier (guard-tests); write the files with Edit/Write.")
+                    break
+                hit = next((x for x in t if _crosses(x, cfg, who)), None)
+                if hit:
+                    add(False, _role_reason(who, hit))
+                    break
+    if sub in ("checkout", "switch", "worktree"):
+        _git_call(words, env, state, ctx["guarded"])  # only to follow where this command's checkouts stand
+
+
+def _check_writes(written, deleted, here, ctx, add, strict):
+    """AC9 (both profiles) on what a command writes or deletes, then the role barrier: <strict> = the original forms
+    (code or tests, for both roles), else only what crosses the role's barrier."""
+    for t in written + deleted:
+        what = _sensitive(t, here, delete=t in deleted)
+        if what:
+            add(True, _hard_reason(what))
+            break
+    who = ctx["who"]
+    if who not in ("tester", "implementer") or not here:
+        return
+    for t in written:
+        rel = relative(t, here)
+        if rel and ((is_test(rel, ctx["cfg"]) or is_code(rel, ctx["cfg"])) if strict else _crosses(rel, ctx["cfg"], who)):
+            add(False, _role_reason(who, rel))
+            return
+
+
+def _scan(commands, state, ctx, depth):
+    for raw in commands:
+        if raw == ["("]:
+            state["subshells"].append(state["here"])
+            continue
+        if raw == [")"]:
+            if state["subshells"]:
+                state["here"] = state["subshells"].pop()
+            continue
+        text = " ".join(raw)
+
+        def add(hard, reason, text=text):
+            ctx["out"].append((hard, text, reason))
+
+        here = state["here"]
+        _check_writes(_redirect_targets(raw), [], here, ctx, add, True)
+        env, words = _strip(raw)
+        if not words:
+            continue
+        base = os.path.basename(words[0])
+        if base not in ("echo", "printf"):
+            for rx, why in ctx["projects"]:
+                if rx.search(text):
+                    add(False, why)
+                    break
+        if base in ("cd", "pushd", "popd"):
+            if base == "popd":
+                state["here"] = state["pushd"].pop() if state["pushd"] else None
+                continue
+            args = [w for w in words[1:] if w == "-" or not w.startswith("-")]
+            if base == "pushd":
+                state["pushd"].append(state["here"])
+            target = args[0] if args else "~"
+            state["here"] = None if target == "-" else _resolve(state["here"], target)
+            continue
+        script = words[1] if base in SHELLS and len(words) > 1 else words[0]
+        if os.path.basename(script) == "profile.sh":
+            nxt = words[words.index(script) + 1:words.index(script) + 2]
+            if nxt != ["check"]:
+                add(True, _hard_reason("scripts/profile.sh (it rewrites .claude/profile.env)"))
+        if base in ("make", "gmake") and "profile" in _positional(words[1:], MAKE_VALUED):
+            add(True, _hard_reason("`make profile` (it rewrites .claude/profile.env)"))
+        if base in SHELLS:
+            if depth < 3:
+                for j, w in enumerate(words[1:-1], 1):
+                    if re.match(r"^-[A-Za-z]*c[A-Za-z]*$", w):
+                        saved = state["here"]
+                        _scan(shell_commands(words[j + 1]), state, ctx, depth + 1)
+                        state["here"] = saved
+                        break
+            continue
+        if base == "eval":
+            if depth < 3:
+                _scan(shell_commands(" ".join(words[1:])), state, ctx, depth + 1)
+            continue
+        if "$" in words[0] or "`" in words[0]:  # `$g push --force`: a command word it cannot resolve is read as git
+            words, base = ["git"] + words[1:], "git"
+        if base == "git":
+            _git_rules(words, env, state, ctx, add)
+        elif base == "gh":
+            args = words[1:]
+            if any(args[j] == "pr" and args[j + 1] == "merge" for j in range(len(args) - 1)) or \
+                    ("api" in args and any(MERGE_URL.search(w) or GRAPHQL_MERGE.search(w) for w in args)):
+                add(False, MERGE)
+            if "alias" in args and any(re.search(r"\bpr\s+merge\b", w) or MERGE_URL.search(w) or
+                                       GRAPHQL_MERGE.search(w) for w in args):
+                add(False, ALIAS)
+        elif base in ("curl", "wget", "http", "https", "xh"):
+            if any(MERGE_URL.search(w) or GRAPHQL_MERGE.search(w) for w in words[1:]):
+                add(False, MERGE)
+        elif base == "rm":
+            reason = _rm_rule(words, here)
+            if reason:
+                add(False, reason)
+        if base in WRITERS:
+            written, deleted = _write_targets(base, words)
+            _check_writes(written, deleted, here, ctx, add, True)
+        codes, inplace = _interp(words)
+        if inplace:
+            _check_writes(inplace, [], here, ctx, add, False)
+        for code in codes:
+            if SENSITIVE_CODE.search(code):
+                add(True, _hard_reason(f"a file named in {base}'s inline code ({SENSITIVE_CODE.search(code).group(0)})"))
+            lits = [a or b or c for a, b, c in LITERAL.findall(code)][:200]
+            if ctx["who"] in ("tester", "implementer") and here and WRITE_CODE.search(code):
+                for lit in lits:
+                    rel = relative(lit, here) if lit and "\n" not in lit else None
+                    if rel and _crosses(rel, ctx["cfg"], ctx["who"]):
+                        add(False, _role_reason(ctx["who"], rel))
+                        break
+            if depth < 3:
+                saved = state["here"]
+                for lit in lits:  # a literal that is a whole command: execSync('git push --force')
+                    if lit.strip():
+                        _scan(shell_commands(lit), state, ctx, depth + 1)
+                        state["here"] = saved
+                for j in range(len(lits)):  # a word list: ['git', 'push', '--force']
+                    if lits[j].strip() and not re.search(r"\s", lits[j]):
+                        _scan([lits[j:]], state, ctx, depth + 1)
+                        state["here"] = saved
+
+
+def scan(cmd, cfg, cwd, who=""):
+    """Every finding in <cmd>, as (hard, simple command, reason); hard ones block in both profiles."""
+    ctx = {"cfg": cfg, "who": who, "projects": project_rules(cfg), "protected": _protected_names(cfg), "out": []}
+    names = [n.lower() for n in ctx["protected"]]
+    ctx["guarded"] = lambda b: bool(b) and any(b.lower() == p or b.lower().startswith(p + "/") for p in names)
+    _scan(shell_commands(cmd), {"here": cwd, "subshells": [], "pushd": [], "moved": {}}, ctx, 0)
+    return ctx["out"]
+
+
 def evaluate(cmd, profile, cfg, cwd=None, who=""):
-    reason = role_write(cmd, cfg, cwd or os.getcwd(), who) or merge_onto_protected(cmd, cfg, cwd or os.getcwd())
+    cwd = cwd or os.getcwd()
+    findings = scan(cmd, cfg, cwd, who)
+    hard = [f for f in findings if f[0]]
+    if hard:
+        _, text, reason = hard[0]
+        return "block", f"BLOCKED in every profile: \"{text[:120]}\"\nReason: {reason}"
+    reason = role_write(cmd, cfg, cwd, who) or merge_onto_protected(cmd, cfg, cwd)
     if reason:
         if not blocks(profile):
             return "warn", f"Warning (autonomous profile): {reason}"
         return "block", f"BLOCKED by the supervised profile: {reason}"
-    cmd = "\n".join(segments(cmd))
-    if not cmd:
-        return None, None
-    for pattern, reason in rules(cfg):
-        if pattern.search(cmd):
-            if not blocks(profile):
-                return "warn", f"Warning (autonomous profile): \"{cmd[:80]}\" {reason}"
-            return "block", (f"BLOCKED by the supervised profile (.claude/profile.env): \"{cmd[:120]}\"\n"
-                             f"Reason: {reason}\n"
-                             "If it is really needed, the supervisor runs it or switches to PROFILE=autonomous.")
+    if findings:
+        _, text, reason = findings[0]
+        if not blocks(profile):
+            return "warn", f"Warning (autonomous profile): \"{text[:80]}\" {reason}"
+        return "block", (f"BLOCKED by the supervised profile (.claude/profile.env): \"{text[:120]}\"\n"
+                         f"Reason: {reason}\n"
+                         "If it is really needed, the supervisor runs it or switches to PROFILE=autonomous.")
     return None, None
 
 

@@ -41,6 +41,21 @@ else:
     print(f"  ✅ engine={engine} (changes in {d.get('changes_dir') or 'changes'}/)")
 tests = d.get("tests") or []
 print(f"  ✅ tests={tests}: tester/implementer barrier on" if tests else "  ·  tests=[]: tester/implementer barrier off (development projects fill it)")
+# blocked_commands: a string is a regex, an object has "pattern" (C-35). The guard skips an entry that does not
+# compile, so a typo would switch the project's rule off in silence: doctor fails naming it.
+import re
+badrx = 0
+for entry in d.get("blocked_commands") or []:
+    rx = entry if isinstance(entry, str) else (entry.get("pattern") if isinstance(entry, dict) else None)
+    if not isinstance(rx, str):
+        print(f"  ❌ blocked_commands entry is neither a regex string nor {{pattern, reason}}: {entry!r}"); badrx += 1
+        continue
+    try:
+        re.compile(rx)
+    except re.error as e:
+        print(f"  ❌ blocked_commands entry does not compile, so the guard ignores it: {rx!r} ({e})"); badrx += 1
+if badrx:
+    sys.exit(1)
 PY
 else bad "harness.json is missing"; fi
 
