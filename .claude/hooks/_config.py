@@ -193,6 +193,7 @@ def load(cwd, sid=None):
             cfg["database"] = {"stage": "persistent", "migrations": _union(paths, frozen)}
     if then.get("mock"):  # C-36: removing or widening it mid-session would loosen the mock gate
         cfg["mock"] = then["mock"]
+        cfg["changes_dir"] = then.get("changes_dir") or cfg["changes_dir"]  # or the active change stops being valid
     cfg["_broken"], cfg["_note"] = False, ""
     return cfg
 

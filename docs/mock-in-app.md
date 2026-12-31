@@ -55,9 +55,10 @@ person approves, `gate-plan.py` and the `pre-commit` hook refuse every `code` pa
 profiles; the screens themselves need no approved plan yet.
 
 - **Who opens it:** the person, writing «apruebo el mock <slug>» / «I approve mock <slug>» (the review layer's «Approve
-  mock» button copies that text) or «sin mock» / «without mock» on its own line or closing a sentence. A
+  mock» button copies that text) or «sin mock» / «without mock», each as its own sentence: a negation, a question, a condition or a quotation counts for
+  nothing. «sin mock» may also end an `/epe-autopilot` request; it then belongs to the first change it reaches. A
   `<slug>.aprobado.md` written by the agent opens nothing.
 - **Changing screens afterwards** closes nothing: `make validation-check` lists the files of `codigo` that differ from
   what was approved, for the PR.
-- **Limits:** with no active change the gate does not apply; a backend-only change writes `Screens: none`; in a second
+- **Limits:** a line pasted alone counts as written by the person; with no active change (or an archived one) the gate does not apply; a backend-only change writes `Screens: none`; in a second
   worktree the approval is written in a session of that worktree.

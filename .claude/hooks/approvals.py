@@ -10,8 +10,9 @@ Records, only when the session is attended (`_approvals.attended`: headless `cla
                 its plan file exists: the plan's normalized sha256.
   - delegation  the prompt, stripped, starts with /epe-autopilot or /epe-orchestrator (the literal slash command: a
                 phrase like «como los últimos PRs» delegates nothing).
-  - mock        «apruebo el mock <slug>» / «I approve mock <slug>», not negated, matching the active plan's mock (C-36).
-  - mock-waiver «sin mock» / «without mock» on its own line or closing a sentence (C-36).
+  - mock        «apruebo el mock <slug>» / «I approve mock <slug>» as its own sentence, matching the active plan's mock.
+  - mock-waiver «sin mock» / «without mock» alone or closing a sentence with no negation; ending an /epe-autopilot
+                request (C-36).
   - statement   the prompt names mvp / accept… / acept… / approv… / aprob…: its first 500 characters, for
                 track.py and branch-flow.py to find the person's name in.
 Prints nothing except an optional additionalContext saying what it recorded. Exit is always 0.
@@ -25,9 +26,39 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 PLAN = re.compile(r"plan (approved|aprobado)", re.I)
 DELEGATION = re.compile(r"^/(epe-autopilot|epe-orchestrator)(?=\s|$)")
-MOCK = re.compile(r"(?<!no )(?<!not )\b(?:apruebo el mock|i approve(?: the)? mock)[ \t]+[«\"'`]?([A-Za-z0-9][A-Za-z0-9._-]*)", re.I)
-WAIVER = re.compile(r"(?:^|[,.;:—])[ \t]*(?:sin mock|without mock)[ \t]*[.!]?[ \t]*$", re.I | re.M)
+# The mock's words count only as a sentence of their own (adversarial review of C-36): «no te apruebo el mock x»,
+# a question, a condition or a quoted gate message approve nothing. After the phrase: only the review layer's trailer.
+YES = r"(?:(?:sí|va|ok|okay|vale|listo|perfecto|bien|de acuerdo|yes|good|great|fine)[,:]?[ \t]+|si,[ \t]+)*"
+MOCK = re.compile(rf"^{YES}(?:apruebo el mock|i approve(?: the)? mock)[ \t]+[«\"'`]?([^\W_][\w.-]*)[»\"'`]?"
+                  r"(?:[ \t]*[·(].*)?[.!]*$", re.I)
+ONLY_WAIVER = re.compile(rf"^{YES}(?:(?:hazlo|sigue|continúa|procede)(?: directo)?,?[ \t]+)?(?:sin mock|without mock)[.!]*$", re.I)
+ENDS_WAIVER = re.compile(r"[,;:—][ \t]*(?:sin mock|without mock)[.!]*$", re.I)
+DELEGATED_WAIVER = re.compile(r"\b(?:sin mock|without mock)[ \t]*[.!]*$", re.I)  # «/epe-autopilot <request> sin mock»
+NEGATION = re.compile(r"\b(no|not|nunca|jamás|never|don't|tampoco)\b", re.I)
 STATEMENT = re.compile(r"\b(mvp|accept\w*|acept\w*|approv\w*|aprob\w*)\b", re.I)
+
+
+def sentences(prompt):
+    """The prompt's sentences; one that follows a line ending in «no» (broken in two) is dropped."""
+    out, before = [], ""
+    for part in re.split(r"(?<=[.!?…])\s+|\n+", prompt):
+        part = part.strip()
+        if not part:
+            continue
+        if not re.search(r"\b(no|not|nunca|never)$", before, re.I) and not re.search(r"[?¿]", part):
+            out.append(part)
+        before = part
+    return out
+
+
+def waives(prompt, delegated):
+    for part in sentences(prompt):
+        if ONLY_WAIVER.match(part) or (ENDS_WAIVER.search(part) and not NEGATION.search(part)):
+            return True
+    if not delegated:
+        return False
+    last = (sentences(prompt) or [""])[-1]
+    return bool(DELEGATED_WAIVER.search(last)) and not NEGATION.search(last) and prompt.strip().endswith(last)
 
 
 def main():
@@ -55,7 +86,7 @@ def main():
             said.append(f"the plan approval of {change} (sha256 {sha[:12]}…; editing the plan beyond its Status:/Approved "
                         "lines needs a new «plan approved»)")
     m = DELEGATION.match(prompt.strip())
-    skip = bool(WAIVER.search(prompt))
+    skip = waives(prompt, bool(m))
     if m:
         record = {"kind": "delegation", "ts": ts, "session": sid, "skill": m.group(1)}
         if skip:
@@ -66,7 +97,7 @@ def main():
         change, _ = read_active([toplevel(cwd), root(cwd)])
         if change and append(cwd, {"kind": "mock-waiver", "ts": ts, "session": sid, "change": change}):
             said.append(f"that {change} goes without mock")
-    for found in MOCK.finditer(prompt):
+    for found in filter(None, map(MOCK.match, sentences(prompt))):
         slug = found.group(1).rstrip(".")
         record = mock_record([toplevel(cwd), root(cwd)], load(cwd), slug)
         if record and append(cwd, dict(record, ts=ts, session=sid)):

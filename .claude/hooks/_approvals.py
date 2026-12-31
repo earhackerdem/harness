@@ -320,7 +320,19 @@ def plan_approved(bases, cfg, cwd):
 # ---------- the mock gate (C-36): in a project with `harness.json → mock`, the screens are approved before anything else ----------
 # Why (2026-12-30): an agent followed epe-2-plan, produced a loose HTML and was ready to program the backend; the plan
 # gate cannot tell the mock from the product, and in the autonomous profile it only warns. This one blocks in both.
-SCREENS = re.compile(r"^Screens:[ \t]*(none\b.*|\S+\.json)[ \t]*$", re.M)
+SCREENS = re.compile(r"^Screens:[ \t]*(.*)$", re.M)
+
+
+def screens_line(text):
+    """The plan's declaration: a REVISION.json path, or `none — <reason>`; "" for no line, a placeholder or a bare
+    `none`. The templates' trailing comment and backticks around the path are not part of it."""
+    for found in SCREENS.finditer(text):
+        value = re.sub(r"<!--.*?(-->|$)", "", found.group(1)).strip().strip("`").strip()
+        if re.match(r"none\b[\s—–:,-]+[^<\s]", value):
+            return value
+        if value.endswith(".json") and not value.startswith(("<", "none")):
+            return value
+    return ""
 
 
 def mock_paths(cfg):
@@ -367,38 +379,43 @@ def file_hashes(base, codigo):
 def same_change(recorded, change):
     """The record's change and `change` are the same folder, also after archiving (C-03-z, 2026-12-01-add-w)."""
     a, b = os.path.basename(str(recorded or "").rstrip("/")), os.path.basename(change.rstrip("/"))
-    return bool(a) and (b == a or ("archive" in change and b.endswith("-" + a)))
+    return bool(a) and (b == a or (bool(re.search(r"(^|/)_?archive/", change)) and b.endswith("-" + a)))
 
 
 def mock_gate(rel, bases, cfg, cwd):
     """(verdict, why) for a `code` path. "pass": no opinion, the plan gate rules. "allow": mock phase, a screen may be
     edited with no approved plan. "block": refused in both profiles; `why` names what is missing."""
     paths = mock_paths(cfg)
-    if not paths:
+    if not paths and cfg.get("mock") is None:
         return "pass", ""
     from _config import matches  # late: _config is not a dependency of the ledger itself
     bases = list(dict.fromkeys(b for b in bases if b))
     change, _ = read_active(bases)
     if not change or pointer_problem(change, cfg) or not any(os.path.isdir(os.path.join(b, change)) for b in bases):
         return "pass", ""  # no change in progress (a typo, a fix): today's rules
+    if any(change.startswith(a + "/") for a in archive_roots(cfg)):
+        return "pass", ""  # closed: follow-up fixes use the plan gate only
+    if not paths:
+        return "block", ("harness.json → mock is not {\"paths\": [\"frontend/\"]}, so the screens cannot be told apart. "
+                         "Fix it, or remove the key to turn the mock gate off")
     records = read_ledger(cwd)
+    if any(r.get("kind") == "mock-waiver" and same_change(r.get("change"), change) for r in records):
+        return "pass", ""
     delegation = fresh_delegation(records)
-    if (delegation and delegation.get("sin_mock")) or any(
-            r.get("kind") == "mock-waiver" and same_change(r.get("change"), change) for r in records):
+    if delegation and delegation.get("sin_mock") and not any(r.get("from") == delegation.get("ts") for r in records):
+        # «sin mock» in the request belongs to the first change it reaches, and stays with it
+        append(cwd, {"kind": "mock-waiver", "ts": stamp(), "change": change, "from": delegation.get("ts")})
         return "pass", ""
     plan_file = cfg.get("plan_file") or "plan.md"
     _, plan, _ = resolve_plan(bases, cfg)
     try:
         with open(plan, encoding="utf-8") as f:
-            found = SCREENS.search(f.read())
+            screens = screens_line(f.read())
     except (OSError, UnicodeDecodeError):
-        found = None
-    if not found:
-        if any(change.startswith(a + "/") for a in archive_roots(cfg)):
-            return "pass", ""  # archived before this gate existed
+        screens = ""
+    if not screens:
         return "block", (f"{change}/{plan_file} has no line `Screens:`. Declare `Screens: <path to the REVISION.json>` "
                          "(build that mock inside the app first, docs/mock-in-app.md) or `Screens: none — <reason>`")
-    screens = found.group(1).strip()
     on_screen = matches(rel, paths)
     if screens.startswith("none"):
         if on_screen:
@@ -424,13 +441,13 @@ def mock_record(bases, cfg, slug):
         return None
     try:
         with open(plan, encoding="utf-8") as f:
-            found = SCREENS.search(f.read())
+            screens = screens_line(f.read())
     except (OSError, UnicodeDecodeError):
         return None
-    if not found or found.group(1).startswith("none"):
+    if not screens or screens.startswith("none"):
         return None
     for base in bases:
-        declared, codigo = review([base], found.group(1).strip())
+        declared, codigo = review([base], screens)
         if declared:
             if declared != slug:
                 return None

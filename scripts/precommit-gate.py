@@ -74,6 +74,31 @@ def database_problem(cwd, cfg, paths, _approvals, _config):
     return ""
 
 
+def mock_config(cwd, cfg, _approvals, _config):
+    """Inside an agent session, a commit cannot loosen the mock gate by editing the harness.json it has not committed."""
+    p = subprocess.run(["git", "show", "HEAD:harness.json"], cwd=cwd, capture_output=True, text=True, timeout=10)
+    try:
+        head = json.loads(p.stdout or "{}") if p.returncode == 0 else {}
+    except ValueError:
+        head = {}
+    if not isinstance(head, dict) or not head.get("mock") or not _approvals.under_agent():
+        return cfg
+    paths = _approvals.mock_paths(head) + _approvals.mock_paths(cfg)
+    return dict(cfg, mock={"paths": list(dict.fromkeys(paths))} if paths else head["mock"],
+                changes_dir=head.get("changes_dir") or cfg.get("changes_dir"))
+
+
+def merged_in(cwd):
+    """The staged paths identical to MERGE_HEAD's; empty outside a merge."""
+    def names(*args):
+        p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=10)
+        return set(p.stdout.split("\0")) - {""} if p.returncode == 0 else None
+
+    differs = names("diff", "--cached", "--name-only", "-z", "MERGE_HEAD")
+    staged = names("diff", "--cached", "--name-only", "-z")
+    return set() if differs is None or staged is None else staged - differs
+
+
 def main():
     sys.path.insert(0, HOOKS)
     import _approvals
@@ -92,8 +117,10 @@ def main():
         ok = not code
     else:
         code = [x for x in paths if _config.is_code(x, cfg)]
-        verdicts = {x: _approvals.mock_gate(x, [cwd, _config.root(cwd)], cfg, cwd) for x in code}
-        blocked = [x for x in code if verdicts[x][0] == "block"]
+        gated = mock_config(cwd, cfg, _approvals, _config)
+        verdicts = {x: _approvals.mock_gate(x, [cwd, _config.root(cwd)], gated, cwd) for x in code}
+        incoming = merged_in(cwd)  # a merge of main: what arrives unchanged from the other side is not this change's work
+        blocked = [x for x in code if verdicts[x][0] == "block" and x not in incoming]
         if blocked:  # C-36: both profiles
             print(f"BLOCKED (mock gate, both profiles): this commit stages {blocked[0]} but {verdicts[blocked[0]][1]}.",
                   file=sys.stderr)
