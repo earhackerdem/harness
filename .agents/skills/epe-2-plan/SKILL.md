@@ -55,7 +55,7 @@ there is any frontend: a committed HTML in `product/prototipos/` (or next to the
 
 **The plan declares it**, on its own line: `Screens: <path to the REVISION.json>` or `Screens: none — <reason>`. In a
 project with `harness.json → mock` (`{"paths": [screen and simulated-data prefixes]}`) a gate reads that line, in
-both profiles: until the person writes «apruebo el mock <slug>» (or «sin mock»), as its own sentence, only `mock.paths` can be edited, and
+both profiles: until the person writes «apruebo el mock <slug>» (or «sin mock»), as the whole message, only `mock.paths` can be edited, and
 they need no approved plan. A project with a frontend and no `mock` key: propose adding it, in the same change.
 
 **Content.** Mock data drawn from `product/dominio.md`'s glossary when it exists, the story's text and the criteria it

@@ -6,3 +6,13 @@
   green.
 - `make skills-check` → 0 errors. `make doctor` → everything checks out.
 - Not done: a live session with the key on.
+
+## Review of PR #31 (2026-12-31): 15 confirmed findings, applied
+- Red: 79 ok · 56 WRONG. Green: C-38 135 ok · C-36 46 ok · C-37 170 ok, 0 WRONG each.
+- `make checks`: 28 checks, 2330 ok, 2 WRONG (C-12 AC4/AC5, already failing on main). `make skills-check` 0 errors,
+  `make doctor` ok.
+- One C-36 fixture carried a fingerprint the review layer never emits (`abc`); now 12 hex.
+- Limits kept: `No.` / `sin mock` on two lines waives; a message that is only pasted approval text counts; in an
+  `/epe-autopilot` request «…, sin mock» waives whatever precedes the comma; a new folder under `_archive/` with no
+  `Screens:` line has no mock gate (as before); `git merge-tree --write-tree` needs git 2.38, older git keeps the block.
+  Not tried in a live session, VS Code or Cursor.

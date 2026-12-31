@@ -64,7 +64,7 @@ a written contract and disjoint files.
 
 **The mock comes first** (`harness.json → mock`, `docs/mock-in-app.md`): a plan declares `Screens: <REVISION.json>` or
 `Screens: none — <reason>`; with screens, the mock is built inside the app and nothing outside `mock.paths` is
-programmed until the person writes «apruebo el mock <slug>» (or «sin mock») as its own sentence. The gate blocks in **both** profiles.
+programmed until the person writes «apruebo el mock <slug>» (or «sin mock») as the whole message. The gate blocks in **both** profiles.
 
 **The database is declared, never deduced** (`harness.json → database`, `docs/database-stage.md`): `disposable` → fix the
 original migration, no backfills; `persistent` → data that cannot be lost: a new migration, and rewrites of published ones

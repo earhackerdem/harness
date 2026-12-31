@@ -21,8 +21,10 @@ Kinds (contract.md § New hook approvals.py):
   mock        {kind, ts, session, change, slug, codigo, files}: «apruebo el mock <slug>» / «I approve mock <slug>», with
               <slug> the one in the REVISION.json the active plan declares on its `Screens:` line. `files` holds the
               sha256 of each file under `codigo`, so validation-check can say what changed since (C-36).
-  mock-waiver {kind, ts, session, change}: «sin mock» / «without mock» on its own line or closing a sentence. On a
-              /epe-autopilot or /epe-orchestrator prompt it is `sin_mock: true` on the delegation instead.
+  mock-waiver {kind, ts, session, change}: «sin mock» / «without mock» as the whole message. On a /epe-autopilot or
+              /epe-orchestrator prompt, as its last clause, it is `sin_mock: true` on the delegation instead (with `done`:
+              the active change if already executed); the gate then writes the waiver (`from`: the delegation's ts) for
+              the first other change it reaches.
   statement   {kind, ts, session, text}: a prompt naming mvp / accept / approve (and the Spanish forms). track.py and
               branch-flow.py look a person's name up in it.
 Python 3.9 compatible (the macOS system one), stdlib only.
@@ -327,8 +329,8 @@ def screens_line(text):
     """The plan's declaration: a REVISION.json path, or `none — <reason>`; "" for no line, a placeholder or a bare
     `none`. The templates' trailing comment and backticks around the path are not part of it."""
     for found in SCREENS.finditer(text):
-        value = re.sub(r"<!--.*?(-->|$)", "", found.group(1)).strip().strip("`").strip()
-        if re.match(r"none\b[\s—–:,-]+[^<\s]", value):
+        value = re.sub(r"<!--.*?(-->|$)", "", found.group(1)).replace("`", "").strip()
+        if re.match(r"none(?!\w)[\s—–:,;.(\-]+[^\W_]", value):
             return value
         if value.endswith(".json") and not value.startswith(("<", "none")):
             return value
@@ -393,16 +395,17 @@ def mock_gate(rel, bases, cfg, cwd):
     change, _ = read_active(bases)
     if not change or pointer_problem(change, cfg) or not any(os.path.isdir(os.path.join(b, change)) for b in bases):
         return "pass", ""  # no change in progress (a typo, a fix): today's rules
-    if any(change.startswith(a + "/") for a in archive_roots(cfg)):
-        return "pass", ""  # closed: follow-up fixes use the plan gate only
+    archived = any(change.startswith(a + "/") for a in archive_roots(cfg))
     if not paths:
         return "block", ("harness.json → mock is not {\"paths\": [\"frontend/\"]}, so the screens cannot be told apart. "
                          "Fix it, or remove the key to turn the mock gate off")
     records = read_ledger(cwd)
+    if archived and any(r.get("kind") == "mock" and same_change(r.get("change"), change) for r in records):
+        return "pass", ""
     if any(r.get("kind") == "mock-waiver" and same_change(r.get("change"), change) for r in records):
         return "pass", ""
     delegation = fresh_delegation(records)
-    if delegation and delegation.get("sin_mock") and not any(r.get("from") == delegation.get("ts") for r in records):
+    if delegation and delegation.get("sin_mock") and delegation.get("done") != change and not any(r.get("from") == delegation.get("ts") for r in records):
         # «sin mock» in the request belongs to the first change it reaches, and stays with it
         append(cwd, {"kind": "mock-waiver", "ts": stamp(), "change": change, "from": delegation.get("ts")})
         return "pass", ""
@@ -413,8 +416,10 @@ def mock_gate(rel, bases, cfg, cwd):
             screens = screens_line(f.read())
     except (OSError, UnicodeDecodeError):
         screens = ""
+    if archived and (not screens or screens.startswith("none")):
+        return "pass", ""  # closed with no mock to approve: follow-up fixes use the plan gate only
     if not screens:
-        return "block", (f"{change}/{plan_file} has no line `Screens:`. Declare `Screens: <path to the REVISION.json>` "
+        return "block", (f"{change}/{plan_file} has no valid line `Screens:`. Declare `Screens: <path to the REVISION.json>` "
                          "(build that mock inside the app first, docs/mock-in-app.md) or `Screens: none — <reason>`")
     on_screen = matches(rel, paths)
     if screens.startswith("none"):
