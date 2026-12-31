@@ -47,16 +47,24 @@ argument-hint: '[change path; defaults to .epe/active] · "plan approved" to ope
 ## Prototype gate (changes that add or alter user-facing screens)
 The person approving often will not read the plan's prose, and never the delta specs (measured in origin:
 GlobalHealth 2026-10-12, a whole cycle built on a wrong model that a mock exposed in minutes). So, when the change
-touches screens, the plan ships with a **navigable mock**: mock data drawn from `product/dominio.md`'s glossary
-when it exists, every actionable element labeled with the id of the acceptance criterion it satisfies (toggleable
-`AC-n` badges) and the story's text verbatim at the top of the criteria legend. The mock's HTML is committed to
-the repo next to the change (or `product/prototipos/`) and opened locally; no hosted copy (artifact, v0) unless the
-person asks, since it is bound to one account and its sharing permissions. The repo file is the source of truth. The textual approval then means "I navigated the prototype and this is what I want" — ask for
-exactly that. The AC ids travel the whole chain: prototype badge → scenario → test name → validation.md. The specs
-do not disappear: they remain the contract the tests are written from, and they alone cover errors, limits and
-regulations (the mock only shows happy paths). If the person prefers an external tool, emit a ready prompt for
-Claude Design / v0 / Stitch instead of the page; when the interaction is genuinely uncertain, two cheap variants
-beat one debate. Changes with no visible surface skip this section, and say so.
+touches screens, the plan ships with a **navigable mock**, and nothing else is programmed until the person approves it.
+
+**Where the mock lives.** With a real frontend, the mock IS the product (`docs/mock-in-app.md`, read it): the real
+screen and route, only the network simulated, a `REVISION.json` describing the screen. Never a parallel HTML. Before
+there is any frontend: a committed HTML in `product/prototipos/` (or next to the change).
+
+**The plan declares it**, on its own line: `Screens: <path to the REVISION.json>` or `Screens: none — <reason>`. In a
+project with `harness.json → mock` (`{"paths": [screen and simulated-data prefixes]}`) a gate reads that line, in
+both profiles: until the person writes «apruebo el mock <slug>» (or «sin mock») only `mock.paths` can be edited, and
+they need no approved plan. A project with a frontend and no `mock` key: propose adding it, in the same change.
+
+**Content.** Mock data drawn from `product/dominio.md`'s glossary when it exists, the story's text and the criteria it
+satisfies visible through the review layer (`scripts/mock-feedback.py`). Show it running (URL, also the LAN one for a
+phone) and ask exactly for "I navigated it and this is what I want"; changes iterate on the same mock. The AC ids
+travel the whole chain: mock section → scenario → test name → validation.md. The specs do not disappear: they remain
+the contract the tests are written from, and they alone cover errors, limits and regulations (the mock only shows
+happy paths). Order: plan → mock → the person approves → backend and robust tests. Changes with no visible surface
+declare `Screens: none` and skip this section.
 
 ## With `engine: openspec`
 The plan is `design.md` + `tasks.md` from the `harness-epe` schema (template with `Status:`, Interface contract, test

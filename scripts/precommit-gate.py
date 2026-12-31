@@ -8,6 +8,7 @@ plan with `Status: APPROVED`, and the approvals ledger's record of the person's 
 delegation: `_approvals.plan_approved`, the same function, never a copy):
   supervised  → exit 1 with the reason on stderr (git refuses the commit);
   autonomous  → exit 0 with a warning on stderr.
+Before that, the mock gate (C-36, `_approvals.mock_gate`) exits 1 in both profiles.
 No `code` staged → silent exit 0. The profile is HARNESS_PROFILE, else .claude/profile.env (supervised without it);
 there is no session here, so no snapshot: the files are read. An internal error never blocks a commit: exit 0 with
 one stderr line saying the commit was NOT checked (the CI gate, harness-gates.py, is the net behind it).
@@ -43,6 +44,13 @@ def main():
         ok = not code
     else:
         code = [x for x in paths if _config.is_code(x, cfg)]
+        verdicts = {x: _approvals.mock_gate(x, [cwd, _config.root(cwd)], cfg, cwd) for x in code}
+        blocked = [x for x in code if verdicts[x][0] == "block"]
+        if blocked:  # C-36: both profiles
+            print(f"BLOCKED (mock gate, both profiles): this commit stages {blocked[0]} but {verdicts[blocked[0]][1]}.",
+                  file=sys.stderr)
+            return 1
+        code = [x for x in code if verdicts[x][0] == "pass"]
         if not code:
             return 0
         ok, detail = _approvals.plan_approved([cwd, _config.root(cwd)], cfg, cwd)

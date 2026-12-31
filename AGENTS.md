@@ -62,6 +62,10 @@ interface contract, the orchestrator commits it as `test:`, an `implementer` age
 tests (`guard-tests.py` enforces it over `harness.json → tests`, `make tdd-check` verifies by git). Parallel only with
 a written contract and disjoint files.
 
+**The mock comes first** (`harness.json → mock`, `docs/mock-in-app.md`): a plan declares `Screens: <REVISION.json>` or
+`Screens: none — <reason>`; with screens, the mock is built inside the app and nothing outside `mock.paths` is
+programmed until the person writes «apruebo el mock <slug>» (or «sin mock»). The gate blocks in **both** profiles.
+
 ## The optional product layer: where stories come from
 Above `changes/` there can be a `product/` folder (`make product-init`), never gated by hooks, with optional
 artefacts in order: **`dominio.md` + `roles-permisos.md`** (`/product-discovery`, for any product with structured

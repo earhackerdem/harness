@@ -27,10 +27,17 @@ A phrase like «como los últimos PRs» or «procede como con las tareas anterio
 | accept the exploration matrix | merge a PR or onto a protected or stage branch (bringing the base INTO your own branch is fine), deploy, push to a protected branch, `--force` |
 | in the mvp lane, defer the test gates of a change stamped `**Track:** mvp` and say so (`/track`) | «MVP approved»: `make track TO=quality APPROVED_BY=…` takes a name the person gave for this approval, never one the agent writes |
 | `Status: APPROVED` in `plan.md` | anything in `harness.json → blocked_commands` |
+| the plan's technical changes after the mock approval, unless drastic | approve the mock (the person's words, or their «sin mock») |
 | the review gate: confirm / reject / defer each finding | delete data the person did not point at; create repos or resources outside the repo |
 | be the fixer of what was confirmed (`/epe-5-apply`) | contradict `memory/decisions/` or a `memory/closed/` verdict silently |
 | answer its own open questions with the least risky option | push to a third-party or public repo the project rules do not already authorize |
 | open the change PR against the dev branch (`branch_flow`) | accept a change in staging (`make promote TO=main ACCEPTED_BY=…` takes a person's word, `/promote`) |
+
+**After the mock is approved, technical changes do not stop the run**: update the plan and specs, say so in the report
+and in the PR. Stop again only for a **drastic** one: the architecture changes; a new dependency or service; existing
+data migrates differently or is lost; security or privacy change; or what the person approved changes (flow, field,
+acceptance criterion). Screens touched after the approval (connecting the backend, review fixes) do not stop either:
+`make validation-check` names them and the PR shows each with a before/after screenshot.
 
 **Stop and ask** only when: the next step is irreversible outside the PR; two readings of the request lead to
 materially different products; a decision or closed verdict would have to change; credentials or a paid resource are
@@ -49,7 +56,11 @@ needed. Anything else: decide, write the assumption in `story.md § Notes`, keep
 3. **Explore** (`/epe-1-explore`): empirical first — run the real thing, measure, reproduce — then docs; citer
    inventory; the matrix is accepted by delegation and says so in its first line.
 4. **Plan** (`/epe-2-plan`): `Status: APPROVED` + `Approved: <date>, by delegation of <NAME> (<ROLE>): "<their words>"`.
-   One test per criterion; the gate that closes the work.
+   One test per criterion; the gate that closes the work; the `Screens:` line.
+4b. **The one stop** (only when the plan declares a mock): build the mock inside the app (`docs/mock-in-app.md`), then
+   end the turn presenting **together** the running mock (URL), the technical plan in a few lines and the paths of the
+   plan and specs, so the person reviews both at once. Wait for «apruebo el mock <slug>» (their «sin mock» skips it).
+   The delegation does not approve the mock: the gate refuses anything outside `mock.paths` until they do.
 5. **Execute** (`/epe-3-execute`): in the development flavor, `validation.md`'s cases from the story before the code
    (`make validation-check STAGE=cases`, their own `test:` commit), red committed as `test:`, then green; the real pass against the real system: `## Setup` first, every
    case run (Playwright or the browser tool for anything visible; the clicks may go to `browser-runner`), each one trying to break its criterion, and **look

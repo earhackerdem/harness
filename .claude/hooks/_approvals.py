@@ -18,6 +18,11 @@ Kinds (contract.md § New hook approvals.py):
               Status after the person's prompt, and an archived plan keeps its approval (the path is not hashed).
   delegation  {kind, ts, session, skill}: the prompt starts with /epe-autopilot or /epe-orchestrator. Valid 12 h, which
               also covers the orchestrator's headless children (they share the git common dir).
+  mock        {kind, ts, session, change, slug, codigo, files}: «apruebo el mock <slug>» / «I approve mock <slug>», with
+              <slug> the one in the REVISION.json the active plan declares on its `Screens:` line. `files` holds the
+              sha256 of each file under `codigo`, so validation-check can say what changed since (C-36).
+  mock-waiver {kind, ts, session, change}: «sin mock» / «without mock» on its own line or closing a sentence. On a
+              /epe-autopilot or /epe-orchestrator prompt it is `sin_mock: true` on the delegation instead.
   statement   {kind, ts, session, text}: a prompt naming mvp / accept / approve (and the Spanish forms). track.py and
               branch-flow.py look a person's name up in it.
 Python 3.9 compatible (the macOS system one), stdlib only.
@@ -310,3 +315,134 @@ def plan_approved(bases, cfg, cwd):
                    "delegation younger than 12 h. The line alone is not an approval: the person writes \"plan approved\" "
                    "in their own prompt (the approvals.py hook records it); if the plan changed after they approved it, "
                    "they approve it again")
+
+
+# ---------- the mock gate (C-36): in a project with `harness.json → mock`, the screens are approved before anything else ----------
+# Why (2026-12-30): an agent followed epe-2-plan, produced a loose HTML and was ready to program the backend; the plan
+# gate cannot tell the mock from the product, and in the autonomous profile it only warns. This one blocks in both.
+SCREENS = re.compile(r"^Screens:[ \t]*(none\b.*|\S+\.json)[ \t]*$", re.M)
+
+
+def mock_paths(cfg):
+    """`harness.json → mock.paths`: screens and simulated data. [] (no key) turns the whole gate off."""
+    m = cfg.get("mock")
+    paths = m.get("paths") if isinstance(m, dict) else None
+    return [p for p in paths if isinstance(p, str) and p] if isinstance(paths, list) else []
+
+
+def review(bases, rel):
+    """(slug, codigo) of the REVISION.json at `rel` in the first base that has a readable one; ("", []) otherwise."""
+    for base in bases:
+        try:
+            with open(os.path.join(base, rel), encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            codigo = data.get("codigo")
+            return str(data.get("slug") or ""), [c for c in codigo if isinstance(c, str)] if isinstance(codigo, list) else []
+    return "", []
+
+
+def file_hashes(base, codigo):
+    """{relative path: sha256} of every file under `codigo` (files or folders; dot files left out)."""
+    found = []
+    for entry in codigo:
+        full = os.path.join(base, entry)
+        if os.path.isdir(full):
+            for folder, _, names in os.walk(full):
+                found += [os.path.relpath(os.path.join(folder, n), base) for n in names if not n.startswith(".")]
+        elif os.path.isfile(full):
+            found.append(entry)
+    out = {}
+    for rel in sorted(found):
+        try:
+            with open(os.path.join(base, rel), "rb") as f:
+                out[rel.replace(os.sep, "/")] = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            continue
+    return out
+
+
+def same_change(recorded, change):
+    """The record's change and `change` are the same folder, also after archiving (C-03-z, 2026-12-01-add-w)."""
+    a, b = os.path.basename(str(recorded or "").rstrip("/")), os.path.basename(change.rstrip("/"))
+    return bool(a) and (b == a or ("archive" in change and b.endswith("-" + a)))
+
+
+def mock_gate(rel, bases, cfg, cwd):
+    """(verdict, why) for a `code` path. "pass": no opinion, the plan gate rules. "allow": mock phase, a screen may be
+    edited with no approved plan. "block": refused in both profiles; `why` names what is missing."""
+    paths = mock_paths(cfg)
+    if not paths:
+        return "pass", ""
+    from _config import matches  # late: _config is not a dependency of the ledger itself
+    bases = list(dict.fromkeys(b for b in bases if b))
+    change, _ = read_active(bases)
+    if not change or pointer_problem(change, cfg) or not any(os.path.isdir(os.path.join(b, change)) for b in bases):
+        return "pass", ""  # no change in progress (a typo, a fix): today's rules
+    records = read_ledger(cwd)
+    delegation = fresh_delegation(records)
+    if (delegation and delegation.get("sin_mock")) or any(
+            r.get("kind") == "mock-waiver" and same_change(r.get("change"), change) for r in records):
+        return "pass", ""
+    plan_file = cfg.get("plan_file") or "plan.md"
+    _, plan, _ = resolve_plan(bases, cfg)
+    try:
+        with open(plan, encoding="utf-8") as f:
+            found = SCREENS.search(f.read())
+    except (OSError, UnicodeDecodeError):
+        found = None
+    if not found:
+        if any(change.startswith(a + "/") for a in archive_roots(cfg)):
+            return "pass", ""  # archived before this gate existed
+        return "block", (f"{change}/{plan_file} has no line `Screens:`. Declare `Screens: <path to the REVISION.json>` "
+                         "(build that mock inside the app first, docs/mock-in-app.md) or `Screens: none — <reason>`")
+    screens = found.group(1).strip()
+    on_screen = matches(rel, paths)
+    if screens.startswith("none"):
+        if on_screen:
+            return "block", (f"the plan says `Screens: none` and {rel} is a screen (harness.json → mock.paths): declare the "
+                             "REVISION.json on that line and have the mock approved")
+        return "pass", ""
+    slug, _ = review(bases, screens)
+    if slug and any(r.get("kind") == "mock" and r.get("slug") == slug and same_change(r.get("change"), change)
+                    for r in records):
+        return "pass", ""
+    if on_screen or rel == screens:
+        return "allow", ""
+    if not slug:
+        return "block", f"{screens} (the plan's `Screens:` line) does not exist or has no slug: build the mock first"
+    return "block", (f"the mock «{slug}» is not approved, so nothing but the screens is programmed yet. Show it to the "
+                     f"person: they write \"apruebo el mock {slug}\" (or \"sin mock\" to skip it) in their own prompt")
+
+
+def mock_record(bases, cfg, slug):
+    """The record of an approval of mock `slug` for the active change; None when the active plan declares another."""
+    change, plan, problem = resolve_plan(bases, cfg)
+    if problem:
+        return None
+    try:
+        with open(plan, encoding="utf-8") as f:
+            found = SCREENS.search(f.read())
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not found or found.group(1).startswith("none"):
+        return None
+    for base in bases:
+        declared, codigo = review([base], found.group(1).strip())
+        if declared:
+            if declared != slug:
+                return None
+            return {"kind": "mock", "change": change, "slug": slug, "codigo": codigo, "files": file_hashes(base, codigo)}
+    return None
+
+
+def changed_screens(cwd, top, change):
+    """The files of the approved mock of `change` (its folder) that differ from what was approved; [] without a record."""
+    records = [r for r in read_ledger(cwd) if r.get("kind") == "mock" and same_change(r.get("change"), change)]
+    if not records:
+        return []
+    was = records[-1].get("files") or {}
+    now_ = file_hashes(top, records[-1].get("codigo") or [])
+    return sorted(k for k in set(was) | set(now_) if was.get(k) != now_.get(k))

@@ -41,3 +41,23 @@ before there is any frontend (`docs/tracks.md`, «the mock-first loop»).
 - **Plain `http` has no `navigator.clipboard`** (a phone on the LAN, a CI browser): the copy button needs a fallback
   (`document.execCommand("copy")`), and its test must force that path to be deterministic.
 - **A QR code is drawn on the client.** A QR image service would receive the link, and the secret with it.
+
+## The gate (C-36)
+
+Turn it on in `harness.json`, with the folders that hold screens and simulated data:
+
+```json
+"mock": {"paths": ["frontend/"]}
+```
+
+The active change's plan then declares `Screens: <path to the REVISION.json>` or `Screens: none — <reason>`. Until the
+person approves, `gate-plan.py` and the `pre-commit` hook refuse every `code` path outside `mock.paths`, in both
+profiles; the screens themselves need no approved plan yet.
+
+- **Who opens it:** the person, writing «apruebo el mock <slug>» / «I approve mock <slug>» (the review layer's «Approve
+  mock» button copies that text) or «sin mock» / «without mock» on its own line or closing a sentence. A
+  `<slug>.aprobado.md` written by the agent opens nothing.
+- **Changing screens afterwards** closes nothing: `make validation-check` lists the files of `codigo` that differ from
+  what was approved, for the PR.
+- **Limits:** with no active change the gate does not apply; a backend-only change writes `Screens: none`; in a second
+  worktree the approval is written in a session of that worktree.

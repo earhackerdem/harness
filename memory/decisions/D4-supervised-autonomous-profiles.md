@@ -15,3 +15,5 @@ status: accepted
 - **Amended by C-35** (2026-12-21, Saúl Pérez: «resuelve todos los puntos encontrados», plan approved): the profile is
   read once per session (SessionStart snapshot) and frozen for it, so an agent writing `profile.env` mid-session changes
   nothing until the next session a person starts. Still two values; supervised still blocks.
+- **Amended by C-36** (2026-12-30, Saúl Pérez): the mock gate is the exception to «autonomous warns»: in a project with
+  `harness.json → mock` it blocks in both profiles. The person can skip it for one change by writing «sin mock».
