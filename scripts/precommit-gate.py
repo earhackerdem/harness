@@ -16,6 +16,7 @@ Usage (cwd = the worktree's top level, as git runs hooks): python3 scripts/preco
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -74,6 +75,66 @@ def database_problem(cwd, cfg, paths, _approvals, _config):
     return ""
 
 
+def mock_problem(cwd, paths, _approvals):
+    """An agent's commit cannot drop or widen HEAD's `mock`: that would open the gate for the next commit."""
+    if "harness.json" not in paths or not _approvals.under_agent() or "harness.json" in merged_in(cwd):
+        return ""
+
+    def mock(spec):
+        p = subprocess.run(["git", "show", spec], cwd=cwd, capture_output=True, text=True, timeout=10)
+        try:
+            data = json.loads(p.stdout or "{}") if p.returncode == 0 else {}
+        except ValueError:
+            data = {}
+        return data if isinstance(data, dict) else {}
+
+    head, staged = mock("HEAD:harness.json"), mock(":harness.json")
+    if not head.get("mock"):
+        return ""
+    old, new = _approvals.mock_paths(head), _approvals.mock_paths(staged)
+    if new and all(any(n.startswith(o) for o in old) for n in new) and all(any(o.startswith(n) for n in new) for o in old):
+        return ""
+    return ("this commit drops or widens harness.json → mock. That is the person's decision: they commit it from their "
+            "own terminal.")
+
+
+def mock_config(cwd, cfg, _approvals, _config):
+    """Inside an agent session, a commit cannot loosen the mock gate by editing the harness.json it has not committed."""
+    p = subprocess.run(["git", "show", "HEAD:harness.json"], cwd=cwd, capture_output=True, text=True, timeout=10)
+    try:
+        head = json.loads(p.stdout or "{}") if p.returncode == 0 else {}
+    except ValueError:
+        head = {}
+    if not isinstance(head, dict) or not head.get("mock") or not _approvals.under_agent():
+        return cfg
+    return dict(cfg, mock=head["mock"], changes_dir=head.get("changes_dir") or cfg.get("changes_dir"))
+
+
+def merged_in(cwd):
+    """The staged paths a merge brings by itself: identical to MERGE_HEAD's, or to git's own merge of both sides; empty
+    outside a merge."""
+    def names(*args):
+        p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=10)
+        return set(p.stdout.split("\0")) - {""} if p.returncode == 0 else None
+
+    differs = names("diff", "--cached", "--name-only", "-z", "MERGE_HEAD")
+    staged = names("diff", "--cached", "--name-only", "-z")
+    if differs is None or staged is None:
+        return set()
+
+    def rev(spec):
+        p = subprocess.run(["git", "rev-parse", "--verify", "-q", spec], cwd=cwd, capture_output=True, text=True, timeout=10)
+        return p.stdout.strip()
+
+    # git >= 2.38; the tree comes first in the output, conflicts or not. A conflicted file holds markers there.
+    out = subprocess.run(["git", "merge-tree", "--write-tree", "HEAD", "MERGE_HEAD"], cwd=cwd, capture_output=True,
+                         text=True, timeout=30).stdout.split("\n", 1)[0].strip()
+    clean = set()
+    if re.fullmatch(r"[0-9a-f]{40,64}", out):
+        clean = {x for x in staged if rev(":" + x) and rev(":" + x) == rev(f"{out}:{x}")}
+    return (staged - differs) | clean
+
+
 def main():
     sys.path.insert(0, HOOKS)
     import _approvals
@@ -83,6 +144,7 @@ def main():
     cfg = _config.load(cwd)
     paths = staged_paths(cwd)
     reason = database_problem(cwd, cfg, paths, _approvals, _config)  # C-37, both profiles
+    reason = reason or mock_problem(cwd, paths, _approvals)
     if reason:
         print("BLOCKED (both profiles). " + reason, file=sys.stderr)
         return 1
@@ -92,8 +154,10 @@ def main():
         ok = not code
     else:
         code = [x for x in paths if _config.is_code(x, cfg)]
-        verdicts = {x: _approvals.mock_gate(x, [cwd, _config.root(cwd)], cfg, cwd) for x in code}
-        blocked = [x for x in code if verdicts[x][0] == "block"]
+        gated = mock_config(cwd, cfg, _approvals, _config)
+        verdicts = {x: _approvals.mock_gate(x, [cwd, _config.root(cwd)], gated, cwd) for x in code}
+        incoming = merged_in(cwd)  # a merge of main: what arrives unchanged from the other side is not this change's work
+        blocked = [x for x in code if verdicts[x][0] == "block" and x not in incoming]
         if blocked:  # C-36: both profiles
             print(f"BLOCKED (mock gate, both profiles): this commit stages {blocked[0]} but {verdicts[blocked[0]][1]}.",
                   file=sys.stderr)
