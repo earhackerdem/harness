@@ -2,6 +2,7 @@
 
 Status: DRAFT   <!-- /epe-2-plan changes this to `Status: APPROVED` when the user writes "plan approved" -->
 Date: YYYY-MM-DD · Approved by: <name (role)> on YYYY-MM-DD
+Screens: <path to the REVISION.json | none — reason>   <!-- the mock gate (harness.json → mock, docs/mock-in-app.md) -->
 
 ## Goal
 <1-2 measurable sentences.>

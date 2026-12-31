@@ -2,6 +2,7 @@
 
 Status: DRAFT   <!-- the harness gate: "plan approved" from the person you work with → `Status: APPROVED` -->
 Approved by: <name (role)> on YYYY-MM-DD
+Screens: <path to the REVISION.json | none — reason>   <!-- the mock gate (harness.json → mock, docs/mock-in-app.md) -->
 
 ## Context
 <!-- Current state and constraints that shape the approach. See proposal.md for motivation; don't restate it. -->
