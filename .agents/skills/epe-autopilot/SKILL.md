@@ -1,6 +1,6 @@
 ---
 name: epe-autopilot
-description: Runs the WHOLE EPE cycle for one request without stopping at the intermediate gates, under a delegation the person grants by invoking it — story, exploration, plan approved "by delegation", red → green, real pass with screenshots looked at, truly green suites, PR, ONE round of adversarial review with the agent as gate and fixer, archive as the last commit, and a final report with every assumption to confirm. Merging stays human. Use when the user says "/epe-autopilot <request>", "no te frenes", "hasta dejar el PR", "como los últimos PRs", "procede como con las tareas anteriores", "full cycle", "take it to a reviewed PR".
+description: Runs the WHOLE EPE cycle for one request without stopping at the intermediate gates, under a delegation the person grants by invoking it — story, exploration, plan approved "by delegation", red → green, real pass with screenshots looked at, truly green suites, PR, ONE round of adversarial review with the agent as gate and fixer, archive as the last commit, and a final report with every assumption to confirm. Merging stays human. The delegation exists only when the person types the literal slash command "/epe-autopilot <request>" (gate-plan checks it in the approvals ledger); "no te frenes", "hasta dejar el PR", "full cycle", "autopilot", "take it to a reviewed PR" are reasons to suggest that command, not a delegation.
 argument-hint: <the request; defaults to the last user message>
 ---
 
@@ -12,6 +12,14 @@ Invoking this skill IS the delegation: the person hands the agent the gates the 
 (odoo-harness, Saúl Pérez, 2026-10-29/30): seven changes in a row (PRs #16-#23) ran this way, each ending in a PR with its
 review applied, its folder archived and a list of assumptions to confirm; the one thing that broke was outside the cycle (stacked PRs
 merged into their bases, not into `main`), so step 0 now checks it.
+
+**The delegation is the slash command, nothing else (C-35).** It exists only when the person's own prompt starts
+with the literal slash command `/epe-autopilot` (or `/epe-orchestrator`). The `approvals.py` hook then records a
+`delegation` line in the approvals ledger (`<git common dir>/harness/approvals.jsonl`), valid 12 h, and `gate-plan`
+checks that ledger before it lets a `code` edit through: `Status: APPROVED` written by the agent opens nothing on its own.
+A phrase like «como los últimos PRs» or «procede como con las tareas anteriores» delegates nothing; a headless prompt
+(`claude -p`) records nothing either. If the person asks for the full cycle in other words, ask them to type
+`/epe-autopilot <request>`, or work through the normal gates (they write "plan approved").
 
 ## What the delegation covers, and what it never does
 | Delegated (write "by delegation of <NAME>, <ROLE>" each time) | Never, even under delegation |

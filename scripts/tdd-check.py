@@ -13,8 +13,20 @@ Also, if the active change's tasks.md (.epe/active, or --tasks) tags N tasks `te
 collapsed everything into one red, 2026-10-08).
 In the mvp lane (harness.json → track), an active change whose story says `**Track:** mvp` is SKIPPED with a line that says so
 and names the debt (C-21, .claude/hooks/_track.py).
-Exit 0 clean · 1 failure (no red commit, tests changed after it, or fewer reds than groups) · 2 not a git repo. Usage:
-  python3 scripts/tdd-check.py [--since REF] [--tests PATH ...] [--tasks FILE] [--root DIR]
+Stricter proof (C-35, 2026-12-21). The adversarial audit passed this check with a history it should have refused: the
+red only has to be the NEWEST `test:` commit, so a `test:` commit after the implementation could loosen the tests and
+become the red the diff is measured from; and a `test:` commit could carry implementation too. Now:
+  - `harness.json → test_config` paths (e.g. a Playwright config) are diffed with the tests;
+  - a `test:` commit that touches `code` that is not a test path fails;
+  - a `test:` commit after the first implementation commit (any other commit touching `code`) that modifies or deletes
+    a test path present before it fails, unless --evidence (default `<.epe/active>/evidence.md`) cites that commit's
+    short sha (7+ hex chars): a wrong red can be fixed, out loud, never in silence. Adding a new test file passes;
+  - after the first `test:` commit, a commit that is NOT a `test:` commit (the branch's own, merges aside) and modifies
+    or deletes a test path fails under the same citation rule: otherwise an implementation commit could edit a test and
+    a later `test:` commit that only adds a file would become the red the diff is measured from (C-35, 2026-12-22).
+Exit 0 clean · 1 failure (no red commit, tests changed after it, fewer reds than groups, a test: commit carrying code,
+an unexplained post-implementation test change) · 2 not a git repo. Usage:
+  python3 scripts/tdd-check.py [--since REF] [--tests PATH ...] [--tasks FILE] [--evidence FILE] [--root DIR]
 """
 import argparse
 import json
@@ -56,11 +68,96 @@ def default_since(root):
     return out.splitlines()[-1] if code == 0 and out else ""
 
 
+def load_cfg(root):
+    """_config.load(root) (no session: the file), or None when the hooks are not importable."""
+    try:
+        import _config
+        return _config.load(root)
+    except Exception:
+        return None
+
+
+def commit_changes(root, sha):
+    """[(status, path)] of one commit against its first parent (the empty tree for a root commit), renames split."""
+    _, out = git(root, "diff-tree", "--root", "-r", "--no-commit-id", "--no-renames", "--name-status", "-m",
+                 "--first-parent", sha)
+    rows = []
+    for line in out.splitlines():
+        status, _, path = line.partition("\t")
+        if path:
+            rows.append((status[:1], path))
+    return rows
+
+
+def cited_shas(evidence):
+    """The hex tokens of 7+ chars an evidence file holds (lower-cased); empty when there is no such file."""
+    import re
+    try:
+        text = open(evidence, encoding="utf-8").read()
+    except (OSError, UnicodeDecodeError):
+        return set()
+    return {m.lower() for m in re.findall(r"(?<![0-9A-Za-z])[0-9a-fA-F]{7,40}(?![0-9A-Za-z])", text)}
+
+
+def history_problems(root, rng, cfg, test_pats, evidence):
+    """The C-35 rules over the commits in `rng`, oldest first: one message per failing commit."""
+    if cfg is None:
+        return ["cannot import .claude/hooks/_config.py, so the C-35 history rules (a test: commit carrying code, a "
+                "post-implementation test change) were NOT checked"]
+    import _config
+    tcfg = dict(cfg, tests=list(test_pats), test_config=[])  # --tests, when given, decides what a test is here too
+
+    def is_test(path):
+        return _config.is_test(path, tcfg)
+
+    _, log = git(root, "log", "--reverse", "--format=%H %s", rng)
+    # the branch's own non-merge commits: a merge (main into the branch, GitHub's PR merge) diffs against its first
+    # parent and would show other people's test edits as if this branch made them
+    _, own = git(root, "log", "--first-parent", "--no-merges", "--format=%H", rng)
+    own = set(own.split())
+    cites = cited_shas(evidence) if evidence else set()
+    problems, impl_seen, red_seen = [], "", ""
+    for line in log.splitlines():
+        sha, _, subject = line.partition(" ")
+        rows = commit_changes(root, sha)
+        if red_seen and not subject.startswith("test") and sha in own:
+            # C-35 extra (2026-12-22): the implementer edits a test, then a later `test:` commit that only adds a file
+            # becomes the newest red and the diff from it is clean. Any non-test commit after the first red that
+            # modifies or deletes a test is the implementer touching the tests: refused unless cited, like below.
+            changed = [p for s, p in rows if s in ("M", "D", "T") and is_test(p)]
+            if changed and not any(sha.startswith(c) for c in cites):
+                where = evidence or "<.epe/active>/evidence.md (there is no active change)"
+                problems.append(
+                    f"the commit {sha[:8]} ({subject}) is not a `test:` commit but modifies or deletes test(s) after the "
+                    f"first red {red_seen[:8]}: {', '.join(changed[:5])}. Tests change only in the tester's `test:` "
+                    f"commits; if this one had to, cite {sha[:7]} in {where} with the reason.")
+        if subject.startswith("test"):
+            red_seen = red_seen or sha
+            carried = [p for _, p in rows if _config.is_code(p, cfg) and not is_test(p)]
+            if carried:
+                problems.append(f"the `test:` commit {sha[:8]} ({subject}) also touches implementation: "
+                                f"{', '.join(carried[:5])}. The red commit carries tests only; code goes in its own commit.")
+            if impl_seen:
+                changed = [p for s, p in rows if s in ("M", "D", "T") and is_test(p)]
+                if changed and not any(sha.startswith(c) for c in cites):
+                    where = evidence or "<.epe/active>/evidence.md (there is no active change)"
+                    problems.append(
+                        f"the `test:` commit {sha[:8]} ({subject}) modifies or deletes test(s) that existed before it, after "
+                        f"the implementation began (first implementation commit {impl_seen[:8]}): {', '.join(changed[:5])}. "
+                        f"A post-implementation change to the red is allowed only out loud: cite {sha[:7]} in {where} "
+                        "with the reason.")
+        elif not impl_seen and any(_config.is_code(p, cfg) for _, p in rows):
+            impl_seen = sha
+    return problems
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="", help="ref the task started from (default: merge-base with main/master, or the root commit)")
     ap.add_argument("--tests", nargs="*", default=None, help="test paths (default: harness.json → tests)")
     ap.add_argument("--tasks", default="", help="tasks.md to count `test→impl` groups (default: <.epe/active>/tasks.md)")
+    ap.add_argument("--evidence", default="", help="evidence.md that cites post-implementation test commits "
+                                                   "(default: <.epe/active>/evidence.md)")
     ap.add_argument("--root", default=os.getcwd())
     a = ap.parse_args()
     root = os.path.abspath(a.root)
@@ -81,12 +178,16 @@ def main():
         if why:
             print(f"tdd-check: · {why}")
     tests = a.tests
+    try:
+        raw = json.load(open(os.path.join(root, "harness.json"), encoding="utf-8"))
+        raw = raw if isinstance(raw, dict) else {}
+    except Exception:
+        raw = {}
     if tests is None:
-        try:
-            tests = json.load(open(os.path.join(root, "harness.json"), encoding="utf-8")).get("tests") or []
-        except Exception:
-            tests = []
+        tests = raw.get("tests") or []
     tests = [t for t in tests if isinstance(t, str) and t]
+    test_config = raw.get("test_config") if isinstance(raw.get("test_config"), list) else []
+    tests += [t for t in test_config if isinstance(t, str) and t and t not in tests]  # diffed like tests (C-35)
     if not tests:
         print("tdd-check: harness.json → tests is empty; nothing to check (fill it or pass --tests)"); return 1
     since = a.since or default_since(root)
@@ -122,9 +223,14 @@ def main():
         return 1
     pathspecs = [t.rstrip("/") if not any(c in t for c in "*?[") else f":(glob){t}" for t in tests]
     code, diff = git(root, "diff", "--stat", red, "--", *pathspecs)
+    evidence = a.evidence or (os.path.join(root, active, "evidence.md") if active else "")
+    problems = history_problems(root, rng, load_cfg(root), tests, evidence)
     if diff:
         print(f"tdd-check: ✗ test paths changed after the red commit {red[:8]} ({red_subject}):\n{diff}")
         print("The implementer does not touch tests; if a test was wrong, the fix goes back to the tester and gets its own `test:` commit.")
+    for p in problems:
+        print(f"tdd-check: ✗ {p}")
+    if diff or problems:
         return 1
     print(f"tdd-check: ✓ red commit {red[:8]} ({red_subject}); test paths {tests} unchanged since"
           + (f"; {len(reds)} red commit(s) for {groups} test→impl group(s)" if groups else "")

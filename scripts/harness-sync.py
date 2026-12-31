@@ -25,8 +25,9 @@ import sys
 
 MANIFEST = ".agents/harness-manifest.json"
 OWNED_DIRS = (".agents", ".claude/hooks", ".claude/agents", ".cursor", ".github/hooks", ".vscode", "scripts")
+# .github/workflows/ is the project's own; only the harness's workflow file is owned (C-35: the CI net for the gates)
 OWNED_FILES = (".claude/settings.json", ".claude/profile.env.example", ".github/copilot-instructions.md",
-               "Makefile", "AGENTS.md", "CLAUDE.md")
+               ".github/workflows/harness-gates.yml", "Makefile", "AGENTS.md", "CLAUDE.md")
 SKIP_PARTS = ("__pycache__", ".DS_Store", "harness-manifest.json")
 BLOCK = re.compile(r"(<!-- harness:context -->)(.*?)(<!-- /harness:context -->)", re.S)
 

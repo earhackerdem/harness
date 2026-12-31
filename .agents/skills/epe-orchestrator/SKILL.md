@@ -91,7 +91,8 @@ The main session spent a few thousand tokens per child: the brief, the progress 
      `checkout` earlier in the same command) and lets `git merge main` on the child's branch through.
    - The child's hooks run supervised (`HARNESS_PROFILE=supervised`), so `guard-commands` blocks instead of warning.
      NAME and ROLE still come from the profile. `/epe-autopilot` approves its plan by delegation, so `gate-plan`
-     does not stop it. `ORCH_HOOKS_PROFILE=autonomous` opts out; then a merge onto main only warns, and the push that
+     does not stop it: a headless prompt records nothing, so children inherit the parent's recorded delegation (the
+     person's own `/epe-orchestrator` or `/epe-autopilot` prompt, in the shared ledger of the git common dir), valid 12 h. `ORCH_HOOKS_PROFILE=autonomous` opts out; then a merge onto main only warns, and the push that
      would publish it stays denied.
    - It refuses a dirty `<cwd>`, a name already used, and a second live child in the same `<cwd>`.
    - `ORCH_BUDGET_USD` caps the child's spend (`--max-budget-usd`). `ORCH_MODEL` picks its model, `ORCH_ADVISOR` its

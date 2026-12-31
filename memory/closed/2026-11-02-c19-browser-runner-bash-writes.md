@@ -10,3 +10,8 @@ which is what C-19 could gate. Writes through Bash are the declared limit of eve
 hooks), and it needs Bash to run the project's Playwright `Run:` command. Navigation stays fenced by `guard-browser.py`, with its
 own declared limit (a clicked link, `javascript_tool`). Reopen if a run shows it writing outside `validation/` through Bash, or
 when a Bash-write gate exists for any role.
+
+**Update, C-35 (2026-12-21):** a Bash-write gate now exists for the tester and implementer roles (`guard-commands`:
+redirections, `perl -i`, inline interpreter code, `git apply`, `git checkout|restore` from another ref), and git is the
+net for every role (`pre-commit`, `harness-gates` in CI). `browser-runner`'s own shell writes are still not fenced by
+path, so the verdict stays deferred; reopen if a run shows it writing outside `validation/`.

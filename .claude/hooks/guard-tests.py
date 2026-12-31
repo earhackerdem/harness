@@ -12,14 +12,18 @@ tester and the implementer of a development task.
 The role is the subagent's `agent_type` (Claude Code passes it to hooks inside subagents) or HARNESS_ROLE in the
 environment (other harnesses, sequential sessions, `make hook-test`). PROFILE=supervised blocks, autonomous warns.
 Memory, docs and the agentic layer (`exempt`) are never blocked. Exit is always 0; the block travels in the JSON.
+Session snapshot and loud failure (C-35, 2026-12-21): `tests` emptied mid-session does not lift the barrier (the
+union with what SessionStart read), the profile is the one read at SessionStart, and a crash warns «NOT checked».
+`test_config` (C-35, 2026-12-21) counts as `tests` here: an implementer loosening a Playwright config's retries changes
+what the red proves as surely as editing the test.
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _config import is_code, is_exempt, is_test, load, relative  # noqa: E402
-from _harness import file_path, read, respond, role  # noqa: E402
-from _profile import blocks, read_profile  # noqa: E402
+from _config import is_code, is_exempt, is_test, load, relative, test_paths  # noqa: E402
+from _harness import file_path, guarded, read, respond, role  # noqa: E402
+from _profile import blocks, later_note, read_profile  # noqa: E402
 
 ROLES = ("tester", "implementer")
 
@@ -41,7 +45,7 @@ def verdict(rel, cfg, who):
             return ""
         return (f"browser-runner only runs written steps and reports; it writes under <change>/validation/ only, not "
                 f"{rel}. A fix, a verdict or a change to validation.md is the main session's.")
-    if who not in ROLES or not cfg.get("tests") or not rel or is_exempt(rel, cfg):
+    if who not in ROLES or not test_paths(cfg) or not rel or is_exempt(rel, cfg):
         return ""
     test = is_test(rel, cfg)
     if who == "implementer" and test:
@@ -60,20 +64,19 @@ def main():
     fp = file_path(ev)
     if not fp:
         return 0
-    cfg = load(ev["cwd"])
+    cfg = load(ev["cwd"], ev["sid"])
     rel = relative(fp, ev["cwd"])
     who = role(ev)
     reason = verdict(rel, cfg, who)
     if not reason:
         return 0
     msg = f"{'Browser-runner fence' if who == 'browser-runner' else 'Tester/implementer barrier'}: {reason}"
-    if blocks(read_profile(ev["cwd"]).get("PROFILE")):
-        return respond(ev, "block", "BLOCKED (supervised profile). " + msg)
-    return respond(ev, "warn", "Warning (autonomous profile): " + msg)
+    p = read_profile(ev["cwd"], ev["sid"])
+    note = ("\n" + cfg["_note"] if cfg.get("_note") else "") + later_note(p)
+    if blocks(p.get("PROFILE")):
+        return respond(ev, "block", "BLOCKED (supervised profile). " + msg + note)
+    return respond(ev, "warn", "Warning (autonomous profile): " + msg + note)
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except Exception:
-        sys.exit(0)
+    sys.exit(guarded(main, "guard-tests"))

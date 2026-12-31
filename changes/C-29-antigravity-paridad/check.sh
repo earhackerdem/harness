@@ -55,6 +55,8 @@ eq "AC2.4 replace_file_content (in place) is gated too" "$(j "d['decision']" <<<
 out=$(call PreToolUse "$(mkf write_file "$T/notes.md")")
 eq "AC2.5 write_file outside code → allow" "$(j "d['decision']" <<<"$out")" "allow"
 printf 'changes/c1\n' > "$T/.epe-active-tmp"; mkdir -p "$T/.epe"; cp "$T/.epe-active-tmp" "$T/.epe/active"; printf 'Status: APPROVED\n' > "$T/changes/c1/plan.md"
+# C-35: Status: APPROVED alone no longer opens the gate; a person's word in the approvals ledger does (here a delegation)
+mkdir -p "$T/.git/harness" && printf '{"kind":"delegation","skill":"epe-autopilot","ts":"%s","session":"c29"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$T/.git/harness/approvals.jsonl"
 out=$(call PreToolUse "$(mkf write_file "$T/src/a.py")")
 eq "AC2.6 with the plan approved the same edit is allowed" "$(j "d['decision']" <<<"$out")" "allow"
 

@@ -1,0 +1,31 @@
+# Harness gates on every pull request (C-35, 2026-12-21). Placed and updated by the harness (make harness-update):
+# edit it upstream, not here. The edit hooks only see the agent's Edit/Write tools and the pre-commit hook can be
+# skipped; this reads git on the server, so whatever the shell wrote is judged too. It runs only harness scripts
+# (python3 + git): `make doctor`, then scripts/harness-gates.py over the PR's diff (harness-owned files outside an
+# improve/ branch; tdd-check and validation-check for each change folder touched; the mvp lane skips out loud).
+name: harness-gates
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  harness-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the gates read the branch's history (red before green), not one commit
+          ref: ${{ github.event.pull_request.head.sha }}  # the branch's own commits, not GitHub's synthetic merge
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: make doctor
+        run: make doctor
+      - name: harness gates over the PR's diff
+        env:
+          BASE_REF: ${{ github.base_ref }}  # through the environment, never pasted into the shell line
+        run: python3 scripts/harness-gates.py --root . --base "origin/$BASE_REF"

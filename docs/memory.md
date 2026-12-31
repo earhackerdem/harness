@@ -17,7 +17,7 @@ file never do (measured in GlobalHealth, 2026-10-20: a research PR and a feature
 | `research/<topic>.md` | facts with source, date and confidence, one topic per file | a lesson published "44% (JetBrains 2025)" from a record that cited blogs; the record rules |
 | `journal/YYYY-MM-DD-slug.md` | what was done, one file per entry | the monolith conflicted at head and tail with concurrent sessions |
 | `inbox/YYYY-MM-DD-slug.md` | half-formed ideas; leave as done / discarded / snoozed with a date; `make inbox` | there was nowhere for an idea to land before being decided |
-| `closed/YYYY-MM-DD-slug.md` | already-triaged verdicts, injected verbatim into the finders via `make closed` | a review repeated nits triaged months earlier because the brief didn't carry them |
+| `closed/YYYY-MM-DD-slug.md` | already-triaged verdicts; `make closed` gives one line per verdict (finders open the ones they need; `FULL=1` the whole document), and a verdict added on the branch under review is marked not binding, so a change cannot pre-close its own findings (C-35) | a review repeated nits triaged months earlier because the brief didn't carry them |
 | `meta-improvements/YYYY-MM-DD-slug.md` | improvements to the harness and their verdict, rejections included | without it every retro repeats the previous one's menu |
 | `../changelog.d/YYYY-MM-DD-slug.md` | one changelog fragment per archived change; `make changelog` renders `CHANGELOG.md` | every archive appended to the same file |
 

@@ -1,6 +1,6 @@
 ---
 name: epe-2-plan
-description: PLAN phase of the EPE cycle. From an accepted exploration.md produces plan.md (goal, scope and non-scope, design, files with anchor, tickets, ONE test per criterion, constraints addressed, risks, phases) and tasks.md. Gate: nothing is edited until the user writes "plan approved"; then it marks `Status: APPROVED` and the gate-plan hook allows editing. Use when the user says "/epe-2-plan", "make the plan", "plan approved", or after accepting an exploration.
+description: PLAN phase of the EPE cycle. From an accepted exploration.md produces plan.md (goal, scope and non-scope, design, files with anchor, tickets, ONE test per criterion, constraints addressed, risks, phases) and tasks.md. Gate: nothing is edited until the user writes "plan approved"; then it marks `Status: APPROVED`, and the gate-plan hook allows editing once the approvals ledger holds that prompt. Use when the user says "/epe-2-plan", "make the plan", "plan approved", or after accepting an exploration.
 argument-hint: '[change path; defaults to .epe/active] · "plan approved" to open the gate'
 ---
 
@@ -65,7 +65,12 @@ gate reads `harness.json → plan_file: design.md`). `openspec validate <id> --s
 before asking for approval; both must be clean. Citers and affected decisions go in `design.md § Decisions`.
 
 ## Rules
-- No literal "plan approved", no editing. `gate-plan.py` enforces it (blocks in supervised, warns in autonomous).
+- No literal "plan approved", no editing. `gate-plan.py` enforces it (blocks in supervised, warns in autonomous): it
+  checks the approvals ledger (`<git common dir>/harness/approvals.jsonl`), where the `approvals.py` hook records the
+  person's own «plan approved» / «plan aprobado» prompt with the sha256 of the plan minus its `Status:`/`Approved`
+  lines. `Status: APPROVED` without that record (or a `/epe-autopilot` delegation younger than 12 h) opens nothing, and
+  editing the plan after the approval closes the gate until they approve again. Approve with `.epe/active` already
+  pointing at this change, or the prompt records nothing.
 - If the change is **Infeasible** in the exploration, the plan is a redesign document and **is not approved** for
   execution.
 - Do not re-explore: whatever is missing goes in as a question, not invented.

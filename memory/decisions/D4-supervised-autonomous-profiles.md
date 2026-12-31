@@ -12,3 +12,6 @@ status: accepted
   2026-10-02 because «hasta dónde llega cada dev es tema humano» — "how far each dev goes is a human matter"). For a
   generic harness, the type of person changes per project; the mode does not. A project may rename them in its
   `AGENTS.md`, but the hooks only distinguish two values.
+- **Amended by C-35** (2026-12-21, Saúl Pérez: «resuelve todos los puntos encontrados», plan approved): the profile is
+  read once per session (SessionStart snapshot) and frozen for it, so an agent writing `profile.env` mid-session changes
+  nothing until the next session a person starts. Still two values; supervised still blocks.

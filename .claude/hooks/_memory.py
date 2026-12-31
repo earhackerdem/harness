@@ -19,6 +19,7 @@ parses them as well, so every reader works before and after `make memory-migrate
 import datetime
 import os
 import re
+import subprocess
 import unicodedata
 
 KINDS = ("inbox", "closed", "decisions", "meta-improvements", "research")
@@ -374,17 +375,77 @@ def readme_title(root, kind):
     return ""
 
 
-def render_closed(root):
-    """The closed-verdicts index as one document, to paste literally into a review prompt."""
+NEW_IN_BRANCH = "new in this branch: not binding for this review"
+CLOSED_TITLE = "# Closed — review verdicts already triaged"
+
+
+def _git(root, *args):
+    try:
+        p = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=10)
+        return p.returncode, p.stdout
+    except Exception:
+        return 1, ""
+
+
+def branch_paths(root, base=None):
+    """(paths, ref): the root-relative paths added or modified on HEAD against `base` (default `origin/main`, then
+    `main`; `git diff --name-only <ref>...HEAD`), plus the uncommitted and untracked ones. ref is '' when no base
+    resolves (then only the uncommitted ones count)."""
+    candidates = [base] if base else ["origin/main", "main"]
+    ref = next((r for r in candidates if _git(root, "rev-parse", "--verify", "--quiet", r + "^{commit}")[0] == 0), "")
+    out = set()
+    runs = [("diff", "--name-only", "--relative", "--diff-filter=d", "HEAD"),
+            ("ls-files", "--others", "--exclude-standard")]
+    if ref:
+        runs.insert(0, ("diff", "--name-only", "--relative", "--diff-filter=d", f"{ref}...HEAD"))
+    for args in runs:
+        rc, text = _git(root, *args)
+        if rc == 0:
+            out.update(line.strip() for line in text.splitlines() if line.strip())
+    return out, ref
+
+
+def render_closed(root, full=False, base=None):
+    """The closed-verdicts index for a review prompt.
+
+    Default (C-35, 2026-12-21): one line per verdict, «date · state · title · path», under the README's legend. Why:
+    the whole document had grown past what a finder's prompt should carry, and a finder only needs to know which
+    verdict exists to open the one its finding touches (the same idea as D18: exploration reads the headings and opens
+    what it needs). `full=True` (`make closed FULL=1`) is the previous document, bodies included, unchanged.
+
+    Both forms mark the entries added or modified on this branch against `base` (BASE=, default origin/main then main)
+    with «new in this branch: not binding for this review»: a verdict written by the change under review is that
+    change's own claim, and a finder must not take it as already decided."""
+    new, ref = branch_paths(root, base)
+
+    def rel(e):
+        return os.path.relpath(e.path, root).replace(os.sep, "/") if e.path else ""
+
+    def mark(e):
+        return f" · {NEW_IN_BRANCH}" if rel(e) and rel(e) in new else ""
+
     readme = os.path.join(memory_dir(root), "closed", "README.md")
-    parts = [read(readme).strip()] if os.path.isfile(readme) else ["# Closed — review verdicts already triaged"]
-    for e in entries(root, "closed"):
-        rest = e.body.split("\n", 1)[1].strip() if "\n" in e.body else ""
-        head = f"### {e.title}\n{STATE_ICON.get(e.status, '')} {e.status} · {e.date}".rstrip()
-        if e.meta.get("anchor"):
-            head += f" · {e.meta['anchor']}"
-        parts.append(head + ("\n\n" + rest if rest else ""))
-    return "\n\n".join(parts) + "\n"
+    text = read(readme).strip() if os.path.isfile(readme) else CLOSED_TITLE
+    found = entries(root, "closed")
+    if full:
+        parts = [text]
+        for e in found:
+            rest = e.body.split("\n", 1)[1].strip() if "\n" in e.body else ""
+            head = f"### {e.title}\n{STATE_ICON.get(e.status, '')} {e.status} · {e.date}".rstrip()
+            if e.meta.get("anchor"):
+                head += f" · {e.meta['anchor']}"
+            head += mark(e)
+            parts.append(head + ("\n\n" + rest if rest else ""))
+        return "\n\n".join(parts) + "\n"
+    legend = re.split(r"^## ", text, maxsplit=1, flags=re.M)[0].strip()  # title and states, not «Writing an entry»
+    how = ("One line per verdict: date · state · title · path. Open the entries your findings touch before reporting "
+           "against them; `make closed FULL=1` prints every verdict whole. A line marked as new in this branch was "
+           "written on the branch under review and does not bind.")
+    if base and not ref:
+        how += f" (BASE={base} does not resolve: only uncommitted entries are marked.)"
+    lines = [f"- {e.date} · {(STATE_ICON.get(e.status, '') + ' ' + e.status).strip()} · {e.title} · "
+             f"{rel(e) or 'memory/closed.md'}{mark(e)}" for e in found]
+    return legend + "\n\n" + how + "\n\n" + ("\n".join(lines) if lines else "(no verdicts yet)") + "\n"
 
 
 def closed_markers(root):
