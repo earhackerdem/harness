@@ -66,6 +66,21 @@ def main():
         lane = ""
     if lane:
         text += "\n" + lane
+    try:  # C-37: what the database allows, said at every start
+        from _config import database, load
+        stage, paths, warning = database(load(cwd))
+        if stage == "disposable":
+            text += ("\n🗄️ Database: disposable (harness.json → database). To correct a schema, fix the original migration: "
+                     "no rename or alter migrations for earlier mistakes, no backfills. Ask before rebuilding a database "
+                     "that holds data.")
+        elif stage == "persistent":
+            text += ("\n🗄️ Database: persistent (harness.json → database): data that cannot be lost. Never rewrite a "
+                     "migration already on a protected branch, write a new one; destructive commands are blocked; confirm "
+                     "which database a command targets."
+                     + ("" if paths else " No `migrations` paths declared, so rewrites are not checked.")
+                     + (" " + warning + "." if warning else ""))
+    except Exception:
+        pass
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}},
                      ensure_ascii=False))
     return 0

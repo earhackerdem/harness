@@ -186,6 +186,11 @@ def load(cwd, sid=None):
     # in the same session it then browses) waits for the next session. C-35, 2026-12-21.
     then_hosts = _list(then.get("browser_hosts"))
     cfg["browser_hosts"] = [h for h in _list(now.get("browser_hosts")) if h in then_hosts]
+    was, frozen, _ = database(then)
+    if was == "persistent":  # C-37: a session that started persistent stays persistent
+        is_, paths, _ = database(now)
+        if is_ != "persistent" or set(frozen) - set(paths):
+            cfg["database"] = {"stage": "persistent", "migrations": _union(paths, frozen)}
     if then.get("mock"):  # C-36: removing or widening it mid-session would loosen the mock gate
         cfg["mock"] = then["mock"]
     cfg["_broken"], cfg["_note"] = False, ""
@@ -212,6 +217,40 @@ def _build(data):
 
 
 STAGES = ("dev", "staging", "main")
+DATABASE_STAGES = ("disposable", "persistent")
+
+
+def database(cfg):
+    """(stage, migration paths, warning) from `harness.json → database` (C-37). ("", [], "") without the key: nothing
+    changes. A key without a valid stage is `persistent`, and the warning says why: the wrong guess the other way
+    destroys data."""
+    raw = cfg.get("database")
+    if raw is None:
+        return "", [], ""
+    raw = raw if isinstance(raw, dict) else {}
+    listed = raw.get("migrations")
+    paths = [p for p in listed if isinstance(p, str) and p] if isinstance(listed, list) else []
+    stage = raw.get("stage")
+    if stage in DATABASE_STAGES:
+        return stage, paths, ""
+    return "persistent", paths, (f"harness.json → database.stage is {stage!r}, not one of {', '.join(DATABASE_STAGES)}: "
+                                 "treated as persistent. Ask the person which it is")
+
+
+def released_in(rel, cfg, cwd):
+    """[(protected ref, blob)] for the refs (local and origin) that already hold `rel`; [] for a file only here."""
+    import subprocess
+    out = []
+    for branch in cfg.get("protected_branches") or []:
+        for ref in (branch, "origin/" + branch):
+            try:
+                p = subprocess.run(["git", "rev-parse", "--verify", "-q", f"{ref}:{rel}"], cwd=cwd,
+                                   capture_output=True, text=True, timeout=5)
+            except Exception:
+                continue
+            if p.returncode == 0:
+                out.append((ref, p.stdout.strip()))
+    return out
 BRANCH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")  # a safe subset of git check-ref-format --branch
 
 

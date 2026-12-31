@@ -50,7 +50,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _config import is_code, is_test, load, relative, root, test_paths  # noqa: E402
+from _config import database, is_code, is_test, load, relative, root, test_paths  # noqa: E402
 from _harness import command, guarded, read, respond, role  # noqa: E402
 from _profile import blocks, later_note, read_profile  # noqa: E402
 
@@ -1137,8 +1137,63 @@ def scan(cmd, cfg, cwd, who=""):
     return ctx["out"]
 
 
+# ---------- destructive database commands, only when harness.json → database says persistent (C-37) ----------
+READERS = {"grep", "rg", "echo", "printf", "git", "gh", "man", "cat", "less", "head", "tail", "sed", "awk", "find"}
+SQL_DROP = re.compile(r"\b(drop\s+(database|schema|table)|truncate\s+(table\s+)?\w)", re.I)
+
+
+def _destroys(words):
+    """What `words` (one simple command) would destroy, "" when nothing. A net over the usual spellings, not a wall: a
+    project's own wrapper scripts go in `blocked_commands`."""
+    names = [os.path.basename(w) for w in words]
+    if names[0] in READERS:
+        return ""
+    if "alembic" in names and "downgrade" in names[names.index("alembic"):]:
+        return "alembic downgrade"
+    if ("docker-compose" in names or ("docker" in names and "compose" in names)) and "down" in names \
+            and {"-v", "--volumes"} & set(words):
+        return "compose down with volumes"
+    if "docker" in names and "volume" in names and {"rm", "prune"} & set(names):
+        return "docker volume removal"
+    if "dropdb" in names:
+        return "dropdb"
+    if "artisan" in names and {"migrate:fresh", "migrate:reset", "migrate:refresh", "db:wipe"} & set(words):
+        return "artisan rebuild"
+    if "prisma" in names and "migrate" in names and "reset" in names:
+        return "prisma migrate reset"
+    if {"psql", "mysql", "sqlite3", "mariadb"} & set(names) and any(SQL_DROP.search(w) for w in words):
+        return "DROP / TRUNCATE"
+    return ""
+
+
+def destroys_data(cmd, depth=0):
+    """(what, the command's words) for the first destructive database command in `cmd`; None without one."""
+    for words in shell_commands(cmd):
+        if words in (["("], [")"]):
+            continue
+        _, words = _strip(words)
+        if not words:
+            continue
+        if os.path.basename(words[0]) in SHELLS and depth < 3:
+            for j, w in enumerate(words[1:-1], 1):
+                if re.match(r"^-[A-Za-z]*c[A-Za-z]*$", w):
+                    found = destroys_data(words[j + 1], depth + 1)
+                    if found:
+                        return found
+                    break
+        what = _destroys(words)
+        if what:
+            return what, " ".join(words)
+    return None
+
+
 def evaluate(cmd, profile, cfg, cwd=None, who=""):
     cwd = cwd or os.getcwd()
+    found = destroys_data(cmd) if database(cfg)[0] == "persistent" else None
+    if found:
+        return "block", (f"BLOCKED in every profile: \"{found[1][:120]}\"\nReason: {found[0]} destroys data and the "
+                         "database is persistent (harness.json → database). If it is really meant, the person runs it, "
+                         "after confirming which database it targets and that there is a backup.")
     findings = scan(cmd, cfg, cwd, who)
     hard = [f for f in findings if f[0]]
     if hard:
