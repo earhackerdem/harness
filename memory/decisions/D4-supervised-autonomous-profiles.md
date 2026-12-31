@@ -17,3 +17,5 @@ status: accepted
   nothing until the next session a person starts. Still two values; supervised still blocks.
 - **Amended by C-36** (2026-12-30, Saúl Pérez): the mock gate is the exception to «autonomous warns»: in a project with
   `harness.json → mock` it blocks in both profiles. The person can skip it for one change by writing «sin mock».
+- **Amended by C-37** (2026-12-30, Saúl Pérez): with `harness.json → database` in `persistent`, rewriting a published
+  migration and destructive database commands block in both profiles too.

@@ -86,3 +86,7 @@ commit as the journal entry.
 - [ ] Dedupe before validating; distinct validators, by reproduction, with a discard pile.
 - [ ] Convergence reported per file; delivery in two beats; nothing edited; explicit human gate.
 - [ ] PR comments (or their omission announced); `memory/closed/` updated after the gate.
+
+## Database stage (`harness.json → database`, docs/database-stage.md)
+`disposable`: a missing backfill or an edited migration is not a finding. `persistent`: both are, and so is anything
+that loses existing rows. Security and privacy findings count in both.

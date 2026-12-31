@@ -66,6 +66,10 @@ a written contract and disjoint files.
 `Screens: none — <reason>`; with screens, the mock is built inside the app and nothing outside `mock.paths` is
 programmed until the person writes «apruebo el mock <slug>» (or «sin mock»). The gate blocks in **both** profiles.
 
+**The database is declared, never deduced** (`harness.json → database`, `docs/database-stage.md`): `disposable` → fix the
+original migration, no backfills; `persistent` → data that cannot be lost: a new migration, and rewrites of published ones
+and destructive commands are blocked in both profiles. Missing or unclear is `persistent`: ask. Changing it is the person's.
+
 ## The optional product layer: where stories come from
 Above `changes/` there can be a `product/` folder (`make product-init`), never gated by hooks, with optional
 artefacts in order: **`dominio.md` + `roles-permisos.md`** (`/product-discovery`, for any product with structured
