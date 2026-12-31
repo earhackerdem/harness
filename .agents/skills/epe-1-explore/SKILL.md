@@ -70,3 +70,10 @@ with options and your recommendation first. Cosmetic matters are declared as ass
 ## Hard rules
 - **Cite or stay silent**: no claim without `file:line` or URL with date.
 - Do not write code or final content here. You may leave hints for the plan in §5 (hook point, one line per idea).
+
+## Database stage (`harness.json → database`, docs/database-stage.md)
+Say which stage applies when the change touches the schema. `disposable`: the original migration can be corrected; do
+not list existing rows or old migrations as constraints. `persistent` (also when unclear): existing data is a constraint,
+and the question of backfill and new migrations is answered in the exploration.
+Changing the declaration is the person's. Security and privacy apply in both stages. Under `persistent`, a
+correction is a new migration.

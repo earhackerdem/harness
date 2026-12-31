@@ -35,7 +35,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _approvals import ledger_path, mock_gate, plan_approved  # noqa: E402  (the rule lives there, shared with the pre-commit)
-from _config import is_code, is_exempt, is_harness, load, relative, root, worktree  # noqa: E402
+from _config import database, is_code, is_exempt, is_harness, load, matches, released_in, relative, root, worktree  # noqa: E402
 from _harness import file_path, guarded, read, respond  # noqa: E402
 from _profile import blocks, later_note, read_profile  # noqa: E402
 
@@ -104,6 +104,12 @@ def main():
         if supervised:
             return respond(ev, "block", "BLOCKED (supervised profile). " + msg + note)
         return respond(ev, "warn", "Warning (autonomous profile): " + msg + note)
+    stage, frozen, _ = database(cfg)  # C-37, both profiles
+    if stage == "persistent" and matches(rel, frozen) and released_in(rel, cfg, bases[0] or cwd):
+        return respond(ev, "block", (
+            f"BLOCKED (both profiles). {rel} is a migration that is already on a protected branch and the database is "
+            "persistent (harness.json → database): it may have run on data that cannot be lost. Write a new migration "
+            "instead of rewriting this one. Changing the declaration is the person's call." + note))
     if not is_code(rel, cfg):
         return 0
     verdict, why = mock_gate(rel, bases, cfg, cwd)  # C-36: first, and in both profiles

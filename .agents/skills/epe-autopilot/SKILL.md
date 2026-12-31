@@ -27,6 +27,7 @@ A phrase like «como los últimos PRs» or «procede como con las tareas anterio
 | accept the exploration matrix | merge a PR or onto a protected or stage branch (bringing the base INTO your own branch is fine), deploy, push to a protected branch, `--force` |
 | in the mvp lane, defer the test gates of a change stamped `**Track:** mvp` and say so (`/track`) | «MVP approved»: `make track TO=quality APPROVED_BY=…` takes a name the person gave for this approval, never one the agent writes |
 | `Status: APPROVED` in `plan.md` | anything in `harness.json → blocked_commands` |
+| correct original migrations when `database.stage` is `disposable` | change `database.stage`: leaving `persistent` or `disposable` is the person's decision |
 | the plan's technical changes after the mock approval, unless drastic | approve the mock (the person's words, or their «sin mock») |
 | the review gate: confirm / reject / defer each finding | delete data the person did not point at; create repos or resources outside the repo |
 | be the fixer of what was confirmed (`/epe-5-apply`) | contradict `memory/decisions/` or a `memory/closed/` verdict silently |
@@ -90,3 +91,7 @@ nothing wakes you (`guard-commands` refuses it). Several large requests at once,
 Asking "should I proceed?" between phases (the invocation already answered it) · approving the plan without writing
 whose delegation it was · skipping the review because "it's small" (calibrate it, don't skip it) · reporting green
 without the numbers · merging "because it was approved" · hiding a decision the person would have made differently.
+
+## Database stage (`harness.json → database`, docs/database-stage.md)
+Changing the declaration is the person's. Security and privacy apply in both stages. Under `persistent`, a
+correction is a new migration.

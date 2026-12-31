@@ -50,7 +50,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _config import is_code, is_test, load, relative, root, test_paths  # noqa: E402
+from _config import database, is_code, is_test, load, relative, root, test_paths  # noqa: E402
 from _harness import command, guarded, read, respond, role  # noqa: E402
 from _profile import blocks, later_note, read_profile  # noqa: E402
 
@@ -1137,8 +1137,147 @@ def scan(cmd, cfg, cwd, who=""):
     return ctx["out"]
 
 
+# ---------- destructive database commands, only when harness.json → database says persistent (C-37) ----------
+READERS = {"grep", "rg", "echo", "printf", "git", "gh", "man", "cat", "less", "head", "tail", "sed", "awk", "which",
+           "type", "whereis", "ls"}
+INSTALLERS = {"pip", "pip3", "brew", "apt", "apt-get"}
+SQL_CLIENTS = {"psql", "mysql", "sqlite3", "mariadb"}
+SQL_DROP = re.compile(r"\b(drop\s+(database|schema|table)|truncate\s+(table\s+)?(only\s+)?[\"`\w])", re.I)
+SQL_LITERAL = re.compile(r"'(?:[^']|'')*'")  # a value inside SQL: select … where action = 'drop table'
+SINK = r"(?:[^\n|;&]*\s)?(?:{})\b"  # the program a pipe or a heredoc feeds, after its own wrappers (docker exec …)
+SQL_SINK, SHELL_SINK = "|".join(sorted(SQL_CLIENTS)), "|".join(sorted(SHELLS))
+HEREDOC = re.compile(r"<<-?\s*[\"']?(\w+)[\"']?[^\n]*\n(.*?)\n\s*\1\b", re.S)
+
+
+def _flag(words, short, long):
+    """`-v`, `-fsv`, `-v=true`, `--volumes`, `--volumes=true`."""
+    return any(w == long or w.startswith(long + "=") or re.match(rf"^-[A-Za-z]*{short}[A-Za-z]*(=.*)?$", w) for w in words)
+
+
+def _alembic_downgrade(words):
+    for i, w in enumerate(words):
+        if w != "alembic" and not w.endswith("/bin/alembic"):
+            continue
+        rest = iter(words[i + 1:])
+        for arg in rest:
+            if arg in ("-c", "--config", "-n", "--name", "-x"):
+                next(rest, None)
+            elif not arg.startswith("-"):
+                return arg == "downgrade"
+    return False
+
+
+def _destroys(words):
+    """What `words` (one simple command) would destroy, "" when nothing. A net over the usual spellings, not a wall: a
+    project's own wrapper scripts go in `blocked_commands`."""
+    names = [os.path.basename(w) for w in words]
+    if names[0] in READERS or {"--help", "--version"} & set(words):
+        return ""
+    if names[0] == "find":  # only what find runs counts: `find . -name dropdb` reads
+        return ""
+    if names[0] in INSTALLERS:
+        return ""
+    if _alembic_downgrade(words):
+        return "alembic downgrade"
+    compose = "docker-compose" in names or ("docker" in names and "compose" in names) or "sail" in names
+    if compose and "down" in names and _flag(words, "v", "--volumes"):
+        return "compose down with volumes"
+    if compose and "rm" in names and _flag(words[names.index("rm") + 1:], "v", "--volumes"):
+        return "compose rm with volumes"
+    if "docker" in names and "volume" in names and {"rm", "prune"} & set(names):
+        return "docker volume removal"
+    if "docker" in names and "prune" in names and "--volumes" in words:
+        return "docker prune with volumes"
+    if "dropdb" in names or ("mysqladmin" in names and "drop" in names):
+        return "dropping the database"
+    if "artisan" in names and {"migrate:fresh", "migrate:reset", "migrate:refresh", "db:wipe"} & set(words):
+        return "artisan rebuild"
+    if "prisma" in names and (("migrate" in names and "reset" in names) or "--force-reset" in words):
+        return "prisma reset"
+    if SQL_CLIENTS & set(names) and any(SQL_DROP.search(SQL_LITERAL.sub("''", w)) for w in words):
+        return "DROP / TRUNCATE"
+    return ""
+
+
+def _nested(words):
+    """The command strings `words` hands to something that will run them: a shell's -c (also behind docker exec), eval,
+    su -c, ssh, find -exec, and the literals of python -c / node -e."""
+    base = os.path.basename(words[0])
+    out = []
+    for j, w in enumerate(words[:-1]):
+        if os.path.basename(w) in SHELLS or (base == "su" and j == 0):
+            for k in range(j + 1, len(words) - 1):
+                if re.match(r"^-[A-Za-z]*c[A-Za-z]*$", words[k]):
+                    out.append(words[k + 1])
+                    break
+    if base == "eval":
+        out.append(" ".join(words[1:]))
+    if base == "ssh":
+        out += [w for w in words[1:] if " " in w]
+    if base == "find":
+        for j, w in enumerate(words):
+            if w in ("-exec", "-execdir", "-ok"):
+                out.append(" ".join(x for x in words[j + 1:] if x not in (";", "+", "\\;", "{}", "\\")))
+    for code in _interp(words)[0]:
+        lits = [a or b or c for a, b, c in LITERAL.findall(code)][:200]
+        out += [x for x in lits if x.strip()]
+        out.append(" ".join(x for x in lits if x and not re.search(r"\s", x)))
+    return out
+
+
+def _fed(cmd, depth):
+    """What reaches a database through a pipe or a heredoc: `echo 'DROP …' | psql`, `bash <<EOF … EOF`."""
+    if SQL_DROP.search(cmd) and re.search(rf"(\|\s*{SINK.format(SQL_SINK)}|\b(?:{SQL_SINK})\b[^\n|;&]*<<)", cmd):
+        return "DROP / TRUNCATE", cmd
+    fed = []
+    if re.search(rf"\b(?:{SHELL_SINK})\b[^\n|;&]*<<", cmd):
+        fed += [m.group(2) for m in HEREDOC.finditer(cmd)]
+    if re.search(rf"\|\s*(?:{SHELL_SINK})\b", cmd):
+        fed += [a or b for a, b in re.findall(r"\b(?:echo|printf)\s+(?:'([^']*)'|\"([^\"]*)\")", cmd)]
+    for text in fed:
+        found = destroys_data(text, depth + 1)
+        if found:
+            return found
+    return None
+
+
+def destroys_data(cmd, depth=0):
+    """(what, the command's words) for the first destructive database command in `cmd`; None without one."""
+    if depth > 3:
+        return None
+    for words in shell_commands(cmd):
+        if words in (["("], [")"]):
+            continue
+        if words[:1] == ["command"] and words[1:2] in (["-v"], ["-V"]):
+            continue
+        _, words = _strip(words)
+        if not words:
+            continue
+        what = _destroys(words)
+        if what:
+            return what, " ".join(words)
+        if os.path.basename(words[0]) not in READERS:
+            for inner in _nested(words):
+                found = destroys_data(inner, depth + 1)
+                if found:
+                    return found
+    return _fed(cmd, depth)
+
+
+CLEARS_AGENT = re.compile(r"\bCLAUDECODE=|\bunset\s+(-v\s+)?CLAUDECODE\b|\benv\s+[^\n;|&]*(-u\s*|--unset[= ])CLAUDECODE\b|"
+                          r"\benv\s+(-i|--ignore-environment)\b")
+
+
 def evaluate(cmd, profile, cfg, cwd=None, who=""):
     cwd = cwd or os.getcwd()
+    found = destroys_data(cmd) if database(cfg)[0] == "persistent" else None
+    if found:
+        return "block", (f"BLOCKED in every profile: \"{found[1][:120]}\"\nReason: {found[0]} destroys data and the "
+                         "database is persistent (harness.json → database). If it is really meant, the person runs it, "
+                         "after confirming which database it targets and that there is a backup.")
+    if database(cfg)[0] == "persistent" and CLEARS_AGENT.search(cmd) and re.search(r"\bgit\b[^\n;|&]*\bcommit\b", cmd):
+        return "block", ("BLOCKED in every profile: this commits with CLAUDECODE cleared, so pre-commit would take the "
+                         "agent for the person, and the database is persistent (harness.json → database). Commit as usual.")
     findings = scan(cmd, cfg, cwd, who)
     hard = [f for f in findings if f[0]]
     if hard:

@@ -14,6 +14,7 @@ there is no session here, so no snapshot: the files are read. An internal error 
 one stderr line saying the commit was NOT checked (the CI gate, harness-gates.py, is the net behind it).
 Usage (cwd = the worktree's top level, as git runs hooks): python3 scripts/precommit-gate.py
 """
+import json
 import os
 import subprocess
 import sys
@@ -30,6 +31,49 @@ def staged_paths(cwd):
     return [x for x in p.stdout.split("\0") if x]
 
 
+def database_problem(cwd, cfg, paths, _approvals, _config):
+    """Why this commit cannot go in a persistent database project, "" when it can: it rewrites or deletes a migration a
+    protected branch already holds, or (inside an agent session) it relaxes the declaration itself."""
+    def git(*args):
+        p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=10)
+        return p.stdout.strip() if p.returncode == 0 else ""
+
+    def raw(spec):
+        try:
+            data = json.loads(git("show", spec) or "{}")
+        except ValueError:
+            data = {}
+        return data if isinstance(data, dict) else {}
+
+    def declared(spec):
+        return _config.database(raw(spec))
+
+    def protected(data):
+        v = _config._build(data).get("protected_branches")  # without the key: the defaults
+        return [b for b in v if isinstance(b, str)] if isinstance(v, list) else []
+
+    was, frozen, _ = declared("HEAD:harness.json")
+    known = protected(raw("HEAD:harness.json"))  # the working tree cannot un-protect a branch for this check
+    cfg = dict(cfg, protected_branches=sorted(set(known) | set(protected(cfg))))
+    now, mine, _ = _config.database(cfg)
+    if was == "persistent" and "harness.json" in paths and _approvals.under_agent():
+        staged, listed, _ = declared(":harness.json")
+        if staged != "persistent" or set(frozen) - set(listed) or set(known) - set(protected(raw(":harness.json"))):
+            return ("this commit takes harness.json → database out of persistent (or drops migration paths or "
+                    "protected branches). That is "
+                    "the person's decision: they commit it from their own terminal.")
+    if "persistent" not in (was, now):
+        return ""
+    for rel in paths:
+        if not _config.matches(rel, frozen + mine):
+            continue
+        held = _config.released_in(rel, cfg, cwd)
+        if held and git("rev-parse", "--verify", "-q", ":" + rel) not in [blob for _, blob in held]:
+            return (f"this commit rewrites or deletes {rel}, a migration already on {held[0][0]}, and the database is "
+                    "persistent (harness.json → database): write a new migration instead.")
+    return ""
+
+
 def main():
     sys.path.insert(0, HOOKS)
     import _approvals
@@ -38,6 +82,10 @@ def main():
     cwd = _approvals.toplevel(os.getcwd()) or os.getcwd()
     cfg = _config.load(cwd)
     paths = staged_paths(cwd)
+    reason = database_problem(cwd, cfg, paths, _approvals, _config)  # C-37, both profiles
+    if reason:
+        print("BLOCKED (both profiles). " + reason, file=sys.stderr)
+        return 1
     if cfg.get("_broken"):  # gate-plan's rule: without a readable harness.json, anything outside exempt/harness may be code
         code = [x for x in paths if not _config.is_exempt(x, cfg) and not _config.is_harness(x)]
         detail = "harness.json does not parse, so the harness cannot tell which staged paths are code"

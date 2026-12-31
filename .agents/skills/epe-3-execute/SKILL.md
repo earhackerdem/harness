@@ -146,3 +146,9 @@ change folder. Do not archive here: archiving is the last step of `/epe-5-apply`
 ## Chat wrap-up
 Done / evidence (numbers) / validation run (cases, results, defects fixed or escalated, `make validation-check`) / debt / next step (`/epe-4-review` by another person or session; if
 the person says there will be no review, `/epe-6-archive` in this PR before handing it over).
+
+## Database stage (`harness.json → database`, docs/database-stage.md)
+`disposable`: edit the original migration and rebuild the database, asking first if it holds data. `persistent`: write a
+new migration; before any command that writes to a database, check which one it targets.
+Changing the declaration is the person's. Security and privacy apply in both stages. Under `persistent`, a
+correction is a new migration.
