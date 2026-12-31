@@ -88,3 +88,5 @@ before asking for approval; both must be clean. Citers and affected decisions go
 `disposable`: plan the fix in the original migration, no rename or alter migrations, no backfill. `persistent`: a new
 migration, forward only, expand then contract, with its backfill; a migration already on a protected branch is not
 edited. Security and privacy are asked of both. Changing the declaration is the person's decision, never a plan's.
+Changing the declaration is the person's. Security and privacy apply in both stages. Under `persistent`, a
+correction is a new migration.

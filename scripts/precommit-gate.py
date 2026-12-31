@@ -38,19 +38,29 @@ def database_problem(cwd, cfg, paths, _approvals, _config):
         p = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=10)
         return p.stdout.strip() if p.returncode == 0 else ""
 
-    def declared(spec):
+    def raw(spec):
         try:
             data = json.loads(git("show", spec) or "{}")
         except ValueError:
             data = {}
-        return _config.database(data if isinstance(data, dict) else {})
+        return data if isinstance(data, dict) else {}
+
+    def declared(spec):
+        return _config.database(raw(spec))
+
+    def protected(data):
+        v = _config._build(data).get("protected_branches")  # without the key: the defaults
+        return [b for b in v if isinstance(b, str)] if isinstance(v, list) else []
 
     was, frozen, _ = declared("HEAD:harness.json")
+    known = protected(raw("HEAD:harness.json"))  # the working tree cannot un-protect a branch for this check
+    cfg = dict(cfg, protected_branches=sorted(set(known) | set(protected(cfg))))
     now, mine, _ = _config.database(cfg)
     if was == "persistent" and "harness.json" in paths and _approvals.under_agent():
         staged, listed, _ = declared(":harness.json")
-        if staged != "persistent" or set(frozen) - set(listed):
-            return ("this commit takes harness.json → database out of persistent (or drops migration paths). That is "
+        if staged != "persistent" or set(frozen) - set(listed) or set(known) - set(protected(raw(":harness.json"))):
+            return ("this commit takes harness.json → database out of persistent (or drops migration paths or "
+                    "protected branches). That is "
                     "the person's decision: they commit it from their own terminal.")
     if "persistent" not in (was, now):
         return ""

@@ -91,3 +91,7 @@ nothing wakes you (`guard-commands` refuses it). Several large requests at once,
 Asking "should I proceed?" between phases (the invocation already answered it) · approving the plan without writing
 whose delegation it was · skipping the review because "it's small" (calibrate it, don't skip it) · reporting green
 without the numbers · merging "because it was approved" · hiding a decision the person would have made differently.
+
+## Database stage (`harness.json → database`, docs/database-stage.md)
+Changing the declaration is the person's. Security and privacy apply in both stages. Under `persistent`, a
+correction is a new migration.

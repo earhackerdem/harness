@@ -90,3 +90,5 @@ commit as the journal entry.
 ## Database stage (`harness.json → database`, docs/database-stage.md)
 `disposable`: a missing backfill or an edited migration is not a finding. `persistent`: both are, and so is anything
 that loses existing rows. Security and privacy findings count in both.
+Changing the declaration is the person's. Security and privacy apply in both stages. Under `persistent`, a
+correction is a new migration.

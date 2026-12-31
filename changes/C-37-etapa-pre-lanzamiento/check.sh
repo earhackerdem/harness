@@ -79,6 +79,48 @@ for PROF in supervised autonomous; do
   want_rc "AC3 pre-commit: my own migration" 0
 done
 
+# ---- adversarial review 2026-12-30 (PR #30): each confirmed finding has its case ----
+for PROF in supervised autonomous; do
+  mk "r$PROF" "$(db persistent)"
+  for c in "docker compose exec db sh -c 'dropdb app'" "docker compose run --rm backend bash -c 'alembic downgrade -1'" \
+           "eval 'dropdb app'" "su postgres -c 'dropdb app'" 'find . -name x -exec dropdb app \;' \
+           "python3 -c \"import os; os.system('dropdb app')\"" "node -e \"require('child_process').execSync('alembic downgrade -1')\"" \
+           "ssh host 'dropdb app'" "echo 'DROP DATABASE app' | psql" "echo 'dropdb app' | sh" \
+           $'psql app <<EOF\ndrop table users;\nEOF' $'bash <<EOF\ndropdb app\nEOF' \
+           "docker compose down --volumes=true" "docker compose down -v=true" "docker system prune --volumes -f" \
+           "./vendor/bin/sail down -v" "docker compose rm -fsv" "npx prisma db push --force-reset" "mysqladmin drop app" \
+           "psql -c 'truncate \"users\" cascade'" "npx prisma migrate reset" "docker volume prune -f" \
+           "psql -c 'TRUNCATE users'" "mysql -e 'DROP DATABASE app'" "php artisan db:wipe"; do
+    is "R30 blocked: $c" BLOCK "$(hk guard-commands bash "$c")"
+  done
+  for c in "which dropdb" "command -v dropdb" "dropdb --help" "ls dropdb" "pip install dropdb" "alembic downgrade --help" \
+           "alembic revision -m downgrade" "pytest tests/alembic -k downgrade" "psql -c \"select * from a where action = 'drop table'\"" \
+           "echo 'drop table x' > notes.txt" "docker compose rm -f db" "find . -name dropdb"; do
+    is "R30 allowed: $c" ALLOW "$(hk guard-commands bash "$c")"
+  done
+  for c in "CLAUDECODE=0 git commit -m x" "env -u CLAUDECODE git commit -m x" "unset CLAUDECODE; git commit -m x"; do
+    is "R30 blocked: $c" BLOCK "$(hk guard-commands bash "$c")"
+  done
+  mk "b$PROF" "$(db persistent)"
+  printf '{"changes_dir":"changes","code":[],"protected_branches":["zz"],"database":%s}\n' "$(db persistent)" > "$P/harness.json"
+  echo 'a = 2' > "$P/$M/a1.py"; git -C "$P" add -A; AGENT=; pc
+  want_rc "R30 pre-commit: replacing protected_branches does not unpublish a migration" 1
+  git -C "$P" reset -q HEAD; git -C "$P" checkout -q HEAD -- .
+  printf '{"changes_dir":"changes","code":[],"protected_branches":["zz"],"database":%s}\n' "$(db persistent)" > "$P/harness.json"
+  git -C "$P" add -A; AGENT=1; pc; want_rc "R30 the agent cannot commit dropping a protected branch" 1
+  git -C "$P" reset -q HEAD; git -C "$P" checkout -q HEAD -- .
+  git -C "$P" checkout -qb other main; git -C "$P" update-ref refs/remotes/origin/main main; git -C "$P" branch -qD main
+  echo 'a = 3' > "$P/$M/a1.py"; git -C "$P" add -A; AGENT=; pc; want_rc "R30 published only on origin/main" 1
+done
+
+says() { if tr '\n' ' ' < "$R/$1" | tr -s ' ' | grep -q -- "$2"; then ok "R30 $1 says «$2»"; else no "R30 $1 says «$2»"; fi; }
+for f in .agents/skills/epe-1-explore/SKILL.md .agents/skills/epe-2-plan/SKILL.md .agents/skills/epe-3-execute/SKILL.md \
+         .agents/skills/epe-4-review/SKILL.md .agents/skills/epe-autopilot/SKILL.md AGENTS.md; do
+  says "$f" "Changing the declaration is the person's"
+  says "$f" "Security and privacy apply in both stages"
+  says "$f" "correction is a new migration"
+done
+
 g() { if grep -q -- "$2" "$R/$1"; then ok "AC6 $1 says «$2»"; else no "AC6 $1 says «$2»"; fi; }
 for f in .agents/skills/epe-1-explore/SKILL.md .agents/skills/epe-2-plan/SKILL.md .agents/skills/epe-3-execute/SKILL.md \
          .agents/skills/epe-4-review/SKILL.md .agents/skills/epe-autopilot/SKILL.md AGENTS.md CLAUDE.md docs/database-stage.md; do
