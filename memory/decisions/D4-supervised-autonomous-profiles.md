@@ -19,3 +19,5 @@ status: accepted
   `harness.json → mock` it blocks in both profiles. The person can skip it for one change by writing «sin mock».
 - **Amended by C-37** (2026-12-30, Saúl Pérez): with `harness.json → database` in `persistent`, rewriting a published
   migration and destructive database commands block in both profiles too.
+- **Amended by C-39** (2026-12-31, Saúl Pérez): a process kill nobody identified (`pkill`, `killall`, a `kill` fed by
+  a listing) blocks in both profiles.

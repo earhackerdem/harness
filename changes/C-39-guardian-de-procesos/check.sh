@@ -36,6 +36,7 @@ for PROF in supervised autonomous; do
            'python3 -c "import os; os.system(\"pkill vite\")"'; do
     is AC1 BLOCK "$c"
   done
+  is AC1 BLOCK 'find . -name x -exec pkill vite \;'
   out=$(hk 'killall node'); case "$out" in *'pgrep -fl'*) ok "AC1 the message says how [$PROF]";; *) no "AC1 the message says how [$PROF]";; esac
   for c in 'kill 4321' 'kill -9 4321 4322' 'kill -s TERM 4321' 'kill -1 4321' 'kill %1' 'kill -0 4321' 'kill -l' \
            'sleep 1 & p=$!; kill $p; wait' 'kill "$SERVER_PID"' 'kill $(cat server.pid)' 'pgrep -fl vite' 'lsof -i:5173' \
@@ -61,12 +62,16 @@ for PROF in supervised autonomous; do
            'env -i git commit -m x' "bash -c 'unset CLAUDECODE; git commit -m x'"; do
     is AC3 BLOCK "$c"
   done
-  for c in 'export -n CLAUDECODE && git commit -m x' 'env - git commit -m x' 'export CLAUDECODE=; git commit -m x'; do
+  for c in "$(printf "echo 'DROP TABLE u' |\n psql")" "echo 'DROP TABLE u' | (cd x && psql)" \
+           "echo 'DROP TABLE u' | docker compose exec -T db sh -c 'psql -U u'" "echo 'DROP TABLE u' | uv run psql"; do
+    is AC3 BLOCK "$c"
+  done
+  for c in 'env -iu X git commit -m x' 'export -n CLAUDECODE && git commit -m x' 'env - git commit -m x' 'export CLAUDECODE=; git commit -m x'; do
     is AC4 BLOCK "$c"
   done
 done
 for w in 'DELETE FROM' 'DROP COLUMN' 'drop_all' 'docker rm -v'; do
-  if grep -q -- "$w" "$R/docs/database-stage.md"; then ok "AC5 the docs name «$w»"; else no "AC5 the docs name «$w»"; fi
+  if grep -q -- "$w" "$R/docs/database-stage.md"; then ok "AC5 the docs name «${w}»"; else no "AC5 the docs name «${w}»"; fi
 done
 printf '%s ok · %s WRONG\n' "$n_ok" "$n_no"
 exit $fail

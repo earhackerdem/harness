@@ -7,6 +7,8 @@ git reset --hard, rm -rf outside temp dirs. `blocked_commands` in harness.json a
 (e.g. deploy, drop database). Ignores what sits inside heredocs and echo/printf.
 In both profiles, a Claude Code Bash call that leaves work running past the command (a `&` job it does not wait
 for or kill, nohup, disown, setsid) without run_in_background is refused: nothing would wake the session (C-17).
+In both profiles (C-39), a kill nobody identified is refused: `pkill`, `killall`, `fuser -k`, `kill -1` / `kill 0`, and a
+`kill` fed by pgrep/lsof/ps or xargs. `kill <PID>`, `kill %1` and `kill $!` pass.
 Base rules see through git's global options (`git -c k=v push`), `refs/heads/<branch>`, `--mirror`, `gh -R … pr
 merge` and the `gh api` merge endpoints.
 A `git merge` or `git pull` that would land another branch ON a protected or stage branch is stopped too, reading the
@@ -1026,6 +1028,55 @@ def _check_writes(written, deleted, here, ctx, add, strict):
             return
 
 
+# ---------- processes the agent did not identify (C-39) ----------
+LISTERS = {"pgrep", "pidof", "lsof", "ps", "fuser"}
+LISTER_WORD = re.compile(r"\b(?:pgrep|pidof|lsof|ps|fuser)\b")
+KILL = ("it can signal processes nobody looked at (yours, the editor, the browser). List them (`pgrep -fl <pattern>`), "
+        "read the list, and `kill <PID>` with the number; stop what you launched with its job (`kill %1`) or TaskStop.")
+# inline code that can run a command: without one of these, a literal is text it prints or compares
+RUNS_CODE = re.compile(r"subprocess|child_process|%x|\b(?:system|popen|exec\w*|spawn\w*|posix_spawn\w*|Popen|shell_exec|"
+                       r"passthru|proc_open|qx|getoutput|getstatusoutput)\b\s*[({\[\s'\"]")
+
+
+def _runs(base, code):
+    return bool(RUNS_CODE.search(code)) or (base in ("perl", "ruby", "php") and "`" in code)
+
+
+def _kill_rule(raw, words, ctx, add, text):
+    """A net over the usual spellings. It cannot tell whether a literal PID is the right one, nor see inside a script."""
+    base, args = os.path.basename(words[0]), words[1:]
+    if base in LISTERS:
+        ctx["listed"] = True
+    if base == "find" and any(w in ("-exec", "-execdir", "-ok") and os.path.basename(nxt) in ("pkill", "killall", "kill")
+                              for w, nxt in zip(args, args[1:])):
+        add(True, KILL)
+    if base in ("pkill", "killall"):
+        if not {"-l", "--list", "--help", "--version", "-V"} & set(args):
+            add(True, KILL)
+        return
+    if base == "fuser":
+        if any(a == "--kill" or re.match(r"^-[a-z]*k", a) for a in args):
+            add(True, KILL)
+        return
+    if base != "kill" or args[:1] in (["-l"], ["-L"], ["--help"]):
+        return
+    signal = None
+    if args[:1] in (["-s"], ["-n"]):
+        signal, args = "".join(args[1:2]), args[2:]
+    elif args and args[0].startswith("-") and args[0] != "--":
+        signal, args = args[0][1:], args[1:]
+    if signal == "0":  # a check, nothing is signalled
+        return
+    if args[:1] == ["--"]:
+        args = args[1:]
+    args = [a for a in args if a]  # an unquoted $( … ) leaves an empty word behind
+    fed = any(os.path.basename(w) == "xargs" for w in raw[:len(raw) - len(words)])
+    if fed or "-1" in args or "0" in args or (signal == "1" and not args) or any(LISTER_WORD.search(a) for a in args):
+        add(True, KILL)
+    elif not args or any(("$" in a or "`" in a) and a not in ("$!", "$$") for a in args):
+        ctx["kills"].append(text)  # its targets are computed: blocked if the line also lists processes
+
+
 def _scan(commands, state, ctx, depth):
     for raw in commands:
         if raw == ["("]:
@@ -1083,6 +1134,8 @@ def _scan(commands, state, ctx, depth):
             continue
         if "$" in words[0] or "`" in words[0]:  # `$g push --force`: a command word it cannot resolve is read as git
             words, base = ["git"] + words[1:], "git"
+        if not ctx["said"]:
+            _kill_rule(raw, words, ctx, add, text)
         if base == "git":
             _git_rules(words, env, state, ctx, add)
         elif base == "gh":
@@ -1117,7 +1170,8 @@ def _scan(commands, state, ctx, depth):
                         add(False, _role_reason(ctx["who"], rel))
                         break
             if depth < 3:
-                saved = state["here"]
+                saved, said = state["here"], not _runs(base, code)
+                ctx["said"] += said
                 for lit in lits:  # a literal that is a whole command: execSync('git push --force')
                     if lit.strip():
                         _scan(shell_commands(lit), state, ctx, depth + 1)
@@ -1126,14 +1180,18 @@ def _scan(commands, state, ctx, depth):
                     if lits[j].strip() and not re.search(r"\s", lits[j]):
                         _scan([lits[j:]], state, ctx, depth + 1)
                         state["here"] = saved
+                ctx["said"] -= said
 
 
 def scan(cmd, cfg, cwd, who=""):
     """Every finding in <cmd>, as (hard, simple command, reason); hard ones block in both profiles."""
-    ctx = {"cfg": cfg, "who": who, "projects": project_rules(cfg), "protected": _protected_names(cfg), "out": []}
+    ctx = {"cfg": cfg, "who": who, "projects": project_rules(cfg), "protected": _protected_names(cfg), "out": [],
+           "kills": [], "listed": False, "said": 0}
     names = [n.lower() for n in ctx["protected"]]
     ctx["guarded"] = lambda b: bool(b) and any(b.lower() == p or b.lower().startswith(p + "/") for p in names)
     _scan(shell_commands(cmd), {"here": cwd, "subshells": [], "pushd": [], "moved": {}}, ctx, 0)
+    if ctx["listed"]:
+        ctx["out"] += [(True, text, KILL) for text in ctx["kills"]]
     return ctx["out"]
 
 
@@ -1144,8 +1202,8 @@ INSTALLERS = {"pip", "pip3", "brew", "apt", "apt-get"}
 SQL_CLIENTS = {"psql", "mysql", "sqlite3", "mariadb"}
 SQL_DROP = re.compile(r"\b(drop\s+(database|schema|table)|truncate\s+(table\s+)?(only\s+)?[\"`\w])", re.I)
 SQL_LITERAL = re.compile(r"'(?:[^']|'')*'")  # a value inside SQL: select … where action = 'drop table'
-SINK = r"(?:[^\n|;&]*\s)?(?:{})\b"  # the program a pipe or a heredoc feeds, after its own wrappers (docker exec …)
-SQL_SINK, SHELL_SINK = "|".join(sorted(SQL_CLIENTS)), "|".join(sorted(SHELLS))
+CARRIERS = {"docker", "docker-compose", "podman", "kubectl", "sail", "ssh", "su", "uv", "poetry"}  # the program they run is a later word
+PIPELINES = re.compile(r"&&|\|\||;|\n|(?<![<>&|])&(?![&>])")
 HEREDOC = re.compile(r"<<-?\s*[\"']?(\w+)[\"']?[^\n]*\n(.*?)\n\s*\1\b", re.S)
 
 
@@ -1219,25 +1277,104 @@ def _nested(words):
             if w in ("-exec", "-execdir", "-ok"):
                 out.append(" ".join(x for x in words[j + 1:] if x not in (";", "+", "\\;", "{}", "\\")))
     for code in _interp(words)[0]:
+        if not _runs(base, code):
+            continue
         lits = [a or b or c for a, b, c in LITERAL.findall(code)][:200]
         out += [x for x in lits if x.strip()]
         out.append(" ".join(x for x in lits if x and not re.search(r"\s", x)))
     return out
 
 
+def _mask(text):
+    """`text` at the same length with quoted text and comments blanked, so a `|` or `<<` inside them is not one."""
+    out, i, quote = list(text), 0, ""
+    while i < len(text):
+        c = text[i]
+        if quote:
+            if c == "\\" and quote == '"' and i + 1 < len(text):
+                out[i] = out[i + 1] = "q"
+                i += 1
+            elif c == quote:
+                quote = ""
+            else:
+                out[i] = "q"
+        elif c in "'\"":
+            quote = c
+        elif c == "\\" and i + 1 < len(text):
+            out[i] = out[i + 1] = "q"
+            i += 1
+        elif c == "#" and (not i or text[i - 1] in " \t\n;&|("):
+            while i < len(text) and text[i] != "\n":
+                out[i] = "q"
+                i += 1
+            continue
+        i += 1
+    return "".join(out)
+
+
+def _split(mask, rx, start, end):
+    """(from, to) of the pieces of mask[start:end] between matches of `rx`."""
+    for m in rx.finditer(mask, start, end):
+        yield start, m.start()
+        start = m.end()
+    yield start, end
+
+
+def _programs(words, depth=0):
+    """The programs that can end up reading what is piped into `words`: its own, the one a carrier runs, those of -c."""
+    _, words = _strip(words)
+    if not words:
+        return set()
+    base = os.path.basename(words[0])
+    ran = {os.path.basename(w) for w in words} if base in CARRIERS else {base}
+    if depth < 3 and base not in READERS:
+        for inner in _nested(words):
+            for command in shell_commands(inner):
+                ran |= _programs(command, depth + 1)
+    return ran
+
+
+def _one_piece(mask):
+    """`mask` with what separates commands inside ( … ) hidden, so a subshell stays the receiver of its pipe."""
+    out, level = list(mask), 0
+    for i, c in enumerate(mask):
+        level += (c == "(") - (c == ")" and level > 0)
+        if level and c in ";&\n" and mask[i - 1:i] != "|":
+            out[i] = "q"
+    return "".join(out)
+
+
 def _fed(cmd, depth):
-    """What reaches a database through a pipe or a heredoc: `echo 'DROP …' | psql`, `bash <<EOF … EOF`."""
-    if SQL_DROP.search(cmd) and re.search(rf"(\|\s*{SINK.format(SQL_SINK)}|\b(?:{SQL_SINK})\b[^\n|;&]*<<)", cmd):
-        return "DROP / TRUNCATE", cmd
-    fed = []
-    if re.search(rf"\b(?:{SHELL_SINK})\b[^\n|;&]*<<", cmd):
-        fed += [m.group(2) for m in HEREDOC.finditer(cmd)]
-    if re.search(rf"\|\s*(?:{SHELL_SINK})\b", cmd):
-        fed += [a or b for a, b in re.findall(r"\b(?:echo|printf)\s+(?:'([^']*)'|\"([^\"]*)\")", cmd)]
-    for text in fed:
-        found = destroys_data(text, depth + 1)
-        if found:
-            return found
+    """What reaches a database through a pipe or a heredoc: `echo 'DROP …' | psql`, `bash <<EOF … EOF`. The receiver is
+    the program of a command, not any word that names one (`… | grep psql` feeds grep)."""
+    bodies = [m.group(2) for m in HEREDOC.finditer(cmd)]
+    text = HEREDOC.sub(lambda m: m.group(0)[:m.start(2) - m.start()], cmd)
+    text = re.sub(r"(?<!\|)(\|&?)[ \t]*\n\s*", r"\1 ", text.replace("\\\n", " "))  # a pipe that goes on below
+    mask = _mask(text)
+    for start, end in _split(_one_piece(mask), PIPELINES, 0, len(mask)):
+        for n, (a, b) in enumerate(_split(mask, re.compile(r"\|&?"), start, end)):
+            here = "<<" in mask[a:b]
+            if not (n or here):
+                continue
+            for words in shell_commands(text[a:b]):
+                ran = _programs(words)
+                if ran & SQL_CLIENTS and SQL_DROP.search(cmd):
+                    return "DROP / TRUNCATE", cmd
+                if not ran & SHELLS:
+                    continue
+                fed = list(bodies)
+                if n:
+                    fed += [x or y for x, y in re.findall(r"\b(?:echo|printf)\s+(?:'([^']*)'|\"([^\"]*)\")", cmd)]
+                for script in fed:
+                    found = destroys_data(script, depth + 1)
+                    if found:
+                        return found
+    # "$( … )" inside double quotes runs too; the word splitter keeps it as text
+    for quoted in re.findall(r"\"(?:[^\"\\]|\\.)*\"", text):
+        for inner in re.findall(r"\$\(([^()]*)\)", quoted):
+            found = destroys_data(inner, depth + 1)
+            if found:
+                return found
     return None
 
 
@@ -1264,8 +1401,46 @@ def destroys_data(cmd, depth=0):
     return _fed(cmd, depth)
 
 
-CLEARS_AGENT = re.compile(r"\bCLAUDECODE=|\bunset\s+(-v\s+)?CLAUDECODE\b|\benv\s+[^\n;|&]*(-u\s*|--unset[= ])CLAUDECODE\b|"
-                          r"\benv\s+(-i|--ignore-environment)\b")
+def _agent_commit(cmd, depth=0):
+    """(clears CLAUDECODE, runs git commit), read from the words of each command: a message or a PR body that mentions
+    either one is not it."""
+    clears = commits = False
+    for words in shell_commands(cmd):
+        i = 0
+        while i < len(words):
+            w = words[i]
+            if re.match(r"^[A-Za-z_]\w*\+?=", w):
+                clears |= w.startswith(("CLAUDECODE=", "CLAUDECODE+="))
+                i += 1
+                continue
+            base = os.path.basename(w)
+            if base not in KEYWORDS:
+                break
+            i += 1
+            while i < len(words) and words[i].startswith("-"):
+                o, value = words[i], "".join(words[i + 1:i + 2])
+                if base == "env":
+                    clears |= o in ("-", "--ignore-environment", "-uCLAUDECODE", "--unset=CLAUDECODE") or \
+                        bool(re.match(r"^-[0v]*i", o)) or \
+                        (o in ("-u", "--unset") and value == "CLAUDECODE")
+                clears |= base == "exec" and "c" in o
+                i += 2 if o in WRAP_VALUED.get(base, set()) | ({"--unset"} if base == "env" else set()) else 1
+        rest = words[i:]
+        if not rest:
+            continue
+        base, args = os.path.basename(rest[0]), rest[1:]
+        if base == "unset" or (base == "export" and "-n" in args) or (base in ("declare", "typeset") and "+x" in args):
+            clears |= "CLAUDECODE" in args
+        if base in ("export", "declare", "typeset"):
+            clears |= any(a.startswith("CLAUDECODE=") for a in args)
+        names = [os.path.basename(w) for w in rest]
+        if "git" in names and (base == "git" or base not in READERS):
+            commits |= "commit" in names[names.index("git"):]
+        if base not in READERS and depth < 3:
+            for inner in _nested(rest):
+                c, m = _agent_commit(inner, depth + 1)
+                clears, commits = clears or c, commits or m
+    return clears, commits
 
 
 def evaluate(cmd, profile, cfg, cwd=None, who=""):
@@ -1275,7 +1450,7 @@ def evaluate(cmd, profile, cfg, cwd=None, who=""):
         return "block", (f"BLOCKED in every profile: \"{found[1][:120]}\"\nReason: {found[0]} destroys data and the "
                          "database is persistent (harness.json → database). If it is really meant, the person runs it, "
                          "after confirming which database it targets and that there is a backup.")
-    if database(cfg)[0] == "persistent" and CLEARS_AGENT.search(cmd) and re.search(r"\bgit\b[^\n;|&]*\bcommit\b", cmd):
+    if database(cfg)[0] == "persistent" and all(_agent_commit(cmd)):
         return "block", ("BLOCKED in every profile: this commits with CLAUDECODE cleared, so pre-commit would take the "
                          "agent for the person, and the database is persistent (harness.json → database). Commit as usual.")
     findings = scan(cmd, cfg, cwd, who)

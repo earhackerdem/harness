@@ -23,6 +23,8 @@ agent's commit that relaxes it. Turn it to `persistent` the day the first data t
 ## Limits
 - `pre-commit` tells the agent from the person by `CLAUDECODE`: an agent in an IDE that does not set it is taken for the
   person. A command in a variable (`x=dropdb; $x app`) or inside a script file is not read.
+- Not blocked: `DELETE FROM` without `WHERE`, `ALTER TABLE … DROP COLUMN`, `drop_all()` from application code and
+  `docker rm -v` (anonymous volumes). They are still destructive: check the target and the backup first.
 - «Published» is approximated by «on a protected branch». A migration only on your branch that already ran on your local
   with real data is not protected.
 - Commands are matched by their usual spelling. A project's own script that wipes the database goes in
