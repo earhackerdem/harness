@@ -17,3 +17,15 @@ The numbers above are the first version's.
 - `make checks` → 29 checks, 2510 ok, 2 WRONG (C-12 AC4/AC5, already on main). `make doctor`, `make skills-check` ok.
 - Round 2 over `guard-commands.py` (2 finders, 1 validator): 7 confirmed, **not applied yet**. The worst: an attached
   `sudo -uroot` hides the command from every rule, a regression against main introduced by the fix.
+
+## Round-2 fixes applied (2026-12-31)
+Earvin Saúl Pérez Ramos approved five of the seven: `sudo -uroot`, arrays and `mapfile`, `xargs -J/-R/-S/--max-args`,
+`kill -0` beside an identified kill, and file names read as listers. Supersedes «not applied yet» above.
+
+- Red: 172 ok · 40 WRONG (20 cases, both profiles). Green: C-39 212 ok · 0 WRONG; C-37 170 ok.
+- `make checks` → 29 checks, 2558 ok, 2 WRONG (C-12 AC4/AC5, already on main). `make doctor`, `make skills-check` ok.
+- Against main: 8698 strings (literals from the review scripts and check outputs, plus a wrapper matrix) through both
+  `evaluate()`, both profiles, persistent database, on a repo on `main`: none blocked or warned by main passes now.
+- Against the previous tip: the only verdicts that got looser are file names read as listers and `kill -0`.
+- **Not reviewed independently**: these fixes (the skill stops at two rounds). Applied by the author agent, no fixer.
+- Deferred (memory/closed/): stray literals in `python -c`; slow on artificial input. Also not seen: `mapfile -d ''`.

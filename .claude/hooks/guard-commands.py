@@ -180,7 +180,7 @@ KEYWORDS = {"setsid", "if", "then", "else", "elif", "fi", "do", "done", "while",
             "command", "builtin", "nice", "sudo", "doas", "timeout", "xargs", "env", "stdbuf", "caffeinate"}
 WRAP_VALUED = {"timeout": {"-s", "--signal", "-k", "--kill-after"}, "nice": {"-n", "--adjustment"},
                "sudo": {"-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "--user", "--group"}, "env": {"-u", "-C", "-S"},
-               "xargs": {"-n", "-L", "-I", "-P", "-d", "-E", "-s", "-a"}, "stdbuf": {"-i", "-o", "-e"}}
+               "xargs": {"-n", "-L", "-I", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S", "--max-args"}, "stdbuf": {"-i", "-o", "-e"}}
 REDIRECT = re.compile(r"^\d*(?:[<>]{1,2}|&>{1,2}|>&|<&)(.*)$")
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 VALUED = {"merge": {"-m", "-s", "-X", "-F", "--message", "--strategy", "--strategy-option", "--file", "--into-name",
@@ -271,7 +271,7 @@ def _strip(words):
         i += 1
         valued = WRAP_VALUED.get(base, set())
         while i < len(words) and words[i].startswith("-") and words[i] != "-":
-            cluster = base == "sudo" and re.match(r"^-[A-Za-z]*[ugUCprt]$", words[i])  # -iu postgres
+            cluster = base == "sudo" and re.match(r"^-[ABbEeHiKklNnPSsVv]*[ugUCprt]$", words[i])  # -iu postgres, not -uroot
             i += 2 if words[i] in valued or cluster else 1
         if base == "timeout" and i < len(words) and re.match(r"^\d", words[i]):
             i += 1
@@ -1030,10 +1030,11 @@ def _check_writes(written, deleted, here, ctx, add, strict):
 
 
 # ---------- processes the agent did not identify (C-39) ----------
-LISTERS = r"(?:pgrep|pidof|lsof|ps|fuser)\b"
+# a lister run as a command, bare or by its path; `.run/ps.pid` and `$ps` are not one
+LISTERS = r"(?<![\w./$-])(?:/(?:[\w.-]+/)*s?bin/)?(?:pgrep|pidof|lsof|ps|fuser)(?![\w./-])"
 KILL = ("it can signal processes nobody looked at (yours, the editor, the browser). List them (`pgrep -fl <pattern>`), "
         "read the list, then `kill <PID>` with the number; stop what you launched with `kill %1` or TaskStop.")
-SUBSTITUTED = re.compile(r"(?:\$\(|`)[^)`]*\b" + LISTERS)  # $(… pgrep …) or `… lsof …`
+SUBSTITUTED = re.compile(r"(?:\$\(|`)[^)`]*" + LISTERS)  # $(… pgrep …) or `… lsof …`
 # inline code that runs a command, read with its strings blanked: `print('pkill the system')` runs nothing
 RUNS_CODE = re.compile(r"\b(?:system|popen|exec\w*|spawn\w*|Popen|run|call|check_call|check_output|getoutput|shell_exec|"
                        r"passthru|proc_open|capture\d*e*)\b\s*[(\s\[Q]")
@@ -1050,10 +1051,12 @@ def _starts(code, lits, lit):
 
 def _listed_names(text):
     """The variables of `text` that hold what a process listing printed."""
-    names = set(re.findall(r"\b(\w+)=\"?(?:\$\(|`)[^)`]*\b" + LISTERS, text))
-    names |= set(re.findall(r"\bfor\s+(\w+)\s+in\s[^;\n]*(?:\$\(|`)[^)`]*\b" + LISTERS, text))
-    if re.search(r"\b" + LISTERS, text):
+    names = set(re.findall(r"\b(\w+)\+?=\(?\s*\"?(?:\$\(|`)[^)`]*" + LISTERS, text))  # x=$(…), x=($(…))
+    names |= set(re.findall(r"\bfor\s+(\w+)\s+in\s[^;\n]*(?:\$\(|`)[^)`]*" + LISTERS, text))
+    if re.search(LISTERS, text):
         names |= set(re.findall(r"\bread\s+(?:-\w+\s+)*(\w+)", text))
+        for name in re.findall(r"\b(?:mapfile|readarray)\b(?:\s+-\w+(?:\s+\d+)?)*(?:[ \t]+([A-Za-z_]\w*))?", text):
+            names.add(name or "MAPFILE")
     return names
 
 
@@ -1121,7 +1124,7 @@ def _kill_rule(raw, words, ctx, add):
     named = {m for a in args for m in re.findall(r"\$\{?(\w+)", a)}
     if (ctx["fed"] or "xargs" in prefix or "-1" in args or "0" in args or (signal == "1" and computed and not args)
             or any(SUBSTITUTED.search(a) for a in args) or named & ctx["listed"]
-            or (computed and re.search(r"\bkill\b[^;&|\n]*" + SUBSTITUTED.pattern, ctx["text"]))):
+            or (computed and re.search(r"\bkill\b(?!\s+(?:-0|-[sn]\s+0)\b)[^;&|\n]*" + SUBSTITUTED.pattern, ctx["text"]))):
         add(True, KILL)
 
 
