@@ -9,14 +9,14 @@ Screens: none — el harness no tiene pantallas
 AC1 a AC5 de `story.md`.
 
 ## Scope / Out of scope
-- In: regla de procesos en `guard-commands.py`; `_fed`, `_nested` y el chequeo de `CLAUDECODE` de C-37; docs; 0.9.0.
+- In: regla de procesos en `guard-commands.py`; los dos huecos en `CLEARS_AGENT`; `setsid` y las opciones de `sudo`
+  en `_strip`; docs; 0.9.0. `_fed` y `_nested` de C-37 quedan como en `main` (recorte pedido tras la revisión).
 - Out: lo listado en las notas de la historia.
 
 ## Design
 - La regla de procesos usa el lector de comandos que ya existe (`_scan`), así ve `bash -c`, `eval` y `$( )`.
-- El destino de una tubería o heredoc es el **programa** del comando, no cualquier palabra que lo nombre.
-- `CLAUDECODE` se mira en las palabras de cada comando, no en la línea cruda.
-- Un literal de `python -c` / `node -e` solo es un comando si el código ejecuta comandos.
+- Un `kill` con destino calculado solo se bloquea si ese destino **sale** de un listado, no por haber un `ps` al lado.
+- Los `$( )` entre comillas dobles se leen solo para la regla de procesos.
 
 ## Affected decisions
 D4: otro caso en que `autonomous` bloquea.

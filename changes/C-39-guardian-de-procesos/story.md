@@ -6,7 +6,7 @@
 
 ### Story
 Como Saúl Pérez (autor), quiero que el agente no pueda matar procesos que no identificó, y que el guardián de la base
-no bloquee comandos que solo mencionan algo peligroso, para que las puertas protejan sin estorbar.
+cierre los huecos hallados sin perder ninguno de sus bloqueos.
 
 ### Acceptance criteria
 **AC1: matar a ciegas se bloquea, en los dos perfiles**
@@ -16,9 +16,9 @@ Given cualquier perfil, When el agente corre `pkill -f vite`, `killall node`, `k
 **AC2: matar lo identificado pasa**
 Given el mismo hook, When corre `kill 4321`, `kill %1`, `kill $!`, `kill -0 4321` o `pgrep -fl vite`, Then pasa.
 
-**AC3: mencionar no es ejecutar**
-Given `database.stage: persistent`, When corre `rg -n 'drop table|psql' docs` o un commit cuyo mensaje dice
-`CLAUDECODE=`, Then pasa; y `echo 'DROP TABLE u' | psql` sigue bloqueado.
+**AC3: el guardián de la base no pierde nada de lo que bloqueaba**
+Given `database.stage: persistent`, When corre `echo 'DROP TABLE u' | sudo -iu postgres psql` o un commit con
+`CLAUDECODE` borrado dentro de `"$( )"`, Then se bloquea.
 
 **AC4: los dos huecos**
 Given `persistent`, When corre `export -n CLAUDECODE && git commit -m x` o `env - git commit -m x`, Then se bloquea.
@@ -27,5 +27,7 @@ Given `persistent`, When corre `export -n CLAUDECODE && git commit -m x` o `env 
 `docs/database-stage.md` dice que `DELETE FROM`, `DROP COLUMN`, `drop_all()` y `docker rm -v` no se bloquean.
 
 ### Notes
-- Fuera: ver un script que mate o borre por dentro; comprobar que un PID literal sea el correcto; ampliar qué comandos
+- **Recortado el 2026-12-31** (Saúl Pérez: «recorta el PR»): quitar los falsos positivos del guardián de la base. La
+  reescritura que lo hacía abrió huecos que `main` no tenía; queda como estaba.
+- Fuera: ver un script, heredoc o tubería a un shell que mate por dentro; comprobar que un PID literal sea el correcto; ampliar qué comandos
   de base se consideran destructivos; eximir merges en `database_problem` (sin reproducir).
