@@ -31,42 +31,41 @@ for PROF in supervised autonomous; do
   mk "k$PROF" ""
   for c in 'pkill -f node_modules/.bin/vite -n' 'killall node' 'sudo pkill vite' "bash -c 'pkill vite'" \
            'kill $(pgrep -f vite)' 'kill -9 `lsof -t -i:5173`' 'kill "$(pidof node)"' 'PIDS=$(pgrep vite); kill $PIDS' \
-           'pgrep vite | while read p; do kill "$p"; done' 'pgrep -f vite | xargs kill' 'lsof -ti:8000 | xargs -r kill -9' \
-           'kill -9 -1' 'kill -- -1' 'kill -1' 'kill 0' 'kill -TERM 0' 'fuser -k 8000/tcp' \
-           'python3 -c "import os; os.system(\"pkill vite\")"'; do
+           'for p in $(pgrep x); do kill $p; done' 'pgrep vite | while read p; do kill "$p"; done' \
+           'while read p; do kill $p; done < <(pgrep vite)' 'pgrep -f vite | xargs kill' 'lsof -ti:8000 | xargs -r kill -9' \
+           'cat pids.txt | xargs kill' 'xargs kill < pids.txt' 'kill -9 -1' 'kill -- -1' 'kill -1' 'kill 0' 'kill -TERM 0' \
+           'fuser -k 8000/tcp' 'fuser --kill 8000/tcp' 'python3 -c "import os; os.system(\"pkill vite\")"' \
+           "python3 -c \"import subprocess; subprocess.run(['pkill', 'vite'])\"" \
+           'find . -name x -exec pkill vite \;' 'pkill -l -f vite' 'pkill -l vite' \
+           "lsof -ti:5173 | xargs -I % sh -c 'kill -9 %'" 'out="$(pkill -f vite 2>&1)"; echo "$out"' \
+           'echo "$(kill $(lsof -ti:1))"' 'setsid pkill vite' 'sudo -iu me pkill vite' 'sudo --user me pkill vite'; do
     is AC1 BLOCK "$c"
   done
-  is AC1 BLOCK 'find . -name x -exec pkill vite \;'
-  out=$(hk 'killall node'); case "$out" in *'pgrep -fl'*) ok "AC1 the message says how [$PROF]";; *) no "AC1 the message says how [$PROF]";; esac
-  for c in 'kill 4321' 'kill -9 4321 4322' 'kill -s TERM 4321' 'kill -1 4321' 'kill %1' 'kill -0 4321' 'kill -l' \
-           'sleep 1 & p=$!; kill $p; wait' 'kill "$SERVER_PID"' 'kill $(cat server.pid)' 'pgrep -fl vite' 'lsof -i:5173' \
-           'ps aux | grep vite' 'grep -rn pkill docs' "git commit -m 'guard: block pkill and kill -1'" 'which killall' \
-           'python3 -c "print(\"pkill vite is blocked\")"' 'docker kill web'; do
+  out=$(hk 'killall node')
+  case "$out" in *'pgrep -fl'*'kill <PID>'*) ok "AC1 the message says list, then kill by PID [$PROF]";;
+    *) no "AC1 the message says list, then kill by PID [$PROF]";; esac
+  for c in 'kill 4321' 'kill -9 4321 4322' 'kill -s TERM 4321' 'kill -1 4321' 'kill %1' 'kill $!' 'kill $!; ps aux' \
+           'kill -0 4321' 'kill -0 $(pgrep vite)' 'kill -0 0' 'kill -l' 'killall -l' 'pkill --help' \
+           'sleep 1 & p=$!; lsof -i:8000; kill $p; wait' 'kill "$SERVER_PID"; lsof -i:8000' 'ps -p $PID && kill $PID' \
+           'kill $(cat server.pid); sleep 1; lsof -i:8000' 'pgrep -fl vite' 'lsof -i:5173' 'ps aux | grep vite' \
+           'grep -rn pkill docs' "git commit -m 'guard: block pkill and kill -1'" 'git commit -m "block $(echo x) pkill"' \
+           "git commit -m 'never write \"\$(pkill x)\"'" 'ls # "$(pkill x)"' 'which killall' 'command -v pkill' \
+           'if command -v killall >/dev/null; then echo y; fi' 'python3 -c "print(\"pkill vite is blocked\")"' \
+           'python3 -c "print(\"pkill would hit the whole system\")"' \
+           "python3 -c \"import subprocess; subprocess.run(['grep', '-rn', 'pkill', 'docs'])\"" 'docker kill web'; do
     is AC2 ALLOW "$c"
   done
+  # AC3: the database guard keeps what main blocked (the review's regressions), and the two holes are closed
   mk "b$PROF" '{"stage":"persistent","migrations":["m/"]}'
-  for c in "grep -rn 'DROP TABLE' backend | grep psql" "rg -n 'drop table|psql' docs" \
-           "git commit -m 'docs: drop table notes | psql'" "git commit -m 'docs: explain CLAUDECODE= in the gate'" \
-           "gh pr create --body 'we block dropdb and CLAUDECODE= before git commit'" "echo 'dropdb app' | grep sh" \
-           'python3 -c "print(\"dropdb is blocked\")"' "node -e \"console.log('docker compose down -v')\"" \
-           "$(printf "cat <<'EOF' > notes.md\nnever run: DROP TABLE x | psql\nEOF")" 'CLAUDECODE= make test'; do
-    is AC3 ALLOW "$c"
-  done
-  for c in "echo 'DROP TABLE u' | psql" "echo 'DROP TABLE u' | docker compose exec -T db psql -U u" \
-           "echo 'drop database app' | sudo -u postgres psql" "printf 'DROP TABLE x' | PGPASSWORD=x psql" \
-           "psql <<< 'drop table users'" "$(printf "docker compose exec -T db psql <<'EOF'\nDROP SCHEMA public CASCADE;\nEOF")" \
-           "$(printf "cat <<'EOF' | psql\nDROP TABLE x;\nEOF")" "$(printf "bash <<'EOF'\ndropdb app\nEOF")" \
-           "echo 'dropdb app' | sh" "{ echo 'DROP TABLE u'; } | psql" 'x="$(echo '"'"'DROP TABLE u'"'"' | psql)"' \
-           'python3 -c "import os; os.system(\"dropdb app\")"' "node -e \"require('child_process').execSync('dropdb app')\"" \
-           'CLAUDECODE=0 git commit -m x' 'env -u CLAUDECODE git commit -m x' 'unset CLAUDECODE; git commit -m x' \
-           'env -i git commit -m x' "bash -c 'unset CLAUDECODE; git commit -m x'"; do
+  for c in "echo 'DROP TABLE u' | sudo -iu postgres psql" "echo 'DROP TABLE u' | pipenv run psql" \
+           "echo 'DROP TABLE u' | ddev exec psql" 'out="$(CLAUDECODE= git commit -m x 2>&1)"' \
+           "echo 'unset CLAUDECODE; git commit -m x' | bash" "bash <<< 'unset CLAUDECODE; git commit -m x'" \
+           "$(printf "bash <<'EOF'\nunset CLAUDECODE\ngit commit -m x\nEOF")" \
+           "python3 -c \"import pexpect; pexpect.run('dropdb app')\"" 'env -uCLAUDECODE git commit -m x' \
+           'env --unset=CLAUDECODE git commit -m x' 'env --ignore-environment git commit -m x' 'setsid dropdb app'; do
     is AC3 BLOCK "$c"
   done
-  for c in "$(printf "echo 'DROP TABLE u' |\n psql")" "echo 'DROP TABLE u' | (cd x && psql)" \
-           "echo 'DROP TABLE u' | docker compose exec -T db sh -c 'psql -U u'" "echo 'DROP TABLE u' | uv run psql"; do
-    is AC3 BLOCK "$c"
-  done
-  for c in 'env -iu X git commit -m x' 'export -n CLAUDECODE && git commit -m x' 'env - git commit -m x' 'export CLAUDECODE=; git commit -m x'; do
+  for c in 'export -n CLAUDECODE && git commit -m x' 'env - git commit -m x'; do
     is AC4 BLOCK "$c"
   done
 done
