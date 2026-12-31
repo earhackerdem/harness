@@ -38,7 +38,13 @@ for PROF in supervised autonomous; do
            "python3 -c \"import subprocess; subprocess.run(['pkill', 'vite'])\"" \
            'find . -name x -exec pkill vite \;' 'pkill -l -f vite' 'pkill -l vite' \
            "lsof -ti:5173 | xargs -I % sh -c 'kill -9 %'" 'out="$(pkill -f vite 2>&1)"; echo "$out"' \
-           'echo "$(kill $(lsof -ti:1))"' 'setsid pkill vite' 'sudo -iu me pkill vite' 'sudo --user me pkill vite'; do
+           'echo "$(kill $(lsof -ti:1))"' 'setsid pkill vite' 'sudo -iu me pkill vite' 'sudo --user me pkill vite' \
+           'sudo -uroot pkill vite' 'sudo -iuroot pkill vite' 'sudo -uubuntu pkill vite' 'sudo -Eu root pkill vite' \
+           'pids=($(pgrep x)); kill "${pids[@]}"' 'pids+=($(pgrep x)); kill ${pids[@]}' \
+           'mapfile -t p < <(pgrep x); kill "${p[@]}"' 'readarray -t p < <(lsof -ti:1); kill ${p[@]}' \
+           'mapfile < <(pgrep x); kill ${MAPFILE[@]}' 'xargs -J % kill -9 % < p.txt' 'xargs -R 2 -I % kill % < p' \
+           'xargs -S 999 -I % kill % < p' 'xargs --max-args 1 kill < p' 'kill $(/bin/ps -o pid=)' \
+           'kill $(/opt/homebrew/bin/pgrep x)'; do
     is AC1 BLOCK "$c"
   done
   out=$(hk 'killall node')
@@ -52,6 +58,8 @@ for PROF in supervised autonomous; do
            "git commit -m 'never write \"\$(pkill x)\"'" 'ls # "$(pkill x)"' 'which killall' 'command -v pkill' \
            'if command -v killall >/dev/null; then echo y; fi' 'python3 -c "print(\"pkill vite is blocked\")"' \
            'python3 -c "print(\"pkill would hit the whole system\")"' \
+           'kill $(cat dev.pid); sleep 1; kill -0 $(lsof -ti:1)' 'kill $(cat dev.pid) && kill -s 0 $(pgrep x)' \
+           'kill $(cat .run/ps.pid)' 'kill $(cat ps.pid)' 'kill "$(cat tmp/lsof)"' \
            "python3 -c \"import subprocess; subprocess.run(['grep', '-rn', 'pkill', 'docs'])\"" 'docker kill web'; do
     is AC2 ALLOW "$c"
   done
@@ -62,7 +70,9 @@ for PROF in supervised autonomous; do
            "echo 'unset CLAUDECODE; git commit -m x' | bash" "bash <<< 'unset CLAUDECODE; git commit -m x'" \
            "$(printf "bash <<'EOF'\nunset CLAUDECODE\ngit commit -m x\nEOF")" \
            "python3 -c \"import pexpect; pexpect.run('dropdb app')\"" 'env -uCLAUDECODE git commit -m x' \
-           'env --unset=CLAUDECODE git commit -m x' 'env --ignore-environment git commit -m x' 'setsid dropdb app'; do
+           'env --unset=CLAUDECODE git commit -m x' 'env --ignore-environment git commit -m x' 'setsid dropdb app' \
+           "echo 'DROP TABLE u' | sudo -uroot psql" 'sudo -uroot dropdb app' 'sudo -iuroot dropdb app' \
+           'sudo -uubuntu dropdb app'; do
     is AC3 BLOCK "$c"
   done
   for c in 'export -n CLAUDECODE && git commit -m x' 'env - git commit -m x'; do
