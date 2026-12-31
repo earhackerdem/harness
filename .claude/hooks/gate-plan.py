@@ -16,6 +16,8 @@ pointed `.epe/active` at an absolute folder holding a plan it wrote; both opened
 `Status:` / `Approved…` lines, so /epe-2-plan can still flip Status after the person's words; editing anything else
 in the plan closes the gate until they approve again. An archived plan keeps its approval (the path is not hashed).
 PROFILE=supervised → blocks. PROFILE=autonomous → warns once per session.
+Before all that, in a project with `harness.json → mock` (C-36, `_approvals.mock_gate`): nothing but the screens is
+edited until the person approves the mock of the active change, in BOTH profiles; the screens need no plan meanwhile.
 /epe-2-plan writes Status on "plan approved"; /epe-6-archive removes `.epe/active`. Exit is always 0.
 Also (C-35, 2026-12-21, same audit), whatever the path:
   - the approvals ledger itself is never edited by Edit/Write, in both profiles (an agent's line would be a forged
@@ -32,7 +34,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _approvals import ledger_path, plan_approved  # noqa: E402  (the rule lives there, shared with the pre-commit)
+from _approvals import ledger_path, mock_gate, plan_approved  # noqa: E402  (the rule lives there, shared with the pre-commit)
 from _config import is_code, is_exempt, is_harness, load, relative, root, worktree  # noqa: E402
 from _harness import file_path, guarded, read, respond  # noqa: E402
 from _profile import blocks, later_note, read_profile  # noqa: E402
@@ -103,6 +105,11 @@ def main():
             return respond(ev, "block", "BLOCKED (supervised profile). " + msg + note)
         return respond(ev, "warn", "Warning (autonomous profile): " + msg + note)
     if not is_code(rel, cfg):
+        return 0
+    verdict, why = mock_gate(rel, bases, cfg, cwd)  # C-36: first, and in both profiles
+    if verdict == "block":
+        return respond(ev, "block", f"BLOCKED (mock gate, both profiles). You are about to edit {rel} but {why}." + note)
+    if verdict == "allow":
         return 0
     ok, detail = plan_approved(bases, cfg, cwd)
     if ok:

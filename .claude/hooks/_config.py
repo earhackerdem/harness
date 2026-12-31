@@ -186,6 +186,8 @@ def load(cwd, sid=None):
     # in the same session it then browses) waits for the next session. C-35, 2026-12-21.
     then_hosts = _list(then.get("browser_hosts"))
     cfg["browser_hosts"] = [h for h in _list(now.get("browser_hosts")) if h in then_hosts]
+    if then.get("mock"):  # C-36: removing or widening it mid-session would loosen the mock gate
+        cfg["mock"] = then["mock"]
     cfg["_broken"], cfg["_note"] = False, ""
     return cfg
 

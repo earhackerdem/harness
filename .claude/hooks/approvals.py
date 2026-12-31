@@ -10,6 +10,8 @@ Records, only when the session is attended (`_approvals.attended`: headless `cla
                 its plan file exists: the plan's normalized sha256.
   - delegation  the prompt, stripped, starts with /epe-autopilot or /epe-orchestrator (the literal slash command: a
                 phrase like «como los últimos PRs» delegates nothing).
+  - mock        «apruebo el mock <slug>» / «I approve mock <slug>», not negated, matching the active plan's mock (C-36).
+  - mock-waiver «sin mock» / «without mock» on its own line or closing a sentence (C-36).
   - statement   the prompt names mvp / accept… / acept… / approv… / aprob…: its first 500 characters, for
                 track.py and branch-flow.py to find the person's name in.
 Prints nothing except an optional additionalContext saying what it recorded. Exit is always 0.
@@ -23,6 +25,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 PLAN = re.compile(r"plan (approved|aprobado)", re.I)
 DELEGATION = re.compile(r"^/(epe-autopilot|epe-orchestrator)(?=\s|$)")
+MOCK = re.compile(r"(?<!no )(?<!not )\b(?:apruebo el mock|i approve(?: the)? mock)[ \t]+[«\"'`]?([A-Za-z0-9][A-Za-z0-9._-]*)", re.I)
+WAIVER = re.compile(r"(?:^|[,.;:—])[ \t]*(?:sin mock|without mock)[ \t]*[.!]?[ \t]*$", re.I | re.M)
 STATEMENT = re.compile(r"\b(mvp|accept\w*|acept\w*|approv\w*|aprob\w*)\b", re.I)
 
 
@@ -33,7 +37,7 @@ def main():
         return 0
     if not isinstance(data, dict):
         return 0
-    from _approvals import append, attended, plan_hash, resolve_plan, stamp, toplevel  # noqa: E402
+    from _approvals import append, attended, mock_record, plan_hash, read_active, resolve_plan, stamp, toplevel  # noqa: E402
     from _config import load, root  # noqa: E402
     if not attended():
         return 0
@@ -51,8 +55,22 @@ def main():
             said.append(f"the plan approval of {change} (sha256 {sha[:12]}…; editing the plan beyond its Status:/Approved "
                         "lines needs a new «plan approved»)")
     m = DELEGATION.match(prompt.strip())
-    if m and append(cwd, {"kind": "delegation", "ts": ts, "session": sid, "skill": m.group(1)}):
-        said.append(f"a /{m.group(1)} delegation, valid 12 h")
+    skip = bool(WAIVER.search(prompt))
+    if m:
+        record = {"kind": "delegation", "ts": ts, "session": sid, "skill": m.group(1)}
+        if skip:
+            record["sin_mock"] = True
+        if append(cwd, record):
+            said.append(f"a /{m.group(1)} delegation, valid 12 h" + (", without mock" if skip else ""))
+    elif skip:
+        change, _ = read_active([toplevel(cwd), root(cwd)])
+        if change and append(cwd, {"kind": "mock-waiver", "ts": ts, "session": sid, "change": change}):
+            said.append(f"that {change} goes without mock")
+    for found in MOCK.finditer(prompt):
+        slug = found.group(1).rstrip(".")
+        record = mock_record([toplevel(cwd), root(cwd)], load(cwd), slug)
+        if record and append(cwd, dict(record, ts=ts, session=sid)):
+            said.append(f"the approval of the mock «{slug}» of {record['change']}")
     if STATEMENT.search(prompt):
         append(cwd, {"kind": "statement", "ts": ts, "session": sid, "text": prompt[:500]})
     if said:

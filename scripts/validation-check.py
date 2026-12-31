@@ -28,6 +28,10 @@ try:
     import _track  # noqa: E402
 except Exception:
     _track = None
+try:
+    import _approvals  # noqa: E402
+except Exception:
+    _approvals = None
 
 CATEGORIES = ("boundary", "invalid", "zero-many", "interruption", "permission", "dependency")
 ALIASES = {"concurrency": "interruption"}
@@ -289,6 +293,13 @@ def check(folder, stage):
         notes.append("no story.md: the criteria are taken from validation.md itself (OpenSpec keeps them in specs/)")
     if not doc["acs"]:
         problems.append("no criterion sections (### AC<n> — …) in validation.md")
+
+    if _approvals:  # C-36: a warning, never a problem: connecting the backend touches the screen
+        top = _approvals.toplevel(os.path.abspath(folder))
+        moved = _approvals.changed_screens(os.path.abspath(folder), top, os.path.abspath(folder)) if top else []
+        if moved:
+            warnings.append("screens changed since the mock was approved: %s. List them in the PR with a before/after "
+                            "screenshot; if what was approved changed (flow, field), ask for the approval again" % ", ".join(moved))
 
     relax, why = False, ""
     if _track:
