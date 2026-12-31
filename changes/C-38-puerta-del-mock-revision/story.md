@@ -13,3 +13,11 @@ on a screen I did not accept.
 - **AC3** Given the templates' `Screens:` line filled in, then it parses; `none` without a reason does not.
 - **AC4** Given an archived change, a malformed `mock` key, a merge of main, or a harness.json edited mid-session, then
   respectively: the gate steps aside, blocks, lets the merge commit, stays on.
+
+## Added after the review of PR #31 (2026-12-31)
+Decided by the maintainer: **an approval is the whole message.** Given a prompt that contains an approval phrase (mock,
+waiver or plan) plus anything that is not a listed courtesy, When it is sent, Then nothing is recorded and the hook says
+so. An `/epe-autopilot` request waives the mock only with «sin mock» set off as its last clause. Plus the other
+confirmed findings: an archived but unapproved mock keeps its gate; the commit gate reads `mock` from HEAD and refuses
+an agent's commit that drops or widens it; a waiver does not bind to a finished change; a cleanly merged file commits;
+`Screens: none` needs a reason.
