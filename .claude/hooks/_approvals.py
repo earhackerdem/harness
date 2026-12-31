@@ -330,7 +330,8 @@ def screens_line(text):
     `none`. The templates' trailing comment and backticks around the path are not part of it."""
     for found in SCREENS.finditer(text):
         value = re.sub(r"<!--.*?(-->|$)", "", found.group(1)).replace("`", "").strip()
-        if re.match(r"none(?!\w)[\s—–:,;.(\-]+[^\W_]", value):
+        reason = re.match(r"none(?!\w)[\s—–:,;.(\-]+(.*)$", value)
+        if reason and not reason.group(1).startswith("<") and re.search(r"[^\W_]", reason.group(1)):
             return value
         if value.endswith(".json") and not value.startswith(("<", "none")):
             return value
@@ -405,7 +406,7 @@ def mock_gate(rel, bases, cfg, cwd):
     if any(r.get("kind") == "mock-waiver" and same_change(r.get("change"), change) for r in records):
         return "pass", ""
     delegation = fresh_delegation(records)
-    if delegation and delegation.get("sin_mock") and delegation.get("done") != change and not any(r.get("from") == delegation.get("ts") for r in records):
+    if (delegation and delegation.get("sin_mock") and not archived and not same_change(delegation.get("done"), change)) and not any(r.get("from") == delegation.get("ts") for r in records):
         # «sin mock» in the request belongs to the first change it reaches, and stays with it
         append(cwd, {"kind": "mock-waiver", "ts": stamp(), "change": change, "from": delegation.get("ts")})
         return "pass", ""

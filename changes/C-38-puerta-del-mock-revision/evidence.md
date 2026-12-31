@@ -16,3 +16,7 @@
   `/epe-autopilot` request «…, sin mock» waives whatever precedes the comma; a new folder under `_archive/` with no
   `Screens:` line has no mock gate (as before); `git merge-tree --write-tree` needs git 2.38, older git keeps the block.
   Not tried in a live session, VS Code or Cursor.
+
+## Second round over the fixes (2026-12-31): 8 findings, all applied
+Two high (words after the pasted approval text recorded it; «sin mock, no» waived). Each has a case in check.sh. The
+copied approval text now needs both its lines. No third round (`/epe-4-review` § 5).

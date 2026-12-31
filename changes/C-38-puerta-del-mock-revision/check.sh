@@ -51,7 +51,7 @@ says_none() {  # says_none <kind> <label> <prompt>
 says_one() { K=$((K+1)); mk "y$K" "$S"; approve_plan; say "$3"; if [ "$(records "$1")" = 1 ]; then ok "$2"; else no "$2"; fi; }
 
 PROF=supervised
-TR=$'Apruebo el mock x · v1 (huella 0123456789ab). Aprobado por: Saúl P.\nRegistro: make mock-aprobar-app SLUG=x APROBADO_POR="Saúl P."'
+TR=$'Apruebo el mock x · v1 (huella 0123456789ab). Aprobado por: Saúl P..\nRegistro: make mock-aprobar-app SLUG=x APROBADO_POR="Saúl P."'
 for t in "no te apruebo el mock x" "Nunca apruebo el mock x sin verlo" "¿Apruebo el mock x o falta algo?" "no  apruebo el mock x" \
          $'no\napruebo el mock x' "si apruebo el mock x, ¿qué pasa?" "Si arreglas el botón, apruebo el mock x" \
          "apruebo el mock x, pero cambia el botón" 'el hook dice: they write "apruebo el mock x" (or "sin mock" to skip it).' \
@@ -176,7 +176,7 @@ pc "W3 the person can" 0 ""
 base w3b; cfg changes ', "mock": {"paths": ["frontend/","backend/"]}'; git -C "$P" add harness.json
 pc "W3 the agent cannot commit a widening" 1
 base w3c; cfg changes ', "mock": {"paths": ["frontend/src/"]}'; git -C "$P" add harness.json
-pc "W3 narrowing is fine" 0
+pc "R3 the agent cannot drop part of mock.paths" 1
 
 lines() { printf '%s\n' "$@" > "$P/backend/m.py"; }
 merge_case() {  # merge_case <name> <own extra change 0|1>
@@ -187,6 +187,27 @@ merge_case() {  # merge_case <name> <own extra change 0|1>
   if [ "$2" = 1 ]; then echo 'own = 1' > "$P/backend/own.py"; git -C "$P" add backend/own.py; fi; }
 merge_case w5 0; pc "W5 a cleanly merged file commits" 0
 merge_case w5b 1; pc "W5 own code inside a merge is still gated" 1
+
+# second round (2026-12-31)
+PROF=supervised
+ONE='Apruebo el mock x · v1 (huella 0123456789ab). Aprobado por: Saúl P.'
+says_none mock "R1 words after the pasted name" "$ONE pero todavía no, cambia el botón."
+says_none mock "R1 words as the name" "$ONE pero todavía no."
+says_none mock "R1 words after the record line" "$ONE"$'\nRegistro: make mock-aprobar-app SLUG=x APROBADO_POR="Saúl P." pero NO lo apruebes'
+says_one mock "R8 the copied text with CRLF" "$ONE."$'\r\nRegistro: make mock-aprobar-app SLUG=x APROBADO_POR="Saúl P."\r\n'
+for t in "sin mock: ¡no!" "without mock — no" "sin mock, no"; do says_none mock-waiver "R2 not a waiver: $t" "$t"; done
+for t in "hazlo directo, sin mock" "procede directo, sin mock"; do says_one mock-waiver "R5 waiver: $t" "$t"; done
+for v in 'Screens: none — «solo backend»' 'Screens: none — /api only' 'Screens: none — *solo* API'; do
+  mk "r7$((K=K+1))" "$v"; approve_plan; edit "R7 «${v}» is a reason" ALLOW backend/a.py; done
+base r3; cfg changes ', "mock": {"paths": ["frontend/","android/"]}'; git -C "$P" commit -qam two
+cfg changes ', "mock": {"paths": ["frontend/"]}'; git -C "$P" add harness.json; pc "R3 dropping one of two screen paths is refused" 1
+mk r4 "$S"; approve_plan; git -C "$P" symbolic-ref HEAD refs/heads/main; echo 0 > "$P/n.txt"; git -C "$P" add -A; git -C "$P" commit -qm base
+git -C "$P" checkout -qb feat/x; echo mine > "$P/n.txt"; git -C "$P" commit -qam mine; git -C "$P" checkout -q main
+cfg changes ', "mock": {"paths": ["frontend/","android/"]}'; git -C "$P" commit -qam wider; git -C "$P" checkout -q feat/x
+git -C "$P" merge -q --no-commit main >/dev/null 2>&1; pc "R4 a merge of main that changes mock commits" 0
+mk r6 "$S"; approve_plan; mkdir -p "$P/changes/_archive/C-00-old"; printf '# Plan\n\nStatus: APPROVED\nScreens: none — old\n' > "$P/changes/_archive/C-00-old/plan.md"
+echo changes/_archive/C-00-old > "$P/.epe/active"; say "/epe-autopilot exportar, sin mock"; edit "R6 a fix on an archived change" ALLOW backend/a.py
+echo "$C" > "$P/.epe/active"; edit "R6 did not take the waiver" ALLOW backend/a.py
 
 says() { if tr '\n' ' ' < "$R/$1" | tr -s ' ' | grep -q -- "$2"; then ok "T2 $1 says «$2»"; else no "T2 $1 says «$2»"; fi; }
 says .agents/skills/epe-2-plan/SKILL.md "only \`mock.paths\` can be edited"

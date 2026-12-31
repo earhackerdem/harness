@@ -55,7 +55,7 @@ for PROF in supervised autonomous; do
   edit "AC3 another slug approves nothing" BLOCK backend/a.py
   printf -- '---\nmock: x\n---\n' > "$P/frontend/mock/x.aprobado.md"
   edit "AC3 an approval file alone opens nothing" BLOCK backend/a.py
-  say "Apruebo el mock x · v1 (huella 0123456789ab). Aprobado por: Saúl."
+  say $'Apruebo el mock x · v1 (huella 0123456789ab). Aprobado por: Saúl.\nRegistro: make mock-aprobar-app SLUG=x APROBADO_POR="Saúl"'
   edit "AC3 the person's words open it" ALLOW backend/a.py
 
   mk "a4$PROF" ""

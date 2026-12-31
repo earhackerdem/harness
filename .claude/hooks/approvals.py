@@ -33,8 +33,10 @@ STATEMENT = re.compile(r"\b(mvp|accept\w*|acept\w*|approv\w*|aprob\w*)\b", re.I)
 # What an editor or the harness wraps around the person's words; it is not part of the message.
 WRAPPERS = re.compile(r"<(ide_[a-z_]+|system-reminder)>.*?</\1>", re.S)
 # Exactly what the review layer's «Approve mock» button copies after the phrase (scripts/mock-feedback.py).
-TRAILER = re.compile(r"[ \t]*·[ \t]*v\d+[ \t]*\((?:huella|fingerprint)[ \t]+[0-9a-f]{12}\)\.[ \t]*(?:aprobado por|approved by):"
-                     r"[^\n]{1,80}\.[ \t]*(?=\n|$)(?:\n(?:registro|record):[ \t]*make mock-aprobar[^\n]*)?", re.I)
+# Both lines, with the same name in them: a name is free text, so one line alone could carry «… pero todavía no».
+TRAILER = re.compile(r"[ \t]*·[ \t]*v\d+[ \t]*\((?:huella|fingerprint)[ \t]+[0-9a-f]{12}\)\.[ \t]*(?:aprobado por|approved by):[ \t]*"
+                     r"(?P<who>[^\n\"]{1,80})\.[ \t]*\n(?:registro|record):[ \t]*make mock-aprobar(?:-app[ \t]+SLUG=[\w.-]+|"
+                     r"[ \t]+FILE=\S+)[ \t]+APROBADO_POR=\"(?P=who)\"[ \t]*(?=\n|$)", re.I)
 SEPARATORS = re.compile(r"(?:[,;:!¡\n—…]|\.(?=\s|$)|:\)|[👍✅👌🙌🎉🚀\ufe0f\U0001F3FB-\U0001F3FF])+")
 YES = r"(?:(?:sí|si|va|ok|okay|vale|listo|perfecto|bien|de acuerdo|yes|good|great|fine)[ \t]+)*"
 PHRASES = {
@@ -45,7 +47,7 @@ PHRASES = {
 }
 COURTESY = re.compile(r"sí|si|va|ok|okay|vale|listo|perfecto|bien|muy bien|genial|excelente|claro|de acuerdo|todo bien|"
                       r"está bien|gracias|muchas gracias|adelante|procede|continúa|sigue|sigue así|hazlo|dale|entonces|"
-                      r"ahora sí|ya|aprobado|se ve bien|ya lo vi|yes|good|great|fine|looks good|thanks|thank you|go ahead",
+                      r"ahora sí|ya|aprobado|(?:hazlo|sigue|continúa|procede) directo|se ve bien|ya lo vi|yes|good|great|fine|looks good|thanks|thank you|go ahead",
                       re.I)
 WAIVER_ONLY = re.compile(r"no|no hace falta|(?:este cambio )?no tiene pantallas|no te frenes", re.I)  # «No, sin mock»
 DELEGATED_WAIVER = re.compile(r"(?:[,.;:—\n]|^/epe-(?:autopilot|orchestrator))[ \t]*(?:sin mock|without mock)[ \t]*[.!…]*$", re.I)
@@ -53,7 +55,7 @@ MENTION = re.compile(r"apruebo el mock|i approve(?: the)? mock|sin mock|without 
 
 
 def clean(prompt):
-    return WRAPPERS.sub("", unicodedata.normalize("NFC", prompt)).strip()
+    return WRAPPERS.sub("", unicodedata.normalize("NFC", prompt).replace("\r\n", "\n")).strip()
 
 
 def approvals(message):
@@ -71,8 +73,8 @@ def approvals(message):
         else:
             if COURTESY.fullmatch(clause):
                 continue
-            if not WAIVER_ONLY.fullmatch(clause):
-                return []
+            if not WAIVER_ONLY.fullmatch(clause) or (found and clause.lower() == "no"):
+                return []  # «sin mock, no» takes it back
             extra = True
     if extra and any(kind != "waiver" for kind, _ in found):
         return []  # «no, apruebo el mock x» approves nothing

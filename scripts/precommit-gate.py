@@ -77,7 +77,7 @@ def database_problem(cwd, cfg, paths, _approvals, _config):
 
 def mock_problem(cwd, paths, _approvals):
     """An agent's commit cannot drop or widen HEAD's `mock`: that would open the gate for the next commit."""
-    if "harness.json" not in paths or not _approvals.under_agent():
+    if "harness.json" not in paths or not _approvals.under_agent() or "harness.json" in merged_in(cwd):
         return ""
 
     def mock(spec):
@@ -92,7 +92,7 @@ def mock_problem(cwd, paths, _approvals):
     if not head.get("mock"):
         return ""
     old, new = _approvals.mock_paths(head), _approvals.mock_paths(staged)
-    if new and all(any(n.startswith(o) for o in old) for n in new):
+    if new and all(any(n.startswith(o) for o in old) for n in new) and all(any(o.startswith(n) for n in new) for o in old):
         return ""
     return ("this commit drops or widens harness.json → mock. That is the person's decision: they commit it from their "
             "own terminal.")
