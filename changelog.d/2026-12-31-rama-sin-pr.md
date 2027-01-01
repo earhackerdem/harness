@@ -1,0 +1,1 @@
+- 2026-12-31 · 0.9.0 · el cierre avisa de trabajo que se queda en local (C-40, desde GlobalHealth): una vez por sesión y rama, el hook Stop frena si la rama actual tiene commits que no están en ningún remoto, o si está subida sin PR (`gh`; sin él solo mira lo no subido). Un cambio detenido en plan sube como PR en borrador.

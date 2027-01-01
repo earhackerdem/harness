@@ -21,10 +21,8 @@ git -C "$P" config user.email t@t; git -C "$P" config user.name t
 printf '{"changes_dir":"changes","code":[]}\n' > "$P/harness.json"
 commit() { echo "$1" >> "$P/f"; git -C "$P" add -A; git -C "$P" commit -qm "$1"; }
 commit base
-N=0
 stop() {  # stop [session id] → the hook's stdout; a new session unless one is given
-  N=$((N+1))
-  printf '{"session_id":"%s","cwd":"%s","transcript_path":""}' "${1:-c40-$$-$N}" "$P" \
+  printf '{"session_id":"%s","cwd":"%s","transcript_path":""}' "${1:-c40-$$-$RANDOM$RANDOM}" "$P" \
     | python3 "$R/.claude/hooks/check-journal.py" 2>/dev/null
 }
 blocks() {  # blocks <case> <output> <text>...
