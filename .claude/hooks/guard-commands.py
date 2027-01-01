@@ -7,6 +7,8 @@ git reset --hard, rm -rf outside temp dirs. `blocked_commands` in harness.json a
 (e.g. deploy, drop database). Ignores what sits inside heredocs and echo/printf.
 In both profiles, a Claude Code Bash call that leaves work running past the command (a `&` job it does not wait
 for or kill, nohup, disown, setsid) without run_in_background is refused: nothing would wake the session (C-17).
+In both profiles (C-39), a kill nobody identified is refused: `pkill`, `killall`, `fuser -k`, `kill -1` / `kill 0`, and a
+`kill` fed by pgrep/lsof/ps or xargs. `kill <PID>`, `kill %1` and `kill $!` pass.
 Base rules see through git's global options (`git -c k=v push`), `refs/heads/<branch>`, `--mirror`, `gh -R … pr
 merge` and the `gh api` merge endpoints.
 A `git merge` or `git pull` that would land another branch ON a protected or stage branch is stopped too, reading the
@@ -174,11 +176,11 @@ def unwatched_wait(cmd, ev):
     return ""
 
 
-KEYWORDS = {"if", "then", "else", "elif", "fi", "do", "done", "while", "until", "!", "{", "}", "time", "nohup", "exec",
+KEYWORDS = {"setsid", "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "!", "{", "}", "time", "nohup", "exec",
             "command", "builtin", "nice", "sudo", "doas", "timeout", "xargs", "env", "stdbuf", "caffeinate"}
 WRAP_VALUED = {"timeout": {"-s", "--signal", "-k", "--kill-after"}, "nice": {"-n", "--adjustment"},
-               "sudo": {"-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t"}, "env": {"-u", "-C", "-S"},
-               "xargs": {"-n", "-L", "-I", "-P", "-d", "-E", "-s", "-a"}, "stdbuf": {"-i", "-o", "-e"}}
+               "sudo": {"-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "--user", "--group"}, "env": {"-u", "-C", "-S"},
+               "xargs": {"-n", "-L", "-I", "-P", "-d", "-E", "-s", "-a", "-J", "-R", "-S", "--max-args"}, "stdbuf": {"-i", "-o", "-e"}}
 REDIRECT = re.compile(r"^\d*(?:[<>]{1,2}|&>{1,2}|>&|<&)(.*)$")
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 VALUED = {"merge": {"-m", "-s", "-X", "-F", "--message", "--strategy", "--strategy-option", "--file", "--into-name",
@@ -269,7 +271,8 @@ def _strip(words):
         i += 1
         valued = WRAP_VALUED.get(base, set())
         while i < len(words) and words[i].startswith("-") and words[i] != "-":
-            i += 2 if words[i] in valued else 1
+            cluster = base == "sudo" and re.match(r"^-[ABbEeHiKklNnPSsVv]*[ugUCprt]$", words[i])  # -iu postgres, not -uroot
+            i += 2 if words[i] in valued or cluster else 1
         if base == "timeout" and i < len(words) and re.match(r"^\d", words[i]):
             i += 1
     clean, skip = [], False
@@ -1026,6 +1029,105 @@ def _check_writes(written, deleted, here, ctx, add, strict):
             return
 
 
+# ---------- processes the agent did not identify (C-39) ----------
+# a lister run as a command, bare or by its path; `.run/ps.pid` and `$ps` are not one
+LISTERS = r"(?<![\w./$-])(?:/(?:[\w.-]+/)*s?bin/)?(?:pgrep|pidof|lsof|ps|fuser)(?![\w./-])"
+KILL = ("it can signal processes nobody looked at (yours, the editor, the browser). List them (`pgrep -fl <pattern>`), "
+        "read the list, then `kill <PID>` with the number; stop what you launched with `kill %1` or TaskStop.")
+SUBSTITUTED = re.compile(r"(?:\$\(|`)[^)`]*" + LISTERS)  # $(… pgrep …) or `… lsof …`
+# inline code that runs a command, read with its strings blanked: `print('pkill the system')` runs nothing
+RUNS_CODE = re.compile(r"\b(?:system|popen|exec\w*|spawn\w*|Popen|run|call|check_call|check_output|getoutput|shell_exec|"
+                       r"passthru|proc_open|capture\d*e*)\b\s*[(\s\[Q]")
+
+
+def _runs(base, code):
+    return bool(RUNS_CODE.search(LITERAL.sub("Q", code))) or (base in ("perl", "ruby", "php") and "`" in code)
+
+
+def _starts(code, lits, lit):
+    """For a kill, a command in inline code starts at the first literal or right after a `[` or `(`."""
+    return lit == lits[0] or bool(re.search(r"[\[(]\s*[\"']" + re.escape(lit) + r"[\"']", code))
+
+
+def _listed_names(text):
+    """The variables of `text` that hold what a process listing printed."""
+    names = set(re.findall(r"\b(\w+)\+?=\(?\s*\"?(?:\$\(|`)[^)`]*" + LISTERS, text))  # x=$(…), x=($(…))
+    names |= set(re.findall(r"\bfor\s+(\w+)\s+in\s[^;\n]*(?:\$\(|`)[^)`]*" + LISTERS, text))
+    if re.search(LISTERS, text):
+        names |= set(re.findall(r"\bread\s+(?:-\w+\s+)*(\w+)", text))
+        for name in re.findall(r"\b(?:mapfile|readarray)\b(?:\s+-\w+(?:\s+\d+)?)*(?:[ \t]+([A-Za-z_]\w*))?", text):
+            names.add(name or "MAPFILE")
+    return names
+
+
+def _quoted_substitutions(text):
+    """What sits in each `$( … )` inside double quotes: it runs, and the word splitter keeps it as text. One pass;
+    single quotes, comments and `\\$` do not count."""
+    quote, i, n = "", 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote == "'":
+            quote = "" if c == "'" else quote
+        elif c == '"':
+            quote = "" if quote else '"'
+        elif not quote and c == "'":
+            quote = "'"
+        elif not quote and c == "#" and (not i or text[i - 1] in " \t\n;&|("):
+            while i < n and text[i] != "\n":
+                i += 1
+        elif quote == '"' and text.startswith("$(", i):
+            level, j = 1, i + 2
+            while j < n and level:
+                level += (text[j] == "(") - (text[j] == ")")
+                j += 1
+            yield text[i + 2:j - 1]
+            i = j
+            continue
+        i += 1
+
+
+def _kill_rule(raw, words, ctx, add):
+    """A net over the usual spellings. It cannot tell whether a literal PID is the right one, nor see inside a script."""
+    base, args = os.path.basename(words[0]), words[1:]
+    prefix = raw[:len(raw) - len(words)]
+    if "command" in prefix and {"-v", "-V"} & set(prefix):  # `command -v pkill` only asks where it is
+        return
+    if base == "find" and any(w in ("-exec", "-execdir", "-ok") and os.path.basename(nxt) in ("pkill", "killall", "kill")
+                              for w, nxt in zip(args, args[1:])):
+        add(True, KILL)
+    if base in ("pkill", "killall"):
+        # `pkill -l` still kills (it prints each kill); `killall -l` alone only lists the signals
+        harmless = args in (["--help"], ["--version"], ["-V"]) or (base == "killall" and args == ["-l"])
+        if not harmless:
+            add(True, KILL)
+        return
+    if base == "fuser":
+        if any(a == "--kill" or re.match(r"^-[a-z]*k", a) for a in args):
+            add(True, KILL)
+        return
+    if base != "kill" or args[:1] in (["-l"], ["-L"], ["--help"]):
+        return
+    signal = None
+    if args[:1] in (["-s"], ["-n"]):
+        signal, args = "".join(args[1:2]), args[2:]
+    elif args and args[0].startswith("-") and args[0] != "--":
+        signal, args = args[0][1:], args[1:]
+    if signal == "0":  # a check, nothing is signalled
+        return
+    if args[:1] == ["--"]:
+        args = args[1:]
+    computed = not args or "" in args  # an unquoted $( … ) leaves no word, or an empty one
+    args = [a for a in args if a]
+    named = {m for a in args for m in re.findall(r"\$\{?(\w+)", a)}
+    if (ctx["fed"] or "xargs" in prefix or "-1" in args or "0" in args or (signal == "1" and computed and not args)
+            or any(SUBSTITUTED.search(a) for a in args) or named & ctx["listed"]
+            or (computed and re.search(r"\bkill\b(?!\s+(?:-0|-[sn]\s+0)\b)[^;&|\n]*" + SUBSTITUTED.pattern, ctx["text"]))):
+        add(True, KILL)
+
+
 def _scan(commands, state, ctx, depth):
     for raw in commands:
         if raw == ["("]:
@@ -1072,8 +1174,10 @@ def _scan(commands, state, ctx, depth):
             if depth < 3:
                 for j, w in enumerate(words[1:-1], 1):
                     if re.match(r"^-[A-Za-z]*c[A-Za-z]*$", w):
-                        saved = state["here"]
+                        saved, fed = state["here"], "xargs" in raw[:len(raw) - len(words)]
+                        ctx["fed"] += fed
                         _scan(shell_commands(words[j + 1]), state, ctx, depth + 1)
+                        ctx["fed"] -= fed
                         state["here"] = saved
                         break
             continue
@@ -1083,6 +1187,8 @@ def _scan(commands, state, ctx, depth):
             continue
         if "$" in words[0] or "`" in words[0]:  # `$g push --force`: a command word it cannot resolve is read as git
             words, base = ["git"] + words[1:], "git"
+        if not ctx["said"]:
+            _kill_rule(raw, words, ctx, add)
         if base == "git":
             _git_rules(words, env, state, ctx, add)
         elif base == "gh":
@@ -1117,23 +1223,38 @@ def _scan(commands, state, ctx, depth):
                         add(False, _role_reason(ctx["who"], rel))
                         break
             if depth < 3:
-                saved = state["here"]
+                saved, mute = state["here"], not _runs(base, code)
+                ctx["said"] += mute
                 for lit in lits:  # a literal that is a whole command: execSync('git push --force')
                     if lit.strip():
+                        word = not re.search(r"\s", lit) and not _starts(code, lits, lit)
+                        ctx["said"] += word
                         _scan(shell_commands(lit), state, ctx, depth + 1)
+                        ctx["said"] -= word
                         state["here"] = saved
                 for j in range(len(lits)):  # a word list: ['git', 'push', '--force']
                     if lits[j].strip() and not re.search(r"\s", lits[j]):
+                        # for a kill, a word list starts at the first literal or right after a `[`
+                        later = not _starts(code, lits, lits[j])
+                        ctx["said"] += later
                         _scan([lits[j:]], state, ctx, depth + 1)
+                        ctx["said"] -= later
                         state["here"] = saved
+                ctx["said"] -= mute
 
 
 def scan(cmd, cfg, cwd, who=""):
     """Every finding in <cmd>, as (hard, simple command, reason); hard ones block in both profiles."""
-    ctx = {"cfg": cfg, "who": who, "projects": project_rules(cfg), "protected": _protected_names(cfg), "out": []}
+    ctx = {"cfg": cfg, "who": who, "projects": project_rules(cfg), "protected": _protected_names(cfg), "out": [],
+           "text": HEREDOC.sub("", cmd), "fed": 0, "said": 0}
+    ctx["listed"] = _listed_names(ctx["text"])
     names = [n.lower() for n in ctx["protected"]]
     ctx["guarded"] = lambda b: bool(b) and any(b.lower() == p or b.lower().startswith(p + "/") for p in names)
     _scan(shell_commands(cmd), {"here": cwd, "subshells": [], "pushd": [], "moved": {}}, ctx, 0)
+    for inner in _quoted_substitutions(ctx["text"]):  # only the kill rule reads these
+        quoted = dict(ctx, out=[])
+        _scan(shell_commands(inner), {"here": cwd, "subshells": [], "pushd": [], "moved": {}}, quoted, 1)
+        ctx["out"] += [f for f in quoted["out"] if f[2] == KILL]
     return ctx["out"]
 
 
@@ -1265,7 +1386,8 @@ def destroys_data(cmd, depth=0):
 
 
 CLEARS_AGENT = re.compile(r"\bCLAUDECODE=|\bunset\s+(-v\s+)?CLAUDECODE\b|\benv\s+[^\n;|&]*(-u\s*|--unset[= ])CLAUDECODE\b|"
-                          r"\benv\s+(-i|--ignore-environment)\b")
+                          r"\benv\s+(-i|--ignore-environment)\b|"
+                          r"\benv\s+-(?=\s)|\bexport\s+-n\s+(?:[^\n;|&]*\s)?CLAUDECODE\b")
 
 
 def evaluate(cmd, profile, cfg, cwd=None, who=""):
